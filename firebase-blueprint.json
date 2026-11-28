@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "OnlineUserProfile": {
+      "title": "OnlineUserProfile",
+      "description": "Authenticated player profile and online career stats stored per user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name."
+        },
+        "avatarId": {
+          "type": "string",
+          "description": "Selected PlayerAvatar enum name."
+        },
+        "onlineScore": {
+          "type": "integer",
+          "description": "Cumulative score earned in online matches."
+        },
+        "onlineWins": {
+          "type": "integer",
+          "description": "Total wins in online matches."
+        },
+        "onlineGames": {
+          "type": "integer",
+          "description": "Total online matches played."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "avatarId",
+        "onlineScore",
+        "onlineWins",
+        "onlineGames",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OnlineRoom": {
+      "title": "OnlineRoom",
+      "description": "Synchronized 2-player online Esm Famil match room keyed by 6-character room code.",
+      "type": "object",
+      "properties": {
+        "hostUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of room creator."
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Host display name."
+        },
+        "hostAvatar": {
+          "type": "string",
+          "description": "Host PlayerAvatar enum name."
+        },
+        "guestUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of joined guest (omitted until joined)."
+        },
+        "guestName": {
+          "type": "string",
+          "description": "Guest display name (omitted until joined)."
+        },
+        "guestAvatar": {
+          "type": "string",
+          "description": "Guest PlayerAvatar enum name (omitted until joined)."
+        },
+        "participantUids": {
+          "type": "array",
+          "description": "List of 1 or 2 participant UIDs."
+        },
+        "publicRoom": {
+          "type": "boolean",
+          "description": "Whether room is discoverable in public waiting rooms list."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "playing", "round_result", "finished", "abandoned"],
+          "description": "Current room lifecycle state."
+        },
+        "totalRounds": {
+          "type": "integer",
+          "description": "Total rounds configured for match (1..5)."
+        },
+        "timerSeconds": {
+          "type": "integer",
+          "description": "Seconds per round (0 for unlimited, up to 300)."
+        },
+        "roundNumber": {
+          "type": "integer",
+          "description": "Current round number (1..5)."
+        },
+        "targetLetter": {
+          "type": "string",
+          "description": "Active Persian letter for the current round."
+        },
+        "stopPressedRound": {
+          "type": "integer",
+          "description": "Round number for which Stop was triggered (0 if none)."
+        },
+        "stopPressedBy": {
+          "type": "string",
+          "description": "UID of player who pressed Stop (omitted until pressed)."
+        },
+        "hostAnswersRound": {
+          "type": "integer",
+          "description": "Round number matching hostAnswers (0 if none)."
+        },
+        "hostAnswers": {
+          "type": "object",
+          "description": "Map of categoryId to host answer string."
+        },
+        "guestAnswersRound": {
+          "type": "integer",
+          "description": "Round number matching guestAnswers (0 if none)."
+        },
+        "guestAnswers": {
+          "type": "object",
+          "description": "Map of categoryId to guest answer string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when room was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "hostUid",
+        "hostName",
+        "hostAvatar",
+        "participantUids",
+        "publicRoom",
+        "status",
+        "totalRounds",
+        "timerSeconds",
+        "roundNumber",
+        "targetLetter",
+        "stopPressedRound",
+        "hostAnswersRound",
+        "hostAnswers",
+        "guestAnswersRound",
+        "guestAnswers",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/OnlineUserProfile"
+      },
+      "description": "Per-user private online profile and cumulative online stats."
+    },
+    "/online_rooms/{roomCode}": {
+      "schema": {
+        "$ref": "#/entities/OnlineRoom"
+      },
+      "description": "Two-player online Esm Famil match rooms keyed by 6-char uppercase alphanumeric code."
+    }
+  }
+}
