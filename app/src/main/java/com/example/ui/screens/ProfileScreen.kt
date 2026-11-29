@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,19 +13,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MilitaryTech
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,11 +55,18 @@ import androidx.compose.ui.unit.dp
 import com.example.model.AppStats
 import com.example.model.HonorBadge
 import com.example.model.LevelProgression
-import com.example.model.PersianTextHelper
 import com.example.model.PlayerAvatar
 import com.example.ui.components.PlayerAvatarBadge
 import com.example.ui.components.avatarIcon
 import com.example.ui.components.badgeIcon
+import com.example.ui.localization.currentAppLanguage
+import com.example.ui.localization.formatNum
+import com.example.ui.localization.localizedNextTitle
+import com.example.ui.localization.localizedPlayerName
+import com.example.ui.localization.localizedTitle
+import com.example.ui.localization.requirement
+import com.example.ui.localization.title
+import com.example.ui.localization.tr
 import com.example.ui.theme.PersianTeal
 import com.example.ui.theme.SaffronGold
 import com.example.ui.theme.ScoreTenGreen
@@ -69,10 +77,15 @@ import com.example.ui.theme.ScoreTenGreenBg
 fun ProfileScreen(
     stats: AppStats,
     onUpdateProfile: (String, PlayerAvatar) -> Unit,
+    achievementsUnlockedCount: Int = 0,
+    achievementsTotalCount: Int = 100,
+    isPlayGamesConnected: Boolean = false,
+    onOpenAchievements: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showEditDialog by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
+    val lang = currentAppLanguage()
     val levelInfo = stats.levelInfo
     val unlockedCount = stats.unlockedBadges.size
 
@@ -89,7 +102,6 @@ fun ProfileScreen(
                 .testTag("profile_screen"),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Header
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -109,19 +121,18 @@ fun ProfileScreen(
                 }
                 Column {
                     Text(
-                        text = "پروفایل کاربری و رتبه‌بندی",
+                        text = tr("پروفایل کاربری و رتبه‌بندی", "Player Profile & Rank"),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "سطح بازیکن، امتیازات کلی و نشان‌های افتخار",
+                        text = tr("سطح بازیکن، امتیازات کلی و نشان‌های افتخار", "Level, career stats, and honor badges"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
 
-            // Player Identity & Level Card
             Card(
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -145,7 +156,7 @@ fun ProfileScreen(
                             PlayerAvatarBadge(avatar = stats.avatar, size = 62.dp)
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = stats.playerName,
+                                    text = localizedPlayerName(stats.playerName, lang),
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -165,7 +176,10 @@ fun ProfileScreen(
                                             modifier = Modifier.size(16.dp),
                                         )
                                         Text(
-                                            text = "سطح ${PersianTextHelper.toPersianDigits(levelInfo.level)}: ${levelInfo.titleFa}",
+                                            text = tr(
+                                                "سطح ${formatNum(levelInfo.level)}: ${levelInfo.localizedTitle(lang)}",
+                                                "Level ${formatNum(levelInfo.level)}: ${levelInfo.localizedTitle(lang)}",
+                                            ),
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -181,28 +195,32 @@ fun ProfileScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Edit,
-                                contentDescription = "ویرایش پروفایل",
+                                contentDescription = tr("ویرایش پروفایل", "Edit profile"),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
 
-                    // Level Progress Bar based on Wins
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = "پیشرفت سطح (بر اساس بردها)",
+                                text = tr("پیشرفت سطح (بر اساس بردها)", "Level Progress (by Wins)"),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
                                 text = if (levelInfo.isMaxLevel) {
-                                    "بالاترین سطح!"
+                                    tr("بالاترین سطح!", "Max Level!")
                                 } else {
-                                    "${PersianTextHelper.toPersianDigits(levelInfo.winsRemaining(stats.totalWins))} برد تا «${levelInfo.nextLevelTitleFa}»"
+                                    val rem = levelInfo.winsRemaining(stats.totalWins)
+                                    val nextTitle = levelInfo.localizedNextTitle(lang).orEmpty()
+                                    tr(
+                                        "${formatNum(rem)} برد تا «$nextTitle»",
+                                        "${formatNum(rem)} ${if (rem == 1) "win" else "wins"} to «$nextTitle»",
+                                    )
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
@@ -221,9 +239,8 @@ fun ProfileScreen(
                 }
             }
 
-            // Overall Career Scoring Grid
             Text(
-                text = "عملکرد و امتیازات کلی",
+                text = tr("عملکرد و امتیازات کلی", "Overall Performance"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -234,20 +251,20 @@ fun ProfileScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 ProfileStatBox(
-                    label = "امتیاز کلی",
-                    value = PersianTextHelper.toPersianDigits(stats.totalCareerScore),
+                    label = tr("امتیاز کلی", "Career Score"),
+                    value = formatNum(stats.totalCareerScore),
                     accent = PersianTeal,
                     modifier = Modifier.weight(1f),
                 )
                 ProfileStatBox(
-                    label = "تعداد بردها",
-                    value = PersianTextHelper.toPersianDigits(stats.totalWins),
+                    label = tr("تعداد بردها", "Total Wins"),
+                    value = formatNum(stats.totalWins),
                     accent = ScoreTenGreen,
                     modifier = Modifier.weight(1f),
                 )
                 ProfileStatBox(
-                    label = "نرخ برد",
-                    value = "${PersianTextHelper.toPersianDigits(stats.winRatePercent)}٪",
+                    label = tr("نرخ برد", "Win Rate"),
+                    value = "${formatNum(stats.winRatePercent)}${tr("٪", "%")}",
                     accent = SaffronGold,
                     modifier = Modifier.weight(1f),
                 )
@@ -258,26 +275,127 @@ fun ProfileScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 ProfileStatBox(
-                    label = "کل بازی‌ها",
-                    value = PersianTextHelper.toPersianDigits(stats.totalGamesPlayed),
+                    label = tr("کل بازی‌ها", "Matches Played"),
+                    value = formatNum(stats.totalGamesPlayed),
                     accent = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
                 )
                 ProfileStatBox(
-                    label = "بهترین امتیاز دست",
-                    value = PersianTextHelper.toPersianDigits(stats.highScore),
+                    label = tr("بهترین امتیاز دست", "Best Match"),
+                    value = formatNum(stats.highScore),
                     accent = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.weight(1f),
                 )
                 ProfileStatBox(
-                    label = "رکورد برد پیاپی",
-                    value = PersianTextHelper.toPersianDigits(stats.bestWinStreak),
+                    label = tr("رکورد برد پیاپی", "Best Streak"),
+                    value = formatNum(stats.bestWinStreak),
                     accent = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.weight(1f),
                 )
             }
 
-            // Honor Badges Section
+            // 100 Achievements & Google Play Games Card
+            Card(
+                onClick = onOpenAchievements,
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, SaffronGold.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .testTag("profile_achievements_button"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = SaffronGold.copy(alpha = 0.16f),
+                            modifier = Modifier.size(46.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.EmojiEvents,
+                                    contentDescription = tr("اچیومنت‌ها", "Achievements"),
+                                    tint = SaffronGold,
+                                    modifier = Modifier.size(25.dp),
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = tr("تالار ۱۰۰ اچیومنت و پلی گیمز", "100 Achievements & Play Games"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = tr(
+                                    "${formatNum(achievementsUnlockedCount)} از ${formatNum(achievementsTotalCount)} دستاورد باز شده",
+                                    "${formatNum(achievementsUnlockedCount)} of ${formatNum(achievementsTotalCount)} milestones unlocked",
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (isPlayGamesConnected) {
+                                ScoreTenGreenBg
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SportsEsports,
+                                    contentDescription = null,
+                                    tint = if (isPlayGamesConnected) ScoreTenGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = if (isPlayGamesConnected) {
+                                        tr("متصل", "Connected")
+                                    } else {
+                                        tr("مشاهده", "Open")
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isPlayGamesConnected) ScoreTenGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    val target = achievementsTotalCount.coerceAtLeast(1)
+                    LinearProgressIndicator(
+                        progress = { (achievementsUnlockedCount.toFloat() / target.toFloat()).coerceIn(0f, 1f) },
+                        color = SaffronGold,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp),
+                    )
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -293,14 +411,17 @@ fun ProfileScreen(
                         tint = SaffronGold,
                     )
                     Text(
-                        text = "نشان‌های افتخار",
+                        text = tr("نشان‌های افتخار", "Honor Badges"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
                 Text(
-                    text = "${PersianTextHelper.toPersianDigits(unlockedCount)} از ${PersianTextHelper.toPersianDigits(HonorBadge.entries.size)} باز شده",
+                    text = tr(
+                        "${formatNum(unlockedCount)} از ${formatNum(HonorBadge.entries.size)} باز شده",
+                        "${formatNum(unlockedCount)} of ${formatNum(HonorBadge.entries.size)} unlocked",
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -318,9 +439,8 @@ fun ProfileScreen(
                 }
             }
 
-            // Level Tiers Roadmap
             Text(
-                text = "مسیر سطوح بازیکن",
+                text = tr("مسیر سطوح بازیکن", "Level Tiers Roadmap"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -350,7 +470,10 @@ fun ProfileScreen(
                             },
                         ) {
                             Text(
-                                text = "سطح ${PersianTextHelper.toPersianDigits(tier.level)}: ${tier.titleFa} (${PersianTextHelper.toPersianDigits(tier.minWins)}+ برد)",
+                                text = tr(
+                                    "سطح ${formatNum(tier.level)}: ${tier.localizedTitle(lang)} (${formatNum(tier.minWins)}+ برد)",
+                                    "Lv.${formatNum(tier.level)}: ${tier.localizedTitle(lang)} (${formatNum(tier.minWins)}+ wins)",
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                                 color = when {
@@ -421,6 +544,7 @@ private fun HonorBadgeCard(
     unlocked: Boolean,
     progress: Int,
 ) {
+    val lang = currentAppLanguage()
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
@@ -468,7 +592,7 @@ private fun HonorBadgeCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = badge.titleFa,
+                        text = badge.title(lang),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = if (unlocked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -490,7 +614,7 @@ private fun HonorBadgeCard(
                                     modifier = Modifier.size(13.dp),
                                 )
                                 Text(
-                                    text = "کسب شده",
+                                    text = tr("کسب شده", "Unlocked"),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = ScoreTenGreen,
@@ -499,14 +623,14 @@ private fun HonorBadgeCard(
                         }
                     } else {
                         Text(
-                            text = "${PersianTextHelper.toPersianDigits(progress)} / ${PersianTextHelper.toPersianDigits(badge.targetValue)}",
+                            text = "${formatNum(progress)} / ${formatNum(badge.targetValue)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
                 Text(
-                    text = badge.requirementFa,
+                    text = badge.requirement(lang),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -523,18 +647,19 @@ private fun EditProfileDialog(
     onDismiss: () -> Unit,
     onSave: (String, PlayerAvatar) -> Unit,
 ) {
+    val lang = currentAppLanguage()
     var nameInput by remember { mutableStateOf(initialName) }
     var selectedAvatar by remember { mutableStateOf(initialAvatar) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("ویرایش پروفایل") },
+        title = { Text(tr("ویرایش پروفایل", "Edit Profile")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = nameInput,
                     onValueChange = { if (it.length <= 24) nameInput = it },
-                    label = { Text("نام بازیکن") },
+                    label = { Text(tr("نام بازیکن", "Player Name")) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
@@ -542,7 +667,7 @@ private fun EditProfileDialog(
                         .testTag("profile_name_input"),
                 )
                 Text(
-                    text = "انتخاب آواتار:",
+                    text = tr("انتخاب آواتار:", "Choose Avatar:"),
                     style = MaterialTheme.typography.labelLarge,
                 )
                 FlowRow(
@@ -560,7 +685,7 @@ private fun EditProfileDialog(
                                     modifier = Modifier.size(16.dp),
                                 )
                             },
-                            label = { Text(avatar.titleFa) },
+                            label = { Text(avatar.title(lang)) },
                         )
                     }
                 }
@@ -571,12 +696,12 @@ private fun EditProfileDialog(
                 onClick = { onSave(nameInput, selectedAvatar) },
                 modifier = Modifier.testTag("save_profile_button"),
             ) {
-                Text("ذخیره")
+                Text(tr("ذخیره", "Save"))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("انصراف")
+                Text(tr("انصراف", "Cancel"))
             }
         },
     )

@@ -43,7 +43,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.model.Category
-import com.example.model.PersianTextHelper
+import com.example.ui.localization.currentAppLanguage
+import com.example.ui.localization.formatNum
+import com.example.ui.localization.title
+import com.example.ui.localization.tr
 import com.example.ui.theme.ScoreFiveAmber
 import com.example.ui.theme.ScoreFiveAmberBg
 import com.example.ui.theme.ScoreTenGreen
@@ -56,6 +59,7 @@ fun GuideScreen(
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
+    val lang = currentAppLanguage()
 
     Box(
         contentAlignment = Alignment.TopCenter,
@@ -70,7 +74,6 @@ fun GuideScreen(
                 .testTag("guide_screen"),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Header
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -90,54 +93,64 @@ fun GuideScreen(
                 }
                 Column {
                     Text(
-                        text = "راهنمای مرحله‌به‌مرحله بازی",
+                        text = tr("راهنمای مرحله‌به‌مرحله بازی", "Step-by-Step Game Guide"),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "روش بازی اسم فامیل و نحوه دقیق محاسبه امتیازات",
+                        text = tr("روش بازی اسم فامیل و نحوه دقیق محاسبه امتیازات", "How to play Esm Famil & exact scoring rules"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
 
-            // Step-by-step How to Play
             Text(
-                text = "مراحل انجام بازی",
+                text = tr("مراحل انجام بازی", "How to Play"),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
 
             GuideStepCard(
                 stepNumber = 1,
-                title = "تنظیم حروف الفبا، زمان و صدا",
-                description = "در صفحه اصلی قبل از شروع بازی، می‌توانید حروف مجاز الفبا را انتخاب کنید (همه ۳۲ حرف، حروف پرکاربرد یا انتخاب یک حرف مشخص)، زمان پاسخگویی هر دور را از ۶۰ ثانیه تا بدون زمان تنظیم کنید و سطح حریف هوشمند و صدای بازی را روشن یا خاموش نمایید.",
+                title = tr("تنظیم حروف الفبا، زمان و صدا", "Configure Letters, Timer & Audio"),
+                description = tr(
+                    "در صفحه اصلی قبل از شروع بازی، می‌توانید حروف مجاز الفبا را انتخاب کنید (همه ۳۲ حرف، حروف پرکاربرد یا انتخاب یک حرف مشخص)، زمان پاسخگویی هر دور را از ۶۰ ثانیه تا بدون زمان تنظیم کنید و سطح حریف هوشمند و صدای بازی را روشن یا خاموش نمایید.",
+                    "Before starting on the Home screen, choose allowed Persian letters (all 32, popular letters, or a manual letter), pick a round timer from 60s to Unlimited, and toggle relaxing music or sound effects.",
+                ),
                 icon = Icons.Rounded.Settings,
             )
 
             GuideStepCard(
                 stepNumber = 2,
-                title = "شروع دور و نمایش حرف هدف",
-                description = "با زدن دکمه «شروع بازی اسم فامیل»، یک حرف از حروف انتخابی شما تعیین می‌شود و تایمر به حرکت درمی‌آید. در این صفحه تمام ۲۰ بخش بازی به ترتیب نمایش داده می‌شوند.",
+                title = tr("شروع دور و نمایش حرف هدف", "Start Round & Reveal Target Letter"),
+                description = tr(
+                    "با زدن دکمه «شروع بازی اسم فامیل»، یک حرف از حروف انتخابی شما تعیین می‌شود و تایمر به حرکت درمی‌آید. در این صفحه تمام ۲۰ بخش بازی به ترتیب نمایش داده می‌شوند.",
+                    "Tap Start Game to reveal the round's target letter and begin the countdown. All 20 categories appear clearly on the board.",
+                ),
                 icon = Icons.Rounded.PlayCircle,
             )
 
             GuideStepCard(
                 stepNumber = 3,
-                title = "پر کردن هر ۲۰ بخش با حرف مشخص‌شده",
-                description = "باید برای تمام ۲۰ بخش (${Category.entries.joinToString("، ") { it.titleFa }}) کلمه‌ای بنویسید که با حرف آن دور شروع شود. با دکمه «بعدی» صفحه‌کلید می‌توانید سریع بین بخش‌ها جابجا شوید.",
+                title = tr("پر کردن هر ۲۰ بخش با حرف مشخص‌شده", "Fill All 20 Categories"),
+                description = tr(
+                    "باید برای تمام ۲۰ بخش (${Category.entries.joinToString(tr("، ", ", ")) { it.title(lang) }}) کلمه‌ای بنویسید که با حرف آن دور شروع شود. با دکمه «بعدی» صفحه‌کلید می‌توانید سریع بین بخش‌ها جابجا شوید.",
+                    "Enter a Persian word starting with the round's letter for all 20 categories (${Category.entries.joinToString(", ") { it.title(lang) }}). Use the keyboard Next button to move quickly.",
+                ),
                 icon = Icons.Rounded.EditNote,
             )
 
             GuideStepCard(
                 stepNumber = 4,
-                title = "اعلام «استپ!» یا پایان زمان",
-                description = "اگر زودتر از پایان وقت تمام بخش‌ها را پر کردید یا خواستید دور را پایان دهید، دکمه «استپ! تمام کردم» را بزنید. اگر زمان به صفر برسد، پاسخ‌های شما به صورت خودکار ثبت و داوری می‌شوند.",
+                title = tr("اعلام «استپ!» یا پایان زمان", "Call «STOP!» or Wait for Timer"),
+                description = tr(
+                    "اگر زودتر از پایان وقت تمام بخش‌ها را پر کردید یا خواستید دور را پایان دهید، دکمه «استپ! تمام کردم» را بزنید. اگر زمان به صفر برسد، پاسخ‌های شما به صورت خودکار ثبت و داوری می‌شوند.",
+                    "Finish early by tapping STOP! Done. If the timer hits zero, your answers are submitted and scored automatically.",
+                ),
                 icon = Icons.Rounded.StopCircle,
             )
 
-            // Scoring Rules Section
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -149,43 +162,60 @@ fun GuideScreen(
                     tint = MaterialTheme.colorScheme.secondary,
                 )
                 Text(
-                    text = "نحوه محاسبه امتیازات (مرحله‌به‌مرحله)",
+                    text = tr("نحوه محاسبه امتیازات (مرحله‌به‌مرحله)", "How Points Are Scored"),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
 
             ScoreRuleCard(
-                points = "۱۰ امتیاز",
-                title = "پاسخ صحیح و غیرمشترک",
-                explanation = "اگر پاسخ شما با حرف آن دور شروع شود، معتبر باشد و حریف هوشمند کلمه‌ای متفاوت از شما نوشته باشد (یا حریف آن بخش را خالی گذاشته باشد)، ۱۰ امتیاز کامل می‌گیرید.",
-                example = "مثال برای حرف «م»: شما «مرجان» نوشته‌اید و حریف «مریم» نوشته است ← هر دو ۱۰ امتیاز.",
+                points = tr("۱۰ امتیاز", "10 Points"),
+                title = tr("پاسخ صحیح و غیرمشترک", "Unique Valid Answer"),
+                explanation = tr(
+                    "اگر پاسخ شما با حرف آن دور شروع شود، معتبر باشد و حریف هوشمند کلمه‌ای متفاوت از شما نوشته باشد (یا حریف آن بخش را خالی گذاشته باشد)، ۱۰ امتیاز کامل می‌گیرید.",
+                    "If your word starts with the round's letter, is valid, and differs from your opponent's answer (or theirs is blank), you score a full 10 points.",
+                ),
+                example = tr(
+                    "مثال برای حرف «م»: شما «مرجان» نوشته‌اید و حریف «مریم» نوشته است ← هر دو ۱۰ امتیاز.",
+                    "Example («م»): You write «مرجان» and opponent writes «مریم» → 10 pts each.",
+                ),
                 bgColor = ScoreTenGreenBg,
                 accentColor = ScoreTenGreen,
                 icon = Icons.Rounded.CheckCircle,
             )
 
             ScoreRuleCard(
-                points = "۵ امتیاز",
-                title = "پاسخ صحیح و مشترک",
-                explanation = "اگر پاسخ شما و حریف هوشمند در یک بخش کاملاً یکسان باشد (پس از یکسان‌سازی نیم‌فاصله و حروف)، هر دو نفر نصف امتیاز یعنی ۵ امتیاز دریافت می‌کنید.",
-                example = "مثال برای حرف «س»: شما «سیب» نوشته‌اید و حریف هم «سیب» نوشته است ← ۵ امتیاز.",
+                points = tr("۵ امتیاز", "5 Points"),
+                title = tr("پاسخ صحیح و مشترک", "Shared Valid Answer"),
+                explanation = tr(
+                    "اگر پاسخ شما و حریف هوشمند در یک بخش کاملاً یکسان باشد (پس از یکسان‌سازی نیم‌فاصله و حروف)، هر دو نفر نصف امتیاز یعنی ۵ امتیاز دریافت می‌کنید.",
+                    "If both players write the exact same valid word (after normalizing Persian spacing and letter forms), each player receives 5 points.",
+                ),
+                example = tr(
+                    "مثال برای حرف «س»: شما «سیب» نوشته‌اید و حریف هم «سیب» نوشته است ← ۵ امتیاز.",
+                    "Example («س»): Both write «سیب» → 5 pts each.",
+                ),
                 bgColor = ScoreFiveAmberBg,
                 accentColor = ScoreFiveAmber,
                 icon = Icons.Rounded.People,
             )
 
             ScoreRuleCard(
-                points = "۰ امتیاز",
-                title = "پاسخ خالی، با حرف اشتباه یا نامعتبر",
-                explanation = "اگر بخشی را خالی بگذارید، کلمه شما با حرف آن دور شروع نشود، یا کلمه نامعتبر/تکراری بی‌معنی باشد، آن بخش ۰ امتیاز می‌گیرد.",
-                example = "مثال برای حرف «ب»: اگر بنویسید «انار» یا خانه را خالی بگذارید ← ۰ امتیاز.",
+                points = tr("۰ امتیاز", "0 Points"),
+                title = tr("پاسخ خالی، با حرف اشتباه یا نامعتبر", "Empty, Wrong Letter, or Invalid"),
+                explanation = tr(
+                    "اگر بخشی را خالی بگذارید، کلمه شما با حرف آن دور شروع نشود، یا کلمه نامعتبر/تکراری بی‌معنی باشد، آن بخش ۰ امتیاز می‌گیرد.",
+                    "Leaving a field blank, starting with the wrong letter, or entering invalid gibberish scores 0 points.",
+                ),
+                example = tr(
+                    "مثال برای حرف «ب»: اگر بنویسید «انار» یا خانه را خالی بگذارید ← ۰ امتیاز.",
+                    "Example («ب»): Writing «انار» or leaving blank → 0 pts.",
+                ),
                 bgColor = ScoreZeroRedBg,
                 accentColor = ScoreZeroRed,
                 icon = Icons.Rounded.Close,
             )
 
-            // Extra Tips & Referee Feature
             Card(
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)),
@@ -206,24 +236,33 @@ fun GuideScreen(
                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                         Text(
-                            text = "نکات مهم و داوری عادلانه",
+                            text = tr("نکات مهم و داوری عادلانه", "Tips & Fair Refereeing"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                     }
                     Text(
-                        text = "• حروف «آ» و «ا» در ابتدای کلمات یکسان در نظر گرفته می‌شوند (مثلاً «آرش» و «امیر» هر دو برای حرف الف صحیح هستند).",
+                        text = tr(
+                            "• حروف «آ» و «ا» در ابتدای کلمات یکسان در نظر گرفته می‌شوند (مثلاً «آرش» و «امیر» هر دو برای حرف الف صحیح هستند).",
+                            "• Leading «آ» and «ا» are treated identically (both «آرش» and «امیر» count for «ا»).",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                     Text(
-                        text = "• در صفحه نتایج پایان دور، می‌توانید با دکمه «تایید داور / رد داور» روی هر بخش، نظر نهایی داوری را تغییر دهید و امتیاز کل بلافاصله به‌روزرسانی می‌شود.",
+                        text = tr(
+                            "• در صفحه نتایج پایان دور، می‌توانید با دکمه «تایید داور / رد داور» روی هر بخش، نظر نهایی داوری را تغییر دهید و امتیاز کل بلافاصله به‌روزرسانی می‌شود.",
+                            "• On the round results screen in AI mode, tap Accept / Reject to override any category score manually.",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                     Text(
-                        text = "• در صفحه اصلی می‌توانید بین ۳ حالت «هوش مصنوعی» (آسان، متوسط، حرفه‌ای)، «شبکه محلی» (همگام‌سازی دونفره با بلوتوث یا وای‌فای) و «آنلاین» انتخاب کنید.",
+                        text = tr(
+                            "• در صفحه اصلی می‌توانید بین حالت «هوش مصنوعی» (آسان، متوسط، حرفه‌ای) و «شبکه محلی» (همگام‌سازی دونفره با بلوتوث یا وای‌فای) انتخاب کنید.",
+                            "• Choose between Solo AI Bot (Easy, Medium, Pro) and 2-Player Local Network (Wi-Fi or Bluetooth).",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
@@ -238,7 +277,10 @@ fun GuideScreen(
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
-                            text = "بخش «تقلب» برای مرور و یادگیری کلمات همیشه در صفحه اصلی در دسترس است (در حین بازی مخفی می‌ماند).",
+                            text = tr(
+                                "بخش «تقلب» برای مرور و یادگیری کلمات همیشه در صفحه اصلی در دسترس است (در حین بازی مخفی می‌ماند).",
+                                "The Cheat Sheet is always available from the main hub (and stays hidden during active rounds).",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -277,7 +319,7 @@ private fun GuideStepCard(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
-                        text = PersianTextHelper.toPersianDigits(stepNumber),
+                        text = formatNum(stepNumber),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimary,

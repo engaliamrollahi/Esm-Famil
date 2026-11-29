@@ -60,76 +60,75 @@ class LocalSyncManager(
     fun missingBluetoothScanPermissions(): List<String> = bluetoothTransport.missingPermissionsForScan()
 
     fun startHosting() {
-        val transport = _lobbyState.value.transport
-        closeAllTransports()
+        val currentTransport = _lobbyState.value.transport
         val (playerName, _) = localProfileProvider()
+        val roomLabel = playerName.ifBlank { "بازیکن" }
+        disconnectInternal(keepTransport = true)
+
         _lobbyState.update {
             it.copy(
                 role = LocalRole.HOST,
                 status = LocalConnectionStatus.HOSTING,
-                statusDetail = "در حال راه‌اندازی اتاق...",
+                statusDetail = "در حال راه‌اندازی اتاق میزبان...",
+                roomName = roomLabel,
                 discoveredPeers = emptyList(),
-                opponentName = null,
-                opponentAvatar = null,
-                waitingForOpponentAnswers = false,
                 errorMessage = null,
             )
         }
 
-        when (transport) {
-            LocalTransportType.WIFI -> {
-                wifiTransport.startHosting(playerName) { ip, port, registeredName ->
-                    _lobbyState.update {
-                        it.copy(
-                            status = LocalConnectionStatus.HOSTING,
-                            roomName = registeredName,
-                            hostIpAddress = ip,
-                            hostPort = port,
-                            statusDetail = "اتاق آماده است • IP: $ip پورت: $port",
-                        )
-                    }
+        if (currentTransport == LocalTransportType.WIFI) {
+            wifiTransport.startHosting(roomLabel) { ip, port, registeredName ->
+                _lobbyState.update {
+                    it.copy(
+                        status = LocalConnectionStatus.HOSTING,
+                        hostIpAddress = ip,
+                        hostPort = port,
+                        roomName = registeredName.removePrefix("EsmFamil-"),
+                        statusDetail = "منتظر پیوستن بازیکن دیگر در $ip:$port",
+                    )
                 }
             }
-            LocalTransportType.BLUETOOTH -> {
-                bluetoothTransport.startHosting { deviceName ->
-                    _lobbyState.update {
-                        it.copy(
-                            status = LocalConnectionStatus.HOSTING,
-                            roomName = deviceName,
-                            statusDetail = "منتظر اتصال بلوتوث از دستگاه مقابل ($deviceName)...",
-                        )
-                    }
+        } else {
+            bluetoothTransport.startHosting { deviceName ->
+                _lobbyState.update {
+                    it.copy(
+                        status = LocalConnectionStatus.HOSTING,
+                        roomName = deviceName,
+                        statusDetail = "بلوتوث آماده پذیرش اتصال از دستگاه مقابل است",
+                    )
                 }
             }
         }
     }
 
     fun startDiscovery() {
-        val transport = _lobbyState.value.transport
-        closeAllTransports()
+        val currentTransport = _lobbyState.value.transport
+        disconnectInternal(keepTransport = true)
+
         _lobbyState.update {
             it.copy(
                 role = LocalRole.GUEST,
                 status = LocalConnectionStatus.SCANNING,
-                statusDetail = when (transport) {
-                    LocalTransportType.WIFI -> "در حال جست‌وجوی بازی‌های وای‌فای هم‌شبکه..."
-                    LocalTransportType.BLUETOOTH -> "در حال یافتن دستگاه‌های بلوتوث اطراف..."
+                statusDetail = if (currentTransport == LocalTransportType.WIFI) {
+                    "در حال جست‌وجوی اتاق‌های اسم فامیل در وای‌فای..."
+                } else {
+                    "در حال جست‌وجوی دستگاه‌های بلوتوثی نزدیک..."
                 },
                 discoveredPeers = emptyList(),
-                opponentName = null,
-                opponentAvatar = null,
-                waitingForOpponentAnswers = false,
                 errorMessage = null,
             )
         }
 
-        when (transport) {
-            LocalTransportType.WIFI -> wifiTransport.startDiscovery()
-            LocalTransportType.BLUETOOTH -> bluetoothTransport.startDiscovery()
+        if (currentTransport == LocalTransportType.WIFI) {
+            wifiTransport.startDiscovery()
+        } else {
+            bluetoothTransport.startDiscovery()
         }
     }
 
     fun connectToPeer(peer: DiscoveredPeer) {
+        val currentTransport = _lobbyState.value.transport
+        disconnectInternal(keepTransport = true)
         _lobbyState.update {
             it.copy(
                 role = LocalRole.GUEST,
@@ -138,29 +137,25 @@ class LocalSyncManager(
                 errorMessage = null,
             )
         }
-        when (peer.transport) {
-            LocalTransportType.WIFI -> wifiTransport.connectToHost(peer.address, peer.port, peer.name)
-            LocalTransportType.BLUETOOTH -> bluetoothTransport.connectToDevice(peer.address, peer.name)
+        if (currentTransport == LocalTransportType.WIFI) {
+            wifiTransport.connectToHost(peer.address, peer.port, peer.name)
+        } else {
+            bluetoothTransport.connectToPeer(peer.address, peer.name)
         }
     }
 
     fun connectDirectWifi(ip: String, port: Int) {
-        val cleanIp = ip.trim()
-        if (cleanIp.isBlank() || port <= 0 || port > 65535) {
-            handleTransportError("آدرس IP یا شماره پورت معتبر نیست.")
-            return
-        }
-        closeAllTransports()
+        disconnectInternal(keepTransport = true)
         _lobbyState.update {
             it.copy(
                 transport = LocalTransportType.WIFI,
                 role = LocalRole.GUEST,
                 status = LocalConnectionStatus.CONNECTING,
-                statusDetail = "در حال اتصال مستقیم به $cleanIp:$port...",
+                statusDetail = "در حال اتصال به $ip:$port...",
                 errorMessage = null,
             )
         }
-        wifiTransport.connectToHost(cleanIp, port, cleanIp)
+        wifiTransport.connectToHost(ip.trim(), port, ip.trim())
     }
 
     fun setWaitingForOpponentAnswers(waiting: Boolean) {
@@ -174,47 +169,27 @@ class LocalSyncManager(
         }
     }
 
-    fun disconnect() {
-        val wasConnected = _lobbyState.value.status == LocalConnectionStatus.CONNECTED
-        if (wasConnected) {
-            scope.launch {
-                runCatching { sendMessage(SyncMessage.LeaveMatch("disconnect")) }
-                closeAllTransports()
-            }
-        } else {
-            closeAllTransports()
-        }
-        val currentTransport = _lobbyState.value.transport
-        _lobbyState.value = LocalLobbyState(transport = currentTransport)
-    }
-
-    private fun closeAllTransports() {
-        wifiTransport.close()
-        bluetoothTransport.close()
-    }
-
     private fun handleSocketConnected(peerLabel: String) {
-        val (myName, myAvatar) = localProfileProvider()
         _lobbyState.update {
             it.copy(
                 status = LocalConnectionStatus.CONNECTED,
-                statusDetail = "اتصال برقرار شد",
                 opponentName = it.opponentName ?: peerLabel,
+                statusDetail = "متصل شد به $peerLabel",
                 errorMessage = null,
             )
         }
         scope.launch {
-            sendMessage(SyncMessage.Hello(playerName = myName, avatarId = myAvatar.name))
+            val (name, avatar) = localProfileProvider()
+            sendMessage(SyncMessage.Hello(playerName = name, avatar = avatar))
         }
     }
 
     private fun handleIncomingMessage(message: SyncMessage) {
         if (message is SyncMessage.Hello) {
-            val avatar = PlayerAvatar.entries.find { it.name == message.avatarId } ?: PlayerAvatar.PEN_MASTER
             _lobbyState.update {
                 it.copy(
-                    opponentName = message.playerName,
-                    opponentAvatar = avatar,
+                    opponentName = message.playerName.ifBlank { it.opponentName },
+                    opponentAvatar = message.avatar,
                 )
             }
         }
@@ -225,32 +200,47 @@ class LocalSyncManager(
         _lobbyState.update { it.copy(discoveredPeers = peers) }
     }
 
-    private fun handleTransportError(message: String) {
+    private fun handleTransportError(error: String) {
         _lobbyState.update {
             it.copy(
                 status = LocalConnectionStatus.ERROR,
-                statusDetail = message,
+                errorMessage = error,
+                statusDetail = error,
                 waitingForOpponentAnswers = false,
-                errorMessage = message,
             )
         }
     }
 
     private fun handlePeerDisconnected(reason: String) {
         _lobbyState.update {
-            it.copy(
-                status = LocalConnectionStatus.ERROR,
+            LocalLobbyState(
+                transport = it.transport,
+                status = LocalConnectionStatus.IDLE,
                 statusDetail = reason,
-                opponentName = null,
-                opponentAvatar = null,
-                waitingForOpponentAnswers = false,
                 errorMessage = reason,
             )
         }
-        _incomingMessages.tryEmit(SyncMessage.LeaveMatch(reason))
+        _incomingMessages.tryEmit(SyncMessage.LeaveMatch)
+    }
+
+    fun disconnect() {
+        if (_lobbyState.value.status == LocalConnectionStatus.CONNECTED) {
+            scope.launch {
+                runCatching { sendMessage(SyncMessage.LeaveMatch) }
+            }
+        }
+        disconnectInternal(keepTransport = true)
+    }
+
+    private fun disconnectInternal(keepTransport: Boolean) {
+        wifiTransport.close()
+        bluetoothTransport.close()
+        val transport = if (keepTransport) _lobbyState.value.transport else LocalTransportType.WIFI
+        _lobbyState.value = LocalLobbyState(transport = transport)
     }
 
     fun release() {
-        closeAllTransports()
+        wifiTransport.close()
+        bluetoothTransport.close()
     }
 }

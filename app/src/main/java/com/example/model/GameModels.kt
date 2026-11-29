@@ -58,6 +58,36 @@ enum class ThemeMode(val titleFa: String) {
     DARK("تاریک"),
 }
 
+enum class AppLanguage(val code: String, val nativeTitle: String) {
+    PERSIAN("fa", "فارسی"),
+    ENGLISH("en", "English"),
+}
+
+enum class MusicTrack(
+    val id: String,
+    val titleFa: String,
+    val titleEn: String,
+    val descFa: String,
+    val descEn: String,
+) {
+    CALM_EVENING("calm_evening", "آرامش شب", "Calm Evening", "ملودی ملایم و کلاسیک", "Soft classic ambient loop"),
+    PERSIAN_LUTE("persian_lute", "نوای سنتور", "Persian Santur", "ریتم سنتی و آرامش‌بخش ایرانی", "Gentle Persian santur arpeggio"),
+    MORNING_CAFE("morning_cafe", "کافه صبحگاهی", "Morning Cafe", "آکوردهای گرم و دلنشین", "Warm kalimba & Rhodes chords"),
+    FOCUS_ZEN("focus_zen", "تمرکز و ذن", "Focus Zen", "موزیک‌باکس آرام برای تمرکز بالا", "Minimal calm music box"),
+}
+
+enum class SoundEffectPack(
+    val id: String,
+    val titleFa: String,
+    val titleEn: String,
+    val descFa: String,
+    val descEn: String,
+) {
+    CLASSIC_CHIME("classic", "کلاسیک زنگوله‌ای", "Classic Chime", "صدای نرم و شفاف بازی‌های رومیزی", "Warm bell & chime feedback"),
+    MODERN_POP("modern", "مدرن حبابی", "Modern Pop", "افکت‌های پویا و امروزی", "Crisp modern bubbly synth"),
+    ARCADE_SPARK("arcade", "آرکید هیجانی", "Arcade Spark", "انرژیک و پرهیجان مثل بازی‌های آرکید", "Energetic retro-spark tones"),
+}
+
 data class GameSettings(
     val selectedLetters: Set<String> = PERSIAN_ALPHABET.toSet(),
     val timerSeconds: Int = 120,
@@ -66,7 +96,11 @@ data class GameSettings(
     val letterPickMode: LetterPickMode = LetterPickMode.RANDOM_FROM_SELECTED,
     val manualLetter: String = "م",
     val soundEnabled: Boolean = true,
+    val musicEnabled: Boolean = true,
+    val musicTrack: MusicTrack = MusicTrack.CALM_EVENING,
+    val soundEffectPack: SoundEffectPack = SoundEffectPack.CLASSIC_CHIME,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val language: AppLanguage = AppLanguage.PERSIAN,
 )
 
 enum class PlayerAvatar(val id: String, val titleFa: String) {

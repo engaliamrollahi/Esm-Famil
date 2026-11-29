@@ -1,12 +1,21 @@
 package com.example.viewmodel
 
+import android.app.Activity
 import android.app.Application
+import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.audio.SoundManager
 import com.example.data.RoundEvaluator
 import com.example.data.SettingsRepository
+import com.example.games.PlayGamesManager
+import com.example.games.PlayGamesState
+import com.example.model.AchievementDefinition
+import com.example.model.AchievementProgress
+import com.example.model.AchievementTrackerState
+import com.example.model.AchievementsCatalog
 import com.example.model.ActiveRoundState
+import com.example.model.AppLanguage
 import com.example.model.AppStats
 import com.example.model.BotDifficulty
 import com.example.model.Category
@@ -19,20 +28,24 @@ import com.example.model.LocalLobbyState
 import com.example.model.LocalRole
 import com.example.model.LocalTransportType
 import com.example.model.MatchSummary
+import com.example.model.MusicTrack
 import com.example.model.PERSIAN_ALPHABET
 import com.example.model.POPULAR_LETTERS
 import com.example.model.PersianTextHelper
 import com.example.model.PlayerAvatar
 import com.example.model.RoundResult
+import com.example.model.SoundEffectPack
 import com.example.model.ThemeMode
 import com.example.network.LocalSyncManager
 import com.example.network.SyncMessage
+import com.example.ui.localization.tr
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -40,13 +53,30 @@ import kotlinx.coroutines.launch
 class EsmFamilViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = SettingsRepository(application)
-    val soundManager = SoundManager()
+    val soundManager = SoundManager(application)
+    private val playGamesManager = PlayGamesManager()
 
     val settings: StateFlow<GameSettings> = repository.settingsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, GameSettings())
 
     val stats: StateFlow<AppStats> = repository.statsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppStats())
+
+    val achievementTracker: StateFlow<AchievementTrackerState> = repository.achievementTrackerFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AchievementTrackerState())
+
+    val achievementsProgress: StateFlow<List<AchievementProgress>> = combine(
+        stats,
+        achievementTracker,
+    ) { currentStats, tracker ->
+        AchievementsCatalog.evaluateProgress(currentStats, tracker)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        AchievementsCatalog.evaluateProgress(AppStats(), AchievementTrackerState()),
+    )
+
+    val playGamesState: StateFlow<PlayGamesState> = playGamesManager.state
 
     private val localSyncManager = LocalSyncManager(
         context = application,
@@ -89,6 +119,9 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             settings.collect { current ->
                 soundManager.isSoundEnabled = current.soundEnabled
+                soundManager.setSoundEffectPack(current.soundEffectPack)
+                soundManager.setMusicTrack(current.musicTrack)
+                soundManager.setMusicEnabled(current.musicEnabled)
             }
         }
         viewModelScope.launch {
@@ -100,6 +133,42 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
 
     fun clearSyncNotice() {
         _syncNotice.value = null
+    }
+
+    fun checkPlayGamesAuth(activity: Activity) {
+        playGamesManager.checkSignInStatus(activity, settings.value.language)
+    }
+
+    fun signInPlayGames(activity: Activity) {
+        soundManager.playTap()
+        val unlockedIds = AchievementsCatalog.unlockedIds(stats.value, achievementTracker.value)
+        playGamesManager.signIn(activity, unlockedIds, settings.value.language)
+    }
+
+    fun syncPlayGamesAchievements(activity: Activity) {
+        soundManager.playTap()
+        val unlockedIds = AchievementsCatalog.unlockedIds(stats.value, achievementTracker.value)
+        playGamesManager.syncUnlockedAchievements(
+            activity = activity,
+            unlockedAchievementIds = unlockedIds,
+            language = settings.value.language,
+            showSuccessNotice = true,
+        )
+    }
+
+    fun openPlayGamesUi(activity: Activity, onLaunchIntent: (Intent) -> Unit) {
+        soundManager.playTap()
+        val unlockedIds = AchievementsCatalog.unlockedIds(stats.value, achievementTracker.value)
+        playGamesManager.openPlayGamesAchievementsUi(
+            activity = activity,
+            unlockedAchievementIds = unlockedIds,
+            language = settings.value.language,
+            onLaunchIntent = onLaunchIntent,
+        )
+    }
+
+    fun clearPlayGamesStatus() {
+        playGamesManager.clearStatusMessage()
     }
 
     fun setGameMode(mode: GameMode) {
@@ -157,6 +226,55 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             repository.updateSettings { it.copy(soundEnabled = enabled) }
         }
+    }
+
+    fun toggleMusic() {
+        val next = !settings.value.musicEnabled
+        soundManager.setMusicEnabled(next)
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(musicEnabled = next) }
+        }
+    }
+
+    fun setMusicEnabled(enabled: Boolean) {
+        soundManager.setMusicEnabled(enabled)
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(musicEnabled = enabled) }
+        }
+    }
+
+    fun setMusicTrack(track: MusicTrack) {
+        soundManager.setMusicTrack(track)
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(musicTrack = track) }
+        }
+    }
+
+    fun setSoundEffectPack(pack: SoundEffectPack) {
+        soundManager.setSoundEffectPack(pack)
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(soundEffectPack = pack) }
+        }
+    }
+
+    fun setAppLanguage(language: AppLanguage) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(language = language) }
+        }
+    }
+
+    fun toggleAppLanguage() {
+        val next = if (settings.value.language == AppLanguage.PERSIAN) {
+            AppLanguage.ENGLISH
+        } else {
+            AppLanguage.PERSIAN
+        }
+        setAppLanguage(next)
     }
 
     fun toggleLetterSelection(letter: String) {
@@ -262,11 +380,19 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         if (mode == GameMode.LOCAL_NETWORK) {
             val lobby = localLobbyState.value
             if (lobby.status != LocalConnectionStatus.CONNECTED) {
-                _syncNotice.value = "ابتدا از طریق وای‌فای یا بلوتوث به بازیکن مقابل متصل شوید."
+                _syncNotice.value = tr(
+                    settings.value.language,
+                    "ابتدا از طریق وای‌فای یا بلوتوث به بازیکن مقابل متصل شوید.",
+                    "Connect to an opponent via Wi-Fi or Bluetooth first.",
+                )
                 return
             }
             if (lobby.role != LocalRole.HOST) {
-                _syncNotice.value = "فقط میزبان می‌تواند شروع بازی را بزند."
+                _syncNotice.value = tr(
+                    settings.value.language,
+                    "فقط میزبان می‌تواند شروع بازی را بزند.",
+                    "Only the host can start the match.",
+                )
                 return
             }
 
@@ -285,7 +411,11 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     )
                 )
                 if (!sent) {
-                    _syncNotice.value = "ارسال پیام شروع به حریف ناموفق بود."
+                    _syncNotice.value = tr(
+                        settings.value.language,
+                        "ارسال پیام شروع به حریف ناموفق بود.",
+                        "Failed to send start signal to opponent.",
+                    )
                     return@launch
                 }
                 startRound(
@@ -334,11 +464,19 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         if (mode == GameMode.LOCAL_NETWORK) {
             val lobby = localLobbyState.value
             if (lobby.status != LocalConnectionStatus.CONNECTED) {
-                _syncNotice.value = "ارتباط شبکه محلی قطع شده است."
+                _syncNotice.value = tr(
+                    settings.value.language,
+                    "ارتباط شبکه محلی قطع شده است.",
+                    "Local network connection was lost.",
+                )
                 return
             }
             if (lobby.role != LocalRole.HOST) {
-                _syncNotice.value = "منتظر شروع دور بعدی توسط میزبان بمانید."
+                _syncNotice.value = tr(
+                    settings.value.language,
+                    "منتظر شروع دور بعدی توسط میزبان بمانید.",
+                    "Wait for the host to start the next round.",
+                )
                 return
             }
             val opponent = lobby.opponentName ?: "حریف شبکه محلی"
@@ -353,7 +491,11 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     )
                 )
                 if (!sent) {
-                    _syncNotice.value = "خطا در ارسال شروع دور جدید."
+                    _syncNotice.value = tr(
+                        settings.value.language,
+                        "خطا در ارسال شروع دور جدید.",
+                        "Failed to send next round signal.",
+                    )
                     return@launch
                 }
                 _currentRoundResult.value = null
@@ -511,6 +653,15 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         _currentRoundResult.value = result
         _completedRounds.update { it + result }
 
+        viewModelScope.launch {
+            val newlyUnlocked = repository.recordRoundAchievements(
+                roundResult = result,
+                remainingSecondsAtStop = round.remainingSeconds,
+                triggeredByPeerStop = triggeredByPeerStop,
+            )
+            announceUnlockedAchievements(newlyUnlocked)
+        }
+
         if (round.roundNumber >= round.totalRounds) {
             prepareMatchSummary()
         }
@@ -544,6 +695,15 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         _activeRound.value = null
         _currentRoundResult.value = result
         _completedRounds.update { it + result }
+
+        viewModelScope.launch {
+            val newlyUnlocked = repository.recordRoundAchievements(
+                roundResult = result,
+                remainingSecondsAtStop = localRound.remainingSeconds,
+                triggeredByPeerStop = false,
+            )
+            announceUnlockedAchievements(newlyUnlocked)
+        }
 
         if (localRound.roundNumber >= localRound.totalRounds) {
             prepareMatchSummary()
@@ -582,7 +742,11 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             is SyncMessage.StopPressed -> {
                 val active = _activeRound.value
                 if (active != null && active.gameMode == GameMode.LOCAL_NETWORK && active.roundNumber == message.roundNumber) {
-                    _syncNotice.value = "${active.opponentName} دکمه «استپ!» را زد — پاسخ‌ها ثبت شد."
+                    _syncNotice.value = tr(
+                        settings.value.language,
+                        "${active.opponentName} دکمه «استپ!» را زد — پاسخ‌ها ثبت شد.",
+                        "${active.opponentName} pressed STOP! — Answers submitted.",
+                    )
                     submitCurrentRound(triggeredByPeerStop = true)
                 }
             }
@@ -601,7 +765,11 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     _currentRoundResult.value = null
                     _completedRounds.value = emptyList()
                     _matchSummary.value = null
-                    _syncNotice.value = "بازیکن مقابل از بازی خارج شد و مسابقه لغو گردید."
+                    _syncNotice.value = tr(
+                        settings.value.language,
+                        "بازیکن مقابل از بازی خارج شد و مسابقه لغو گردید.",
+                        "The opponent left the match and the game was canceled.",
+                    )
                 }
             }
         }
@@ -681,13 +849,45 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     perfectRoundsEarned = perfectCount,
                     gameMode = mode,
                 )
+                val newlyUnlocked = repository.recordMatchAchievements(
+                    rounds = rounds,
+                    playerTotal = playerTotal,
+                    botTotal = botTotal,
+                    difficulty = currentDiff,
+                    gameMode = mode,
+                )
+                announceUnlockedAchievements(newlyUnlocked)
                 _matchSummary.update { current ->
                     current?.copy(progressionDelta = delta)
                 }
             }
         }
-        if (playChime && playerTotal >= botTotal) {
-            soundManager.playVictoryChime()
+        if (playChime) {
+            if (playerTotal >= botTotal) {
+                soundManager.playVictoryChime()
+            } else {
+                soundManager.playDefeatTone()
+            }
+        }
+    }
+
+    private fun announceUnlockedAchievements(newlyUnlocked: List<AchievementDefinition>) {
+        if (newlyUnlocked.isEmpty()) return
+        soundManager.playAchievementUnlock()
+        val lang = settings.value.language
+        val firstTitle = tr(lang, newlyUnlocked.first().titleFa, newlyUnlocked.first().titleEn)
+        _syncNotice.value = if (newlyUnlocked.size == 1) {
+            tr(
+                lang,
+                "اچیومنت جدید باز شد: $firstTitle",
+                "Achievement Unlocked: $firstTitle",
+            )
+        } else {
+            tr(
+                lang,
+                "${newlyUnlocked.size} اچیومنت جدید باز شد ($firstTitle و...)",
+                "${newlyUnlocked.size} Achievements Unlocked ($firstTitle & more)",
+            )
         }
     }
 

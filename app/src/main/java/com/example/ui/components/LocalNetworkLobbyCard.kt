@@ -62,6 +62,9 @@ import com.example.model.LocalLobbyState
 import com.example.model.LocalRole
 import com.example.model.LocalTransportType
 import com.example.model.PlayerAvatar
+import com.example.ui.localization.currentAppLanguage
+import com.example.ui.localization.title
+import com.example.ui.localization.tr
 import com.example.ui.theme.PersianTeal
 import com.example.ui.theme.ScoreTenGreen
 import com.example.ui.theme.ScoreTenGreenBg
@@ -86,6 +89,7 @@ fun LocalNetworkLobbyCard(
     var manualIp by remember { mutableStateOf("") }
     var manualPort by remember { mutableStateOf("") }
     var permissionDeniedNote by remember { mutableStateOf<String?>(null) }
+    val lang = currentAppLanguage()
 
     val bluetoothEnableLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
@@ -162,13 +166,16 @@ fun LocalNetworkLobbyCard(
                 )
                 Column {
                     Text(
-                        text = "همگام‌سازی شبکه محلی (۲ نفره)",
+                        text = tr("همگام‌سازی شبکه محلی (۲ نفره)", "Local Network Sync (2 Players)"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = "بدون نیاز به اینترنت، از طریق وای‌فای مشترک یا بلوتوث هم‌زمان رقابت کنید",
+                        text = tr(
+                            "بدون نیاز به اینترنت، از طریق وای‌فای مشترک یا بلوتوث هم‌زمان رقابت کنید",
+                            "Play offline in real time over shared Wi-Fi or Bluetooth",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -201,7 +208,7 @@ fun LocalNetworkLobbyCard(
                         },
                         label = {
                             Text(
-                                text = transport.titleFa,
+                                text = transport.title(lang),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -274,7 +281,7 @@ fun LocalNetworkLobbyCard(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("ساخت اتاق (میزبان)", style = MaterialTheme.typography.labelLarge)
+                            Text(tr("ساخت اتاق (میزبان)", "Create Room (Host)"), style = MaterialTheme.typography.labelLarge)
                         }
 
                         OutlinedButton(
@@ -300,7 +307,7 @@ fun LocalNetworkLobbyCard(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("پیوستن به بازی", style = MaterialTheme.typography.labelLarge)
+                            Text(tr("پیوستن به بازی", "Join Match"), style = MaterialTheme.typography.labelLarge)
                         }
                     }
 
@@ -312,7 +319,11 @@ fun LocalNetworkLobbyCard(
                             Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = if (showDirectIpForm) "بستن اتصال مستقیم IP" else "اتصال مستقیم با IP و پورت میزبان",
+                                text = if (showDirectIpForm) {
+                                    tr("بستن اتصال مستقیم IP", "Close Direct IP")
+                                } else {
+                                    tr("اتصال مستقیم با IP و پورت میزبان", "Direct Connect via Host IP & Port")
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                             )
                         }
@@ -352,7 +363,7 @@ fun LocalNetworkLobbyCard(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "اتاق شما فعال شد — در انتظار بازیکن دوم...",
+                                        text = tr("اتاق شما فعال شد — در انتظار بازیکن دوم...", "Room active — waiting for Player 2..."),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
                                     )
@@ -371,7 +382,10 @@ fun LocalNetworkLobbyCard(
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Text(
-                                        text = "آدرس مستقیم: ${lobbyState.hostIpAddress}  |  پورت: ${lobbyState.hostPort}",
+                                        text = tr(
+                                            "آدرس مستقیم: ${lobbyState.hostIpAddress}  |  پورت: ${lobbyState.hostPort}",
+                                            "Direct IP: ${lobbyState.hostIpAddress}  |  Port: ${lobbyState.hostPort}",
+                                        ),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary,
@@ -393,7 +407,7 @@ fun LocalNetworkLobbyCard(
                                 ) {
                                     Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("قابل مشاهده کردن بلوتوث برای دستگاه‌های دیگر")
+                                    Text(tr("قابل مشاهده کردن بلوتوث برای دستگاه‌های دیگر", "Make Bluetooth Discoverable"))
                                 }
                             }
 
@@ -403,7 +417,7 @@ fun LocalNetworkLobbyCard(
                             ) {
                                 Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("لغو اتاق", color = MaterialTheme.colorScheme.error)
+                                Text(tr("لغو اتاق", "Close Room"), color = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -444,11 +458,11 @@ fun LocalNetworkLobbyCard(
                                         TextButton(onClick = onStartDiscovery) {
                                             Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(2.dp))
-                                            Text("تازه‌سازی")
+                                            Text(tr("تازه‌سازی", "Refresh"))
                                         }
                                     }
                                     TextButton(onClick = onDisconnect) {
-                                        Text("انصراف", color = MaterialTheme.colorScheme.error)
+                                        Text(tr("انصراف", "Cancel"), color = MaterialTheme.colorScheme.error)
                                     }
                                 }
                             }
@@ -456,9 +470,15 @@ fun LocalNetworkLobbyCard(
                             if (lobbyState.discoveredPeers.isEmpty()) {
                                 Text(
                                     text = if (lobbyState.transport == LocalTransportType.WIFI) {
-                                        "هنوز اتاقی پیدا نشد. مطمئن شوید هر دو گوشی به یک وای‌فای یا هات‌اسپات وصل هستند و میزبان اتاق ساخته است."
+                                        tr(
+                                            "هنوز اتاقی پیدا نشد. مطمئن شوید هر دو گوشی به یک وای‌فای یا هات‌اسپات وصل هستند و میزبان اتاق ساخته است.",
+                                            "No rooms found yet. Make sure both phones are on the same Wi-Fi/hotspot and the host created a room.",
+                                        )
                                     } else {
-                                        "در حال جست‌وجوی دستگاه‌های بلوتوثی... اگر دستگاه مقابل قبلاً جفت (Pair) نشده، گزینه «قابل مشاهده کردن» را در گوشی میزبان بزنید."
+                                        tr(
+                                            "در حال جست‌وجوی دستگاه‌های بلوتوثی... اگر دستگاه مقابل قبلاً جفت (Pair) نشده، گزینه «قابل مشاهده کردن» را در گوشی میزبان بزنید.",
+                                            "Scanning for Bluetooth devices... Make sure the host device is paired or discoverable.",
+                                        )
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -500,7 +520,7 @@ fun LocalNetworkLobbyCard(
                                                     shape = RoundedCornerShape(10.dp),
                                                     enabled = lobbyState.status != LocalConnectionStatus.CONNECTING,
                                                 ) {
-                                                    Text("اتصال")
+                                                    Text(tr("اتصال", "Connect"))
                                                 }
                                             }
                                         }
@@ -564,7 +584,10 @@ fun LocalNetworkLobbyCard(
                                                 modifier = Modifier.size(16.dp),
                                             )
                                             Text(
-                                                text = "متصل به ${lobbyState.opponentName ?: "حریف"}",
+                                                text = tr(
+                                                    "متصل به ${lobbyState.opponentName ?: "حریف"}",
+                                                    "Connected to ${lobbyState.opponentName ?: "Opponent"}",
+                                                ),
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Bold,
                                                 color = ScoreTenGreen,
@@ -572,9 +595,15 @@ fun LocalNetworkLobbyCard(
                                         }
                                         Text(
                                             text = if (lobbyState.role == LocalRole.HOST) {
-                                                "نقش شما: میزبان (${lobbyState.transport.titleFa}) — حروف و زمان را تنظیم و بازی را شروع کنید"
+                                                tr(
+                                                    "نقش شما: میزبان (${lobbyState.transport.title(lang)}) — حروف و زمان را تنظیم و بازی را شروع کنید",
+                                                    "Role: Host (${lobbyState.transport.title(lang)}) — adjust letters & timer, then start",
+                                                )
                                             } else {
-                                                "نقش شما: مهمان (${lobbyState.transport.titleFa}) — منتظر شروع بازی توسط میزبان بمانید"
+                                                tr(
+                                                    "نقش شما: مهمان (${lobbyState.transport.title(lang)}) — منتظر شروع بازی توسط میزبان بمانید",
+                                                    "Role: Guest (${lobbyState.transport.title(lang)}) — waiting for host to start",
+                                                )
                                             },
                                             style = MaterialTheme.typography.labelSmall,
                                             color = Color(0xFF1F2937),
@@ -582,7 +611,7 @@ fun LocalNetworkLobbyCard(
                                     }
                                 }
                                 TextButton(onClick = onDisconnect) {
-                                    Text("قطع اتصال", color = MaterialTheme.colorScheme.error)
+                                    Text(tr("قطع اتصال", "Disconnect"), color = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }
@@ -603,7 +632,10 @@ private fun DirectWifiConnectForm(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = "اتصال مستقیم با IP و پورت (در صورت نمایش داده شدن روی گوشی میزبان)",
+            text = tr(
+                "اتصال مستقیم با IP و پورت (در صورت نمایش داده شدن روی گوشی میزبان)",
+                "Direct connect using Host IP & Port",
+            ),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -615,7 +647,7 @@ private fun DirectWifiConnectForm(
             OutlinedTextField(
                 value = manualIp,
                 onValueChange = onIpChange,
-                label = { Text("IP میزبان") },
+                label = { Text(tr("IP میزبان", "Host IP")) },
                 placeholder = { Text("192.168.1.10") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -624,7 +656,7 @@ private fun DirectWifiConnectForm(
             OutlinedTextField(
                 value = manualPort,
                 onValueChange = onPortChange,
-                label = { Text("پورت") },
+                label = { Text(tr("پورت", "Port")) },
                 placeholder = { Text("45812") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -638,7 +670,7 @@ private fun DirectWifiConnectForm(
                 .fillMaxWidth()
                 .height(46.dp),
         ) {
-            Text("اتصال مستقیم به IP")
+            Text(tr("اتصال مستقیم به IP", "Connect to IP"))
         }
     }
 }

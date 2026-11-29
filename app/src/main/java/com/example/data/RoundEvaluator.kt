@@ -4,29 +4,37 @@ import com.example.model.BotDifficulty
 import com.example.model.Category
 import com.example.model.CategoryEvaluation
 import com.example.model.PersianTextHelper
-import kotlin.random.Random
 
 object RoundEvaluator {
+
+    fun computeScores(
+        localValid: Boolean,
+        opponentValid: Boolean,
+        isShared: Boolean,
+    ): Pair<Int, Int> {
+        return when {
+            localValid && opponentValid -> if (isShared) 5 to 5 else 10 to 10
+            localValid && !opponentValid -> 10 to 0
+            !localValid && opponentValid -> 0 to 10
+            else -> 0 to 0
+        }
+    }
 
     fun evaluateAgainstBot(
         targetLetter: String,
         playerAnswers: Map<Category, String>,
         difficulty: BotDifficulty,
-        random: Random = Random.Default,
     ): List<CategoryEvaluation> {
-        val botAnswers = Category.entries.associateWith { category ->
-            val botCandidates = WordBank.getEntries(targetLetter, category)
-            if (botCandidates.isNotEmpty() && random.nextFloat() <= difficulty.fillRate) {
-                botCandidates.random(random)
-            } else {
-                ""
-            }
+        return Category.entries.map { category ->
+            val rawPlayer = playerAnswers[category].orEmpty().trim()
+            val botAnswer = WordBank.pickBotAnswer(targetLetter, category, difficulty)
+            evaluateCategory(
+                category = category,
+                targetLetter = targetLetter,
+                localAnswer = rawPlayer,
+                opponentAnswer = botAnswer,
+            )
         }
-        return evaluateTwoPlayers(
-            targetLetter = targetLetter,
-            localAnswers = playerAnswers,
-            opponentAnswers = botAnswers,
-        )
     }
 
     fun evaluateTwoPlayers(
@@ -37,55 +45,51 @@ object RoundEvaluator {
         return Category.entries.map { category ->
             val rawLocal = localAnswers[category].orEmpty().trim()
             val rawOpponent = opponentAnswers[category].orEmpty().trim()
-
-            val localStartsCorrect = rawLocal.isNotBlank() &&
-                PersianTextHelper.startsWithTargetLetter(rawLocal, targetLetter)
-            val localKnownInBank = localStartsCorrect &&
-                WordBank.isKnownWord(targetLetter, category, rawLocal)
-            val localValid = localStartsCorrect &&
-                (localKnownInBank || PersianTextHelper.isPlausibleWord(rawLocal, targetLetter))
-
-            val oppStartsCorrect = rawOpponent.isNotBlank() &&
-                PersianTextHelper.startsWithTargetLetter(rawOpponent, targetLetter)
-            val oppKnownInBank = oppStartsCorrect &&
-                WordBank.isKnownWord(targetLetter, category, rawOpponent)
-            val oppValid = oppStartsCorrect &&
-                (oppKnownInBank || PersianTextHelper.isPlausibleWord(rawOpponent, targetLetter))
-
-            val isShared = localValid && oppValid &&
-                PersianTextHelper.normalize(rawLocal) == PersianTextHelper.normalize(rawOpponent)
-
-            val (localScore, oppScore) = computeScores(
-                localValid = localValid,
-                opponentValid = oppValid,
-                isShared = isShared,
-            )
-
-            CategoryEvaluation(
+            evaluateCategory(
                 category = category,
-                playerAnswer = rawLocal,
-                botAnswer = rawOpponent,
-                isPlayerValid = localValid,
-                isKnownInWordBank = localKnownInBank,
-                isSharedAnswer = isShared,
-                playerScore = localScore,
-                botScore = oppScore,
-                startsWithCorrectLetter = localStartsCorrect,
+                targetLetter = targetLetter,
+                localAnswer = rawLocal,
+                opponentAnswer = rawOpponent,
             )
         }
     }
 
-    fun computeScores(
-        localValid: Boolean,
-        opponentValid: Boolean,
-        isShared: Boolean,
-    ): Pair<Int, Int> {
-        return when {
-            localValid && opponentValid && isShared -> 5 to 5
-            localValid && opponentValid -> 10 to 10
-            localValid && !opponentValid -> 10 to 0
-            !localValid && opponentValid -> 0 to 10
-            else -> 0 to 0
-        }
+    private fun evaluateCategory(
+        category: Category,
+        targetLetter: String,
+        localAnswer: String,
+        opponentAnswer: String,
+    ): CategoryEvaluation {
+        val startsCorrect = localAnswer.isNotBlank() &&
+            PersianTextHelper.startsWithTargetLetter(localAnswer, targetLetter)
+        val knownInBank = startsCorrect && WordBank.isKnownWord(targetLetter, category, localAnswer)
+        val localValid = startsCorrect && (knownInBank || PersianTextHelper.isPlausibleWord(localAnswer, targetLetter))
+
+        val opponentValid = opponentAnswer.isNotBlank() &&
+            PersianTextHelper.startsWithTargetLetter(opponentAnswer, targetLetter) &&
+            (WordBank.isKnownWord(targetLetter, category, opponentAnswer) ||
+                PersianTextHelper.isPlausibleWord(opponentAnswer, targetLetter))
+
+        val localNorm = PersianTextHelper.normalize(localAnswer)
+        val opponentNorm = PersianTextHelper.normalize(opponentAnswer)
+        val isShared = localValid && opponentValid && localNorm.isNotEmpty() && localNorm == opponentNorm
+
+        val (localScore, opponentScore) = computeScores(
+            localValid = localValid,
+            opponentValid = opponentValid,
+            isShared = isShared,
+        )
+
+        return CategoryEvaluation(
+            category = category,
+            playerAnswer = localAnswer,
+            botAnswer = opponentAnswer,
+            isPlayerValid = localValid,
+            isKnownInWordBank = knownInBank,
+            isSharedAnswer = isShared,
+            playerScore = localScore,
+            botScore = opponentScore,
+            startsWithCorrectLetter = startsCorrect,
+        )
     }
 }

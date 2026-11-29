@@ -83,11 +83,12 @@ class WifiSyncTransport(
                 runCatching { server.close() }
                 serverSocket = null
 
-                attachSocket(accepted, accepted.inetAddress?.hostAddress ?: "بازیکن مهمان")
+                val remoteLabel = accepted.inetAddress?.hostAddress ?: "حریف وای‌فای"
+                attachSocket(accepted, remoteLabel)
             } catch (e: Exception) {
                 if (!isClosed) {
                     withContext(Dispatchers.Main) {
-                        onError("راه‌اندازی میزبان وای‌فای ناموفق بود: ${e.localizedMessage ?: "خطای شبکه"}")
+                        onError("خطا در میزبانی وای‌فای: ${e.localizedMessage ?: "خطای شبکه"}")
                     }
                 }
             }
@@ -98,11 +99,10 @@ class WifiSyncTransport(
         stopDiscoveryOnly()
         isClosed = false
         discoveredMap.clear()
-        onPeersUpdated(emptyList())
 
         val manager = nsdManager
         if (manager == null) {
-            onError("سرویس کشف شبکه وای‌فای در این دستگاه در دسترس نیست.")
+            onError("سرویس جست‌وجوی شبکه محلی در این دستگاه در دسترس نیست.")
             return
         }
 
@@ -111,14 +111,18 @@ class WifiSyncTransport(
             override fun onDiscoveryStarted(regType: String) = Unit
 
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-                if (serviceInfo.serviceType?.contains("_esmfamil") != true) return
-                resolveServiceQueued(manager, serviceInfo)
+                if (serviceInfo.serviceType?.contains(SERVICE_TYPE_BASE) != true) return
+                scope.launch(Dispatchers.IO) {
+                    resolveMutex.withLock {
+                        resolveService(manager, serviceInfo)
+                    }
+                }
             }
 
             override fun onServiceLost(serviceInfo: NsdServiceInfo) {
-                val key = serviceInfo.serviceName ?: return
+                val name = serviceInfo.serviceName ?: return
+                discoveredMap.remove(name)
                 scope.launch(Dispatchers.Main) {
-                    discoveredMap.remove(key)
                     onPeersUpdated(discoveredMap.values.toList())
                 }
             }
@@ -127,78 +131,68 @@ class WifiSyncTransport(
 
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
                 scope.launch(Dispatchers.Main) {
-                    onError("جست‌وجوی وای‌فای با خطا مواجه شد (کد $errorCode). می‌توانید با IP مستقیم متصل شوید.")
+                    onError("شروع جست‌وجوی وای‌فای ناموفق بود (کد $errorCode).")
                 }
             }
 
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
         }
+
         discoveryListener = listener
         runCatching {
             manager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
-        }.onFailure {
-            onError("امکان شروع جست‌وجوی وای‌فای وجود ندارد. از اتصال وای‌فای یا هات‌اسپات مطمئن شوید.")
+        }.onFailure { err ->
+            onError("امکان جست‌وجو در شبکه وای‌فای وجود ندارد: ${err.localizedMessage ?: ""}")
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun resolveServiceQueued(manager: NsdManager, serviceInfo: NsdServiceInfo) {
-        scope.launch(Dispatchers.IO) {
-            resolveMutex.withLock {
-                if (isClosed) return@withLock
-                val latch = java.util.concurrent.CountDownLatch(1)
-                manager.resolveService(
-                    serviceInfo,
-                    object : NsdManager.ResolveListener {
-                        override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
-                            latch.countDown()
-                        }
+    private fun resolveService(manager: NsdManager, serviceInfo: NsdServiceInfo) {
+        @Suppress("DEPRECATION")
+        runCatching {
+            manager.resolveService(
+                serviceInfo,
+                object : NsdManager.ResolveListener {
+                    override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
 
-                        override fun onServiceResolved(resolved: NsdServiceInfo) {
-                            val hostAddress = resolved.host?.hostAddress
-                            val port = resolved.port
-                            val rawName = resolved.serviceName ?: "اتاق وای‌فای"
-                            val displayName = rawName.removePrefix("EsmFamil-").ifBlank { rawName }
-                            if (!hostAddress.isNullOrBlank() && port > 0) {
-                                val peer = DiscoveredPeer(
-                                    id = rawName,
-                                    name = displayName,
-                                    address = hostAddress,
-                                    port = port,
-                                    transport = LocalTransportType.WIFI,
-                                    isPaired = false,
-                                )
-                                scope.launch(Dispatchers.Main) {
-                                    discoveredMap[rawName] = peer
-                                    onPeersUpdated(discoveredMap.values.toList())
-                                }
-                            }
-                            latch.countDown()
+                    override fun onServiceResolved(resolved: NsdServiceInfo) {
+                        @Suppress("DEPRECATION")
+                        val hostAddress = resolved.host?.hostAddress ?: return
+                        val port = resolved.port
+                        val name = resolved.serviceName ?: hostAddress
+                        val peer = DiscoveredPeer(
+                            id = name,
+                            name = name.removePrefix("EsmFamil-"),
+                            address = hostAddress,
+                            port = port,
+                            transport = LocalTransportType.WIFI,
+                        )
+                        discoveredMap[name] = peer
+                        scope.launch(Dispatchers.Main) {
+                            onPeersUpdated(discoveredMap.values.toList())
                         }
-                    },
-                )
-                latch.await(2500L, java.util.concurrent.TimeUnit.MILLISECONDS)
-            }
+                    }
+                },
+            )
         }
     }
 
-    fun connectToHost(host: String, port: Int, label: String) {
-        stopDiscoveryOnly()
+    fun connectToHost(ipAddress: String, port: Int, displayLabel: String) {
+        close()
         isClosed = false
 
         ioJob = scope.launch(Dispatchers.IO) {
             try {
                 val socket = Socket()
-                socket.connect(InetSocketAddress(host.trim(), port), 8000)
+                socket.connect(InetSocketAddress(ipAddress, port), 8_000)
                 if (isClosed) {
                     runCatching { socket.close() }
                     return@launch
                 }
-                attachSocket(socket, label)
+                attachSocket(socket, displayLabel.ifBlank { ipAddress })
             } catch (e: Exception) {
                 if (!isClosed) {
                     withContext(Dispatchers.Main) {
-                        onError("اتصال به میزبان وای‌فای برقرار نشد: ${e.localizedMessage ?: "عدم دسترسی"}")
+                        onError("اتصال به میزبان وای‌فای ناموفق بود: ${e.localizedMessage ?: "خطا"}")
                     }
                 }
             }
@@ -207,43 +201,46 @@ class WifiSyncTransport(
 
     private suspend fun attachSocket(socket: Socket, peerLabel: String) {
         clientSocket = socket
-        socket.tcpNoDelay = true
-        val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
-        writer = BufferedWriter(OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8))
+        val out = BufferedWriter(OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8))
+        val input = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
+        writer = out
 
         withContext(Dispatchers.Main) {
             onConnected(peerLabel)
         }
 
         try {
-            while (scope.isActive && !isClosed && !socket.isClosed) {
-                val line = reader.readLine() ?: break
-                val decoded = SyncMessage.decode(line) ?: continue
-                withContext(Dispatchers.Main) {
-                    onMessage(decoded)
+            while (!isClosed && scope.isActive) {
+                val line = input.readLine() ?: break
+                val msg = SyncProtocol.decode(line)
+                if (msg != null) {
+                    withContext(Dispatchers.Main) {
+                        onMessage(msg)
+                    }
                 }
             }
         } catch (_: Exception) {
-            // Handled below on stream end
+            // Connection closed
         } finally {
             if (!isClosed) {
                 withContext(Dispatchers.Main) {
-                    onDisconnected("ارتباط وای‌فای با بازیکن مقابل قطع شد.")
+                    onDisconnected("ارتباط وای‌فای قطع شد.")
                 }
             }
         }
     }
 
-    suspend fun send(message: SyncMessage): Boolean = withContext(Dispatchers.IO) {
-        writeMutex.withLock {
-            val activeWriter = writer ?: return@withContext false
-            return@withContext try {
-                activeWriter.write(message.encode())
-                activeWriter.newLine()
-                activeWriter.flush()
-                true
-            } catch (_: Exception) {
-                false
+    suspend fun send(message: SyncMessage): Boolean {
+        val currentWriter = writer ?: return false
+        val payload = SyncProtocol.encode(message)
+        return withContext(Dispatchers.IO) {
+            writeMutex.withLock {
+                runCatching {
+                    currentWriter.write(payload)
+                    currentWriter.newLine()
+                    currentWriter.flush()
+                    true
+                }.getOrDefault(false)
             }
         }
     }
@@ -273,11 +270,10 @@ class WifiSyncTransport(
         runCatching { nsdManager?.unregisterService(listener) }
     }
 
-    fun stopDiscoveryOnly() {
+    private fun stopDiscoveryOnly() {
         val listener = discoveryListener ?: return
         discoveryListener = null
         runCatching { nsdManager?.stopServiceDiscovery(listener) }
-        releaseMulticastLock()
     }
 
     private fun acquireMulticastLock() {
@@ -301,13 +297,32 @@ class WifiSyncTransport(
         }
     }
 
+    private fun resolveLocalIpv4Address(): String? {
+        return runCatching {
+            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return null
+            while (interfaces.hasMoreElements()) {
+                val iface = interfaces.nextElement()
+                if (!iface.isUp || iface.isLoopback) continue
+                val addrs = iface.inetAddresses
+                while (addrs.hasMoreElements()) {
+                    val addr = addrs.nextElement()
+                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                        val host = addr.hostAddress
+                        if (!host.isNullOrBlank()) return host
+                    }
+                }
+            }
+            null
+        }.getOrNull()
+    }
+
     fun close() {
         isClosed = true
+        stopDiscoveryOnly()
+        unregisterNsdService()
+        releaseMulticastLock()
         ioJob?.cancel()
         ioJob = null
-        unregisterNsdService()
-        stopDiscoveryOnly()
-        releaseMulticastLock()
         runCatching { writer?.close() }
         writer = null
         runCatching { clientSocket?.close() }
@@ -316,29 +331,8 @@ class WifiSyncTransport(
         serverSocket = null
     }
 
-    private fun resolveLocalIpv4Address(): String? {
-        return runCatching {
-            val interfaces = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
-            val candidates = mutableListOf<String>()
-            for (iface in interfaces) {
-                if (!iface.isUp || iface.isLoopback) continue
-                for (addr in iface.inetAddresses.toList()) {
-                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
-                        val ip = addr.hostAddress ?: continue
-                        if (iface.name.contains("wlan", ignoreCase = true) ||
-                            iface.name.contains("ap", ignoreCase = true)
-                        ) {
-                            return@runCatching ip
-                        }
-                        candidates += ip
-                    }
-                }
-            }
-            candidates.firstOrNull()
-        }.getOrNull()
-    }
-
     companion object {
         private const val SERVICE_TYPE = "_esmfamil._tcp."
+        private const val SERVICE_TYPE_BASE = "_esmfamil"
     }
 }

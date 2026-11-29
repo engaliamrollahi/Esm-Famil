@@ -9,15 +9,23 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.model.AchievementDefinition
+import com.example.model.AchievementTrackerState
+import com.example.model.AchievementsCatalog
+import com.example.model.AppLanguage
 import com.example.model.AppStats
 import com.example.model.BotDifficulty
+import com.example.model.CategoryEvaluation
 import com.example.model.GameMode
 import com.example.model.GameSettings
 import com.example.model.HonorBadge
 import com.example.model.LetterPickMode
 import com.example.model.MatchProgressionDelta
+import com.example.model.MusicTrack
 import com.example.model.PERSIAN_ALPHABET
 import com.example.model.PlayerAvatar
+import com.example.model.RoundResult
+import com.example.model.SoundEffectPack
 import com.example.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -34,7 +42,11 @@ class SettingsRepository(private val context: Context) {
         val LETTER_PICK_MODE = stringPreferencesKey("letter_pick_mode")
         val MANUAL_LETTER = stringPreferencesKey("manual_letter")
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
+        val MUSIC_ENABLED = booleanPreferencesKey("music_enabled")
+        val MUSIC_TRACK = stringPreferencesKey("music_track")
+        val SOUND_EFFECT_PACK = stringPreferencesKey("sound_effect_pack")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
 
         val PLAYER_NAME = stringPreferencesKey("player_name")
         val PLAYER_AVATAR = stringPreferencesKey("player_avatar")
@@ -46,6 +58,25 @@ class SettingsRepository(private val context: Context) {
         val BEST_WIN_STREAK = intPreferencesKey("best_win_streak")
         val HARD_WINS = intPreferencesKey("hard_wins")
         val PERFECT_ROUNDS = intPreferencesKey("perfect_rounds")
+
+        val ACH_LETTER_WINS = stringPreferencesKey("ach_letter_wins")
+        val ACH_CATEGORY_PERFECTS = stringPreferencesKey("ach_category_perfects")
+        val ACH_ALL_CATEGORIES_ROUNDS = intPreferencesKey("ach_all_categories_rounds")
+        val ACH_VERIFIED_WORDS = intPreferencesKey("ach_verified_words")
+        val ACH_UNIQUE_TENS = intPreferencesKey("ach_unique_tens")
+        val ACH_FAST_STOP_30 = intPreferencesKey("ach_fast_stop_30")
+        val ACH_FAST_STOP_60 = intPreferencesKey("ach_fast_stop_60")
+        val ACH_CLOSE_WINS = intPreferencesKey("ach_close_wins")
+        val ACH_BLOWOUT_WINS = intPreferencesKey("ach_blowout_wins")
+        val ACH_CLEAN_SWEEPS = intPreferencesKey("ach_clean_sweeps")
+        val ACH_NO_MISTAKE_ROUNDS = intPreferencesKey("ach_no_mistake_rounds")
+        val ACH_EASY_WINS = intPreferencesKey("ach_easy_wins")
+        val ACH_MEDIUM_WINS = intPreferencesKey("ach_medium_wins")
+        val ACH_HARD_WINS = intPreferencesKey("ach_hard_wins")
+        val ACH_LOCAL_GAMES = intPreferencesKey("ach_local_games")
+        val ACH_LOCAL_WINS = intPreferencesKey("ach_local_wins")
+        val ACH_BEST_ROUND = intPreferencesKey("ach_best_round")
+        val ACH_BEST_MATCH = intPreferencesKey("ach_best_match")
     }
 
     val settingsFlow: Flow<GameSettings> = context.dataStore.data.map { prefs ->
@@ -68,14 +99,51 @@ class SettingsRepository(private val context: Context) {
             } ?: LetterPickMode.RANDOM_FROM_SELECTED,
             manualLetter = prefs[Keys.MANUAL_LETTER]?.takeIf { it in PERSIAN_ALPHABET } ?: "م",
             soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
+            musicEnabled = prefs[Keys.MUSIC_ENABLED] ?: true,
+            musicTrack = prefs[Keys.MUSIC_TRACK]?.let { id ->
+                MusicTrack.entries.find { it.id == id || it.name == id }
+            } ?: MusicTrack.CALM_EVENING,
+            soundEffectPack = prefs[Keys.SOUND_EFFECT_PACK]?.let { id ->
+                SoundEffectPack.entries.find { it.id == id || it.name == id }
+            } ?: SoundEffectPack.CLASSIC_CHIME,
             themeMode = prefs[Keys.THEME_MODE]?.let { name ->
                 ThemeMode.entries.find { it.name == name }
             } ?: ThemeMode.SYSTEM,
+            language = prefs[Keys.APP_LANGUAGE]?.let { code ->
+                AppLanguage.entries.find { it.code == code || it.name == code }
+            } ?: AppLanguage.PERSIAN,
         )
     }
 
     val statsFlow: Flow<AppStats> = context.dataStore.data.map { prefs ->
         readStatsFromPrefs(prefs)
+    }
+
+    val achievementTrackerFlow: Flow<AchievementTrackerState> = context.dataStore.data.map { prefs ->
+        readTrackerFromPrefs(prefs)
+    }
+
+    private fun readTrackerFromPrefs(prefs: Preferences): AchievementTrackerState {
+        return AchievementTrackerState(
+            letterWins = AchievementTrackerState.decodeIntMap(prefs[Keys.ACH_LETTER_WINS]),
+            categoryPerfectCounts = AchievementTrackerState.decodeIntMap(prefs[Keys.ACH_CATEGORY_PERFECTS]),
+            allCategoriesRounds = prefs[Keys.ACH_ALL_CATEGORIES_ROUNDS] ?: 0,
+            verifiedWordBankWords = prefs[Keys.ACH_VERIFIED_WORDS] ?: 0,
+            uniqueTenPointAnswers = prefs[Keys.ACH_UNIQUE_TENS] ?: 0,
+            fastStopWins30s = prefs[Keys.ACH_FAST_STOP_30] ?: 0,
+            fastStopWins60s = prefs[Keys.ACH_FAST_STOP_60] ?: 0,
+            closeWins = prefs[Keys.ACH_CLOSE_WINS] ?: 0,
+            blowoutWins = prefs[Keys.ACH_BLOWOUT_WINS] ?: 0,
+            cleanSweepMatches = prefs[Keys.ACH_CLEAN_SWEEPS] ?: 0,
+            noMistakeRounds = prefs[Keys.ACH_NO_MISTAKE_ROUNDS] ?: 0,
+            easyAiWins = prefs[Keys.ACH_EASY_WINS] ?: 0,
+            mediumAiWins = prefs[Keys.ACH_MEDIUM_WINS] ?: 0,
+            hardAiWins = prefs[Keys.ACH_HARD_WINS] ?: 0,
+            localGamesPlayed = prefs[Keys.ACH_LOCAL_GAMES] ?: 0,
+            localWins = prefs[Keys.ACH_LOCAL_WINS] ?: 0,
+            bestRoundScore = prefs[Keys.ACH_BEST_ROUND] ?: 0,
+            bestMatchScore = prefs[Keys.ACH_BEST_MATCH] ?: 0,
+        )
     }
 
     private fun readStatsFromPrefs(prefs: Preferences): AppStats {
@@ -115,9 +183,19 @@ class SettingsRepository(private val context: Context) {
                 } ?: LetterPickMode.RANDOM_FROM_SELECTED,
                 manualLetter = prefs[Keys.MANUAL_LETTER]?.takeIf { it in PERSIAN_ALPHABET } ?: "م",
                 soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
+                musicEnabled = prefs[Keys.MUSIC_ENABLED] ?: true,
+                musicTrack = prefs[Keys.MUSIC_TRACK]?.let { id ->
+                    MusicTrack.entries.find { it.id == id || it.name == id }
+                } ?: MusicTrack.CALM_EVENING,
+                soundEffectPack = prefs[Keys.SOUND_EFFECT_PACK]?.let { id ->
+                    SoundEffectPack.entries.find { it.id == id || it.name == id }
+                } ?: SoundEffectPack.CLASSIC_CHIME,
                 themeMode = prefs[Keys.THEME_MODE]?.let { name ->
                     ThemeMode.entries.find { it.name == name }
                 } ?: ThemeMode.SYSTEM,
+                language = prefs[Keys.APP_LANGUAGE]?.let { code ->
+                    AppLanguage.entries.find { it.code == code || it.name == code }
+                } ?: AppLanguage.PERSIAN,
             )
 
             val updated = transform(current)
@@ -128,7 +206,11 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.LETTER_PICK_MODE] = updated.letterPickMode.name
             prefs[Keys.MANUAL_LETTER] = updated.manualLetter
             prefs[Keys.SOUND_ENABLED] = updated.soundEnabled
+            prefs[Keys.MUSIC_ENABLED] = updated.musicEnabled
+            prefs[Keys.MUSIC_TRACK] = updated.musicTrack.id
+            prefs[Keys.SOUND_EFFECT_PACK] = updated.soundEffectPack.id
             prefs[Keys.THEME_MODE] = updated.themeMode.name
+            prefs[Keys.APP_LANGUAGE] = updated.language.code
         }
     }
 
@@ -205,6 +287,126 @@ class SettingsRepository(private val context: Context) {
         )
     }
 
+    suspend fun recordRoundAchievements(
+        roundResult: RoundResult,
+        remainingSecondsAtStop: Int,
+        triggeredByPeerStop: Boolean,
+    ): List<AchievementDefinition> {
+        var newlyUnlocked: List<AchievementDefinition> = emptyList()
+        context.dataStore.edit { prefs ->
+            val stats = readStatsFromPrefs(prefs)
+            val oldTracker = readTrackerFromPrefs(prefs)
+            val oldUnlocked = AchievementsCatalog.unlockedIds(stats, oldTracker)
+
+            val evals: List<CategoryEvaluation> = roundResult.evaluations
+            val validCount = evals.count { it.isPlayerValid }
+            val allValid = evals.isNotEmpty() && validCount == evals.size
+            val nonBlankInvalidCount = evals.count { it.playerAnswer.isNotBlank() && !it.isPlayerValid }
+            val noMistake = validCount >= 10 && nonBlankInvalidCount == 0
+            val verifiedWords = evals.count { it.isPlayerValid && it.isKnownInWordBank }
+            val uniqueTens = evals.count { it.isPlayerValid && it.playerScore >= 10 }
+            val roundWon = roundResult.playerRoundScore > roundResult.botRoundScore
+
+            val updatedLetters = oldTracker.letterWins.toMutableMap()
+            if (roundWon) {
+                val letter = roundResult.targetLetter
+                updatedLetters[letter] = (updatedLetters[letter] ?: 0) + 1
+            }
+
+            val updatedCategories = oldTracker.categoryPerfectCounts.toMutableMap()
+            evals.forEach { eval ->
+                if (eval.isPlayerValid && eval.playerScore >= 10) {
+                    val key = eval.category.name
+                    updatedCategories[key] = (updatedCategories[key] ?: 0) + 1
+                }
+            }
+
+            val fastStop30 = if (!triggeredByPeerStop && roundWon && remainingSecondsAtStop >= 30) 1 else 0
+            val fastStop60 = if (!triggeredByPeerStop && roundWon && remainingSecondsAtStop >= 60) 1 else 0
+
+            val newTracker = oldTracker.copy(
+                letterWins = updatedLetters,
+                categoryPerfectCounts = updatedCategories,
+                allCategoriesRounds = oldTracker.allCategoriesRounds + if (allValid) 1 else 0,
+                verifiedWordBankWords = oldTracker.verifiedWordBankWords + verifiedWords,
+                uniqueTenPointAnswers = oldTracker.uniqueTenPointAnswers + uniqueTens,
+                fastStopWins30s = oldTracker.fastStopWins30s + fastStop30,
+                fastStopWins60s = oldTracker.fastStopWins60s + fastStop60,
+                noMistakeRounds = oldTracker.noMistakeRounds + if (noMistake) 1 else 0,
+                bestRoundScore = maxOf(oldTracker.bestRoundScore, roundResult.playerRoundScore),
+            )
+
+            prefs[Keys.ACH_LETTER_WINS] = AchievementTrackerState.encodeIntMap(newTracker.letterWins)
+            prefs[Keys.ACH_CATEGORY_PERFECTS] = AchievementTrackerState.encodeIntMap(newTracker.categoryPerfectCounts)
+            prefs[Keys.ACH_ALL_CATEGORIES_ROUNDS] = newTracker.allCategoriesRounds
+            prefs[Keys.ACH_VERIFIED_WORDS] = newTracker.verifiedWordBankWords
+            prefs[Keys.ACH_UNIQUE_TENS] = newTracker.uniqueTenPointAnswers
+            prefs[Keys.ACH_FAST_STOP_30] = newTracker.fastStopWins30s
+            prefs[Keys.ACH_FAST_STOP_60] = newTracker.fastStopWins60s
+            prefs[Keys.ACH_NO_MISTAKE_ROUNDS] = newTracker.noMistakeRounds
+            prefs[Keys.ACH_BEST_ROUND] = newTracker.bestRoundScore
+
+            newlyUnlocked = AchievementsCatalog.evaluateProgress(stats, newTracker)
+                .filter { it.isUnlocked && it.definition.id !in oldUnlocked }
+                .map { it.definition }
+        }
+        return newlyUnlocked
+    }
+
+    suspend fun recordMatchAchievements(
+        rounds: List<RoundResult>,
+        playerTotal: Int,
+        botTotal: Int,
+        difficulty: BotDifficulty,
+        gameMode: GameMode,
+    ): List<AchievementDefinition> {
+        var newlyUnlocked: List<AchievementDefinition> = emptyList()
+        context.dataStore.edit { prefs ->
+            val stats = readStatsFromPrefs(prefs)
+            val oldTracker = readTrackerFromPrefs(prefs)
+            val oldUnlocked = AchievementsCatalog.unlockedIds(stats, oldTracker)
+
+            val won = playerTotal > botTotal
+            val margin = playerTotal - botTotal
+            val closeWin = if (won && margin in 1..10) 1 else 0
+            val blowoutWin = if (won && margin >= 100) 1 else 0
+            val cleanSweep = if (rounds.size >= 2 && rounds.all { it.playerRoundScore > it.botRoundScore }) 1 else 0
+
+            val easyWin = if (won && gameMode == GameMode.AI && difficulty == BotDifficulty.EASY) 1 else 0
+            val mediumWin = if (won && gameMode == GameMode.AI && difficulty == BotDifficulty.MEDIUM) 1 else 0
+            val hardWin = if (won && gameMode == GameMode.AI && difficulty == BotDifficulty.HARD) 1 else 0
+            val localGame = if (gameMode == GameMode.LOCAL_NETWORK) 1 else 0
+            val localWin = if (won && gameMode == GameMode.LOCAL_NETWORK) 1 else 0
+
+            val newTracker = oldTracker.copy(
+                closeWins = oldTracker.closeWins + closeWin,
+                blowoutWins = oldTracker.blowoutWins + blowoutWin,
+                cleanSweepMatches = oldTracker.cleanSweepMatches + cleanSweep,
+                easyAiWins = oldTracker.easyAiWins + easyWin,
+                mediumAiWins = oldTracker.mediumAiWins + mediumWin,
+                hardAiWins = oldTracker.hardAiWins + hardWin,
+                localGamesPlayed = oldTracker.localGamesPlayed + localGame,
+                localWins = oldTracker.localWins + localWin,
+                bestMatchScore = maxOf(oldTracker.bestMatchScore, playerTotal),
+            )
+
+            prefs[Keys.ACH_CLOSE_WINS] = newTracker.closeWins
+            prefs[Keys.ACH_BLOWOUT_WINS] = newTracker.blowoutWins
+            prefs[Keys.ACH_CLEAN_SWEEPS] = newTracker.cleanSweepMatches
+            prefs[Keys.ACH_EASY_WINS] = newTracker.easyAiWins
+            prefs[Keys.ACH_MEDIUM_WINS] = newTracker.mediumAiWins
+            prefs[Keys.ACH_HARD_WINS] = newTracker.hardAiWins
+            prefs[Keys.ACH_LOCAL_GAMES] = newTracker.localGamesPlayed
+            prefs[Keys.ACH_LOCAL_WINS] = newTracker.localWins
+            prefs[Keys.ACH_BEST_MATCH] = newTracker.bestMatchScore
+
+            newlyUnlocked = AchievementsCatalog.evaluateProgress(stats, newTracker)
+                .filter { it.isUnlocked && it.definition.id !in oldUnlocked }
+                .map { it.definition }
+        }
+        return newlyUnlocked
+    }
+
     suspend fun resetStats() {
         context.dataStore.edit { prefs ->
             prefs[Keys.TOTAL_GAMES] = 0
@@ -215,6 +417,24 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.BEST_WIN_STREAK] = 0
             prefs[Keys.HARD_WINS] = 0
             prefs[Keys.PERFECT_ROUNDS] = 0
+            prefs[Keys.ACH_LETTER_WINS] = ""
+            prefs[Keys.ACH_CATEGORY_PERFECTS] = ""
+            prefs[Keys.ACH_ALL_CATEGORIES_ROUNDS] = 0
+            prefs[Keys.ACH_VERIFIED_WORDS] = 0
+            prefs[Keys.ACH_UNIQUE_TENS] = 0
+            prefs[Keys.ACH_FAST_STOP_30] = 0
+            prefs[Keys.ACH_FAST_STOP_60] = 0
+            prefs[Keys.ACH_CLOSE_WINS] = 0
+            prefs[Keys.ACH_BLOWOUT_WINS] = 0
+            prefs[Keys.ACH_CLEAN_SWEEPS] = 0
+            prefs[Keys.ACH_NO_MISTAKE_ROUNDS] = 0
+            prefs[Keys.ACH_EASY_WINS] = 0
+            prefs[Keys.ACH_MEDIUM_WINS] = 0
+            prefs[Keys.ACH_HARD_WINS] = 0
+            prefs[Keys.ACH_LOCAL_GAMES] = 0
+            prefs[Keys.ACH_LOCAL_WINS] = 0
+            prefs[Keys.ACH_BEST_ROUND] = 0
+            prefs[Keys.ACH_BEST_MATCH] = 0
         }
     }
 }

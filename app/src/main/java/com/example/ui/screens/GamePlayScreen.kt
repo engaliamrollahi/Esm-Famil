@@ -1,7 +1,23 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +47,8 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -57,6 +75,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -67,7 +86,14 @@ import com.example.model.Category
 import com.example.model.GameMode
 import com.example.model.PersianTextHelper
 import com.example.ui.components.LetterTileBadge
+import com.example.ui.components.bouncyPressScale
 import com.example.ui.components.categoryIcon
+import com.example.ui.localization.currentAppLanguage
+import com.example.ui.localization.formatClockText
+import com.example.ui.localization.formatNum
+import com.example.ui.localization.localizedOpponentName
+import com.example.ui.localization.title
+import com.example.ui.localization.tr
 import com.example.ui.theme.PersianTeal
 import com.example.ui.theme.ScoreTenGreen
 import com.example.ui.theme.ScoreZeroRed
@@ -77,8 +103,10 @@ import com.example.ui.theme.TerracottaRose
 fun GamePlayScreen(
     roundState: ActiveRoundState,
     soundEnabled: Boolean,
+    musicEnabled: Boolean = true,
     waitingForOpponentAnswers: Boolean = false,
     onToggleSound: () -> Unit,
+    onToggleMusic: () -> Unit = {},
     onAnswerChange: (Category, String) -> Unit,
     onSubmitRound: () -> Unit,
     onExitGame: () -> Unit,
@@ -86,6 +114,7 @@ fun GamePlayScreen(
 ) {
     var showExitConfirm by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
+    val lang = currentAppLanguage()
 
     BackHandler {
         showExitConfirm = true
@@ -94,6 +123,38 @@ fun GamePlayScreen(
     val filledCount = roundState.answers.count { it.value.isNotBlank() }
     val totalCount = Category.entries.size
     val isUrgentTime = roundState.totalDurationSeconds > 0 && roundState.remainingSeconds <= 15
+    val displayOpponent = localizedOpponentName(roundState.opponentName, lang)
+
+    val animatedProgress by animateFloatAsState(
+        targetValue = filledCount.toFloat() / totalCount.toFloat(),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "gameplay_progress",
+    )
+    val pulseTransition = rememberInfiniteTransition(label = "gameplay_pulse")
+    val urgentScale by pulseTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = if (isUrgentTime) 1.08f else 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "timer_urgent_scale",
+    )
+    val stopReadyScale by pulseTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = if (filledCount == totalCount) 1.028f else 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "stop_ready_scale",
+    )
+    val stopInteraction = remember { MutableInteractionSource() }
+    val timerBgColor by animateColorAsState(
+        targetValue = if (isUrgentTime) TerracottaRose else MaterialTheme.colorScheme.primaryContainer,
+        animationSpec = tween(250),
+        label = "timer_bg",
+    )
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -117,6 +178,7 @@ fun GamePlayScreen(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f),
                         ) {
                             IconButton(
                                 onClick = { showExitConfirm = true },
@@ -124,22 +186,28 @@ fun GamePlayScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "خروج از بازی",
+                                    contentDescription = tr("خروج از بازی", "Exit game"),
                                 )
                             }
                             LetterTileBadge(letter = roundState.targetLetter, size = 48.dp)
                             Column {
                                 Text(
                                     text = if (roundState.gameMode == GameMode.LOCAL_NETWORK) {
-                                        "حرف «${roundState.targetLetter}» • با ${roundState.opponentName}"
+                                        tr(
+                                            "حرف «${roundState.targetLetter}» • با $displayOpponent",
+                                            "Letter «${roundState.targetLetter}» • vs $displayOpponent",
+                                        )
                                     } else {
-                                        "حرف «${roundState.targetLetter}»"
+                                        tr("حرف «${roundState.targetLetter}»", "Letter «${roundState.targetLetter}»")
                                     },
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
-                                    text = "دور ${PersianTextHelper.toPersianDigits(roundState.roundNumber)} از ${PersianTextHelper.toPersianDigits(roundState.totalRounds)} • ${PersianTextHelper.toPersianDigits(filledCount)} از ${PersianTextHelper.toPersianDigits(totalCount)} بخش",
+                                    text = tr(
+                                        "دور ${formatNum(roundState.roundNumber)} از ${formatNum(roundState.totalRounds)} • ${formatNum(filledCount)} از ${formatNum(totalCount)} بخش",
+                                        "Round ${formatNum(roundState.roundNumber)}/${formatNum(roundState.totalRounds)} • ${formatNum(filledCount)}/${formatNum(totalCount)} filled",
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -148,22 +216,27 @@ fun GamePlayScreen(
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
+                            IconButton(onClick = onToggleMusic) {
+                                Icon(
+                                    imageVector = if (musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
+                                    contentDescription = tr("تغییر وضعیت آهنگ", "Toggle background music"),
+                                )
+                            }
                             IconButton(onClick = onToggleSound) {
                                 Icon(
                                     imageVector = if (soundEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
-                                    contentDescription = "تغییر وضعیت صدا",
+                                    contentDescription = tr("تغییر وضعیت صدا", "Toggle sound effects"),
                                 )
                             }
 
-                            // Timer Pill
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (isUrgentTime) {
-                                    TerracottaRose
-                                } else {
-                                    MaterialTheme.colorScheme.primaryContainer
+                                color = timerBgColor,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = urgentScale
+                                    scaleY = urgentScale
                                 },
                             ) {
                                 Row(
@@ -179,9 +252,9 @@ fun GamePlayScreen(
                                     )
                                     Text(
                                         text = if (roundState.totalDurationSeconds > 0) {
-                                            PersianTextHelper.formatClock(roundState.remainingSeconds)
+                                            formatClockText(roundState.remainingSeconds, lang)
                                         } else {
-                                            "نامحدود"
+                                            tr("نامحدود", "Unlimited")
                                         },
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
@@ -193,7 +266,7 @@ fun GamePlayScreen(
                     }
 
                     LinearProgressIndicator(
-                        progress = { filledCount.toFloat() / totalCount.toFloat() },
+                        progress = { animatedProgress },
                         color = PersianTeal,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
@@ -218,6 +291,7 @@ fun GamePlayScreen(
                 ) {
                     Button(
                         onClick = onSubmitRound,
+                        interactionSource = stopInteraction,
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = TerracottaRose,
@@ -227,6 +301,11 @@ fun GamePlayScreen(
                         modifier = Modifier
                             .widthIn(max = 720.dp)
                             .fillMaxWidth()
+                            .graphicsLayer {
+                                scaleX = stopReadyScale
+                                scaleY = stopReadyScale
+                            }
+                            .bouncyPressScale(stopInteraction, pressedScale = 0.94f)
                             .testTag("stop_round_button"),
                     ) {
                         Icon(
@@ -236,7 +315,10 @@ fun GamePlayScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "استپ! تمام کردم (${PersianTextHelper.toPersianDigits(filledCount)}/${PersianTextHelper.toPersianDigits(totalCount)})",
+                            text = tr(
+                                "استپ! تمام کردم (${formatNum(filledCount)}/${formatNum(totalCount)})",
+                                "STOP! Done (${formatNum(filledCount)}/${formatNum(totalCount)})",
+                            ),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
@@ -270,17 +352,20 @@ fun GamePlayScreen(
                         roundState.targetLetter,
                     )
 
+                    val borderColor by animateColorAsState(
+                        targetValue = when {
+                            isNonEmpty && startsCorrect -> ScoreTenGreen.copy(alpha = 0.55f)
+                            isNonEmpty && !startsCorrect -> ScoreZeroRed.copy(alpha = 0.65f)
+                            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                        },
+                        animationSpec = tween(220),
+                        label = "cat_border_${category.id}",
+                    )
+
                     Card(
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(
-                            1.dp,
-                            when {
-                                isNonEmpty && startsCorrect -> ScoreTenGreen.copy(alpha = 0.5f)
-                                isNonEmpty && !startsCorrect -> ScoreZeroRed.copy(alpha = 0.6f)
-                                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                            },
-                        ),
+                        border = BorderStroke(1.dp, borderColor),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
@@ -311,13 +396,20 @@ fun GamePlayScreen(
                                         }
                                     }
                                     Text(
-                                        text = "${PersianTextHelper.toPersianDigits(index + 1)}. ${category.titleFa}",
+                                        text = "${formatNum(index + 1)}. ${category.title(lang)}",
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
                                     )
                                 }
 
-                                if (isNonEmpty) {
+                                AnimatedVisibility(
+                                    visible = isNonEmpty,
+                                    enter = fadeIn(tween(180)) + scaleIn(
+                                        initialScale = 0.78f,
+                                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                    ),
+                                    exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.8f),
+                                ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -329,7 +421,11 @@ fun GamePlayScreen(
                                             modifier = Modifier.size(16.dp),
                                         )
                                         Text(
-                                            text = if (startsCorrect) "شروع صحیح" else "با «${roundState.targetLetter}» بنویسید",
+                                            text = if (startsCorrect) {
+                                                tr("شروع صحیح", "Valid start")
+                                            } else {
+                                                tr("با «${roundState.targetLetter}» بنویسید", "Start with «${roundState.targetLetter}»")
+                                            },
                                             style = MaterialTheme.typography.labelSmall,
                                             color = if (startsCorrect) ScoreTenGreen else ScoreZeroRed,
                                         )
@@ -342,7 +438,10 @@ fun GamePlayScreen(
                                 onValueChange = { onAnswerChange(category, it) },
                                 placeholder = {
                                     Text(
-                                        text = "${category.titleFa} با حرف «${roundState.targetLetter}»...",
+                                        text = tr(
+                                            "${category.titleFa} با حرف «${roundState.targetLetter}»...",
+                                            "${category.title(lang)} starting with «${roundState.targetLetter}»...",
+                                        ),
                                         style = MaterialTheme.typography.bodyMedium,
                                     )
                                 },
@@ -352,7 +451,7 @@ fun GamePlayScreen(
                                         IconButton(onClick = { onAnswerChange(category, "") }) {
                                             Icon(
                                                 imageVector = Icons.Rounded.Clear,
-                                                contentDescription = "پاک کردن",
+                                                contentDescription = tr("پاک کردن", "Clear"),
                                             )
                                         }
                                     }
@@ -379,7 +478,7 @@ fun GamePlayScreen(
     if (waitingForOpponentAnswers) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("همگام‌سازی پاسخ‌ها") },
+            title = { Text(tr("همگام‌سازی پاسخ‌ها", "Syncing Answers")) },
             text = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -387,14 +486,17 @@ fun GamePlayScreen(
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
                     Text(
-                        text = "پاسخ‌های شما ارسال شد. در حال دریافت پاسخ‌های ${roundState.opponentName}...",
+                        text = tr(
+                            "پاسخ‌های شما ارسال شد. در حال دریافت پاسخ‌های $displayOpponent...",
+                            "Your answers were sent. Waiting for $displayOpponent...",
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             },
             confirmButton = {
                 TextButton(onClick = onExitGame) {
-                    Text("لغو و خروج", color = MaterialTheme.colorScheme.error)
+                    Text(tr("لغو و خروج", "Cancel & Exit"), color = MaterialTheme.colorScheme.error)
                 }
             },
         )
@@ -403,8 +505,15 @@ fun GamePlayScreen(
     if (showExitConfirm) {
         AlertDialog(
             onDismissRequest = { showExitConfirm = false },
-            title = { Text("خروج از بازی") },
-            text = { Text("آیا می‌خواهید از این دور خارج شوید؟ پیشرفت فعلی ذخیره نخواهد شد.") },
+            title = { Text(tr("خروج از بازی", "Leave Match")) },
+            text = {
+                Text(
+                    tr(
+                        "آیا می‌خواهید از این دور خارج شوید؟ پیشرفت فعلی ذخیره نخواهد شد.",
+                        "Are you sure you want to leave this round? Current progress won't be saved.",
+                    )
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -412,12 +521,12 @@ fun GamePlayScreen(
                         onExitGame()
                     }
                 ) {
-                    Text("خروج به خانه", color = MaterialTheme.colorScheme.error)
+                    Text(tr("خروج به خانه", "Back to Home"), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showExitConfirm = false }) {
-                    Text("ادامه بازی")
+                    Text(tr("ادامه بازی", "Keep Playing"))
                 }
             },
         )

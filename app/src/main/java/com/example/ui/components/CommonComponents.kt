@@ -1,7 +1,15 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -50,22 +58,34 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.MusicOff
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.AppLanguage
 import com.example.model.Category
 import com.example.model.Category.*
 import com.example.model.HonorBadge
-import com.example.model.PersianTextHelper
 import com.example.model.PlayerAvatar
+import com.example.ui.localization.currentAppLanguage
+import com.example.ui.localization.formatNum
+import com.example.ui.localization.title
+import com.example.ui.localization.tr
 import com.example.ui.theme.PersianTeal
 import com.example.ui.theme.PersianTealLight
 import com.example.ui.theme.SaffronGold
@@ -76,6 +96,25 @@ import com.example.ui.theme.ScoreTenGreen
 import com.example.ui.theme.ScoreTenGreenBg
 import com.example.ui.theme.ScoreZeroRed
 import com.example.ui.theme.ScoreZeroRedBg
+
+fun Modifier.bouncyPressScale(
+    interactionSource: InteractionSource,
+    pressedScale: Float = 0.94f,
+): Modifier = composed {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "bouncy_press_scale",
+    )
+    this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
 
 fun categoryIcon(category: Category): ImageVector {
     return when (category) {
@@ -108,6 +147,7 @@ fun SoundQuickToggleButton(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val label = if (soundEnabled) tr("صدا روشن", "Sound On") else tr("صدا خاموش", "Muted")
     Surface(
         onClick = onToggle,
         shape = CircleShape,
@@ -120,18 +160,91 @@ fun SoundQuickToggleButton(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
         ) {
             Icon(
                 imageVector = if (soundEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
-                contentDescription = if (soundEnabled) "صدا روشن" else "صدا خاموش",
+                contentDescription = label,
                 tint = if (soundEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
             )
             Text(
-                text = if (soundEnabled) "صدا روشن" else "صدا خاموش",
-                style = MaterialTheme.typography.labelMedium,
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+@Composable
+fun MusicQuickToggleButton(
+    musicEnabled: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val label = if (musicEnabled) tr("آهنگ", "Music") else tr("بی‌آهنگ", "No Music")
+    Surface(
+        onClick = onToggle,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .testTag("music_quick_toggle"),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+        ) {
+            Icon(
+                imageVector = if (musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
+                contentDescription = label,
+                tint = if (musicEnabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+@Composable
+fun LanguageQuickToggleButton(
+    language: AppLanguage,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val targetLabel = if (language == AppLanguage.PERSIAN) "EN" else "فا"
+    Surface(
+        onClick = onToggle,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .testTag("language_quick_toggle"),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Translate,
+                contentDescription = tr("تغییر زبان به انگلیسی", "Switch language to Persian"),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = targetLabel,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
     }
@@ -143,10 +256,38 @@ fun LetterTileBadge(
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
 ) {
+    val popScale = remember { Animatable(0.75f) }
+    val tilt = remember { Animatable(-10f) }
+    LaunchedEffect(letter) {
+        popScale.snapTo(0.72f)
+        tilt.snapTo(-10f)
+        popScale.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+        )
+    }
+    LaunchedEffect(letter) {
+        tilt.animateTo(
+            targetValue = 0f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessLow,
+            ),
+        )
+    }
+
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(size)
+            .graphicsLayer {
+                scaleX = popScale.value
+                scaleY = popScale.value
+                rotationZ = tilt.value
+            }
             .clip(RoundedCornerShape(16.dp))
             .background(
                 Brush.linearGradient(
@@ -168,18 +309,32 @@ fun ScorePill(
     score: Int,
     modifier: Modifier = Modifier,
 ) {
-    val (bg, fg) = when {
+    val (targetBg, targetFg) = when {
         score >= 10 -> ScoreTenGreenBg to ScoreTenGreen
         score >= 5 -> ScoreFiveAmberBg to ScoreFiveAmber
         else -> ScoreZeroRedBg to ScoreZeroRed
     }
+    val bg by animateColorAsState(targetValue = targetBg, animationSpec = tween(250), label = "score_bg")
+    val fg by animateColorAsState(targetValue = targetFg, animationSpec = tween(250), label = "score_fg")
+    val popScale = remember { Animatable(1f) }
+    LaunchedEffect(score) {
+        popScale.snapTo(1.16f)
+        popScale.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        )
+    }
+
     Surface(
         shape = RoundedCornerShape(999.dp),
         color = bg,
-        modifier = modifier,
+        modifier = modifier.graphicsLayer {
+            scaleX = popScale.value
+            scaleY = popScale.value
+        },
     ) {
         Text(
-            text = "${PersianTextHelper.toPersianDigits(score)} امتیاز",
+            text = "${formatNum(score)} ${tr("امتیاز", "pts")}",
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
             color = fg,
@@ -218,6 +373,7 @@ fun PlayerAvatarBadge(
     modifier: Modifier = Modifier,
     size: Dp = 52.dp,
 ) {
+    val lang = currentAppLanguage()
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -231,7 +387,7 @@ fun PlayerAvatarBadge(
     ) {
         Icon(
             imageVector = avatarIcon(avatar),
-            contentDescription = avatar.titleFa,
+            contentDescription = avatar.title(lang),
             tint = Color.White,
             modifier = Modifier.size(size * 0.54f),
         )

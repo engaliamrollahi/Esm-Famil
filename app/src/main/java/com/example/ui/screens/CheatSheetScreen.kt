@@ -54,6 +54,10 @@ import com.example.model.PERSIAN_ALPHABET
 import com.example.model.PersianTextHelper
 import com.example.ui.components.LetterTileBadge
 import com.example.ui.components.categoryIcon
+import com.example.ui.localization.currentAppLanguage
+import com.example.ui.localization.formatNum
+import com.example.ui.localization.title
+import com.example.ui.localization.tr
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -68,10 +72,11 @@ fun CheatSheetScreen(
     var selectedCategoryFilter by rememberSaveable { mutableStateOf<Category?>(null) }
     val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+    val lang = currentAppLanguage()
 
     val normalizedQuery = PersianTextHelper.normalize(searchQuery)
 
-    val filteredCategories = remember(selectedLetter, normalizedQuery, selectedCategoryFilter) {
+    val filteredCategories = remember(selectedLetter, normalizedQuery, selectedCategoryFilter, lang) {
         Category.entries.mapNotNull { category ->
             if (selectedCategoryFilter != null && selectedCategoryFilter != category) {
                 return@mapNotNull null
@@ -80,7 +85,8 @@ fun CheatSheetScreen(
             val matching = if (normalizedQuery.isEmpty()) {
                 entries
             } else {
-                val categoryMatches = PersianTextHelper.normalize(category.titleFa).contains(normalizedQuery)
+                val categoryMatches = PersianTextHelper.normalize(category.titleFa).contains(normalizedQuery) ||
+                    category.title(lang).lowercase().contains(searchQuery.trim().lowercase())
                 if (categoryMatches) {
                     entries
                 } else {
@@ -102,7 +108,6 @@ fun CheatSheetScreen(
                 .padding(top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -123,29 +128,31 @@ fun CheatSheetScreen(
                             modifier = Modifier.size(20.dp),
                         )
                         Text(
-                            text = "بخش تقلب اسم فامیل",
+                            text = tr("بخش تقلب اسم فامیل", "Esm Famil Cheat Sheet"),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                         )
                     }
                     Text(
-                        text = "۱ تا ۱۰ پیشنهاد برای تمام ۲۰ بخش حرف «$selectedLetter» (فقط در صفحه اصلی)",
+                        text = tr(
+                            "۱ تا ۱۰ پیشنهاد برای تمام ۲۰ بخش حرف «$selectedLetter» (فقط در صفحه اصلی)",
+                            "1–10 example words across all 20 categories for «$selectedLetter» (Main hub only)",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
 
-            // Search bar
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("جستجو در کلمات یا نام بخش...") },
+                placeholder = { Text(tr("جستجو در کلمات یا نام بخش...", "Search words or category names...")) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Rounded.Clear, contentDescription = "پاک کردن جستجو")
+                            Icon(Icons.Rounded.Clear, contentDescription = tr("پاک کردن جستجو", "Clear search"))
                         }
                     }
                 },
@@ -157,7 +164,6 @@ fun CheatSheetScreen(
                     .testTag("cheat_search_field"),
             )
 
-            // 32-Letter Selector Row
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -192,7 +198,6 @@ fun CheatSheetScreen(
                 }
             }
 
-            // Category Quick Filter Row
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -204,7 +209,7 @@ fun CheatSheetScreen(
                             onPlayTapSound()
                             selectedCategoryFilter = null
                         },
-                        label = { Text("همه ۲۰ بخش") },
+                        label = { Text(tr("همه ۲۰ بخش", "All 20 Categories")) },
                     )
                 }
                 items(Category.entries) { category ->
@@ -214,7 +219,7 @@ fun CheatSheetScreen(
                             onPlayTapSound()
                             selectedCategoryFilter = if (selectedCategoryFilter == category) null else category
                         },
-                        label = { Text(category.titleFa) },
+                        label = { Text(category.title(lang)) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                             selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -223,7 +228,6 @@ fun CheatSheetScreen(
                 }
             }
 
-            // Results List
             if (filteredCategories.isEmpty()) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -232,7 +236,10 @@ fun CheatSheetScreen(
                         .padding(32.dp),
                 ) {
                     Text(
-                        text = "موردی با این جستجو برای حرف «$selectedLetter» پیدا نشد.",
+                        text = tr(
+                            "موردی با این جستجو برای حرف «$selectedLetter» پیدا نشد.",
+                            "No matches found for letter «$selectedLetter».",
+                        ),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -283,7 +290,7 @@ fun CheatSheetScreen(
                                             }
                                         }
                                         Text(
-                                            text = category.titleFa,
+                                            text = category.title(lang),
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
                                         )
@@ -293,7 +300,10 @@ fun CheatSheetScreen(
                                         color = MaterialTheme.colorScheme.secondaryContainer,
                                     ) {
                                         Text(
-                                            text = "${PersianTextHelper.toPersianDigits(words.size)} مورد",
+                                            text = tr(
+                                                "${formatNum(words.size)} مورد",
+                                                "${formatNum(words.size)} items",
+                                            ),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -307,12 +317,13 @@ fun CheatSheetScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     words.forEachIndexed { idx, word ->
+                                        val copiedMsg = tr("«$word» کپی شد", "Copied «$word»")
                                         Surface(
                                             onClick = {
                                                 onPlayTapSound()
                                                 clipboardManager.setText(AnnotatedString(word))
                                                 scope.launch {
-                                                    onShowMessage("«$word» کپی شد")
+                                                    onShowMessage(copiedMsg)
                                                 }
                                             },
                                             shape = RoundedCornerShape(10.dp),
@@ -328,13 +339,13 @@ fun CheatSheetScreen(
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                             ) {
                                                 Text(
-                                                    text = "${PersianTextHelper.toPersianDigits(idx + 1)}. $word",
+                                                    text = "${formatNum(idx + 1)}. $word",
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     fontWeight = FontWeight.Medium,
                                                 )
                                                 Icon(
                                                     imageVector = Icons.Rounded.ContentCopy,
-                                                    contentDescription = "کپی",
+                                                    contentDescription = tr("کپی", "Copy"),
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     modifier = Modifier.size(14.dp),
                                                 )

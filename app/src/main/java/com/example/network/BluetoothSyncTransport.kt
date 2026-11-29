@@ -158,15 +158,14 @@ class BluetoothSyncTransport(
             return
         }
         if (missingPermissionsForScan().isNotEmpty()) {
-            onError("مجوز جست‌وجو و اتصال بلوتوث داده نشده است.")
+            onError("مجوز جست‌وجوی بلوتوث داده نشده است.")
             return
         }
 
-        try {
-            // Load paired/bonded devices first for fast selection
-            btAdapter.bondedDevices.orEmpty().forEach { device ->
+        runCatching {
+            btAdapter.bondedDevices?.forEach { device ->
                 val addr = device.address ?: return@forEach
-                val name = runCatching { device.name }.getOrNull().orEmpty().ifBlank { addr }
+                val name = device.name.orEmpty().ifBlank { addr }
                 discoveredMap[addr] = DiscoveredPeer(
                     id = addr,
                     name = name,
@@ -177,60 +176,65 @@ class BluetoothSyncTransport(
                 )
             }
             onPeersUpdated(discoveredMap.values.toList())
+        }
 
-            val receiver = object : BroadcastReceiver() {
-                override fun onReceive(context: Context?, intent: Intent?) {
-                    if (intent?.action != BluetoothDevice.ACTION_FOUND) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == BluetoothDevice.ACTION_FOUND) {
                     @Suppress("DEPRECATION")
-                    val device: BluetoothDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val device = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
                     } else {
                         intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
                     }
-                    val addr = device?.address ?: return
-                    val name = runCatching { device.name }.getOrNull().orEmpty().ifBlank { addr }
-                    val existing = discoveredMap[addr]
-                    discoveredMap[addr] = DiscoveredPeer(
-                        id = addr,
-                        name = name,
-                        address = addr,
-                        port = 0,
-                        transport = LocalTransportType.BLUETOOTH,
-                        isPaired = existing?.isPaired == true,
-                    )
-                    onPeersUpdated(discoveredMap.values.toList())
+                    if (device != null) {
+                        val addr = device.address ?: return
+                        val name = runCatching { device.name }.getOrNull().orEmpty().ifBlank { addr }
+                        val existing = discoveredMap[addr]
+                        discoveredMap[addr] = DiscoveredPeer(
+                            id = addr,
+                            name = name,
+                            address = addr,
+                            port = 0,
+                            transport = LocalTransportType.BLUETOOTH,
+                            isPaired = existing?.isPaired == true,
+                        )
+                        onPeersUpdated(discoveredMap.values.toList())
+                    }
                 }
             }
-            discoveryReceiver = receiver
-            val filter = IntentFilter(BluetoothDevice.ACTION_FOUND)
-            ContextCompat.registerReceiver(appContext, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
-
+        }
+        discoveryReceiver = receiver
+        runCatching {
+            appContext.registerReceiver(receiver, IntentFilter(BluetoothDevice.ACTION_FOUND))
             if (btAdapter.isDiscovering) {
                 btAdapter.cancelDiscovery()
             }
             btAdapter.startDiscovery()
-        } catch (sec: SecurityException) {
-            onError("عدم دسترسی به مجوز بلوتوث: ${sec.localizedMessage ?: ""}")
-        } catch (e: Exception) {
-            onError("خطا در جست‌وجوی بلوتوث: ${e.localizedMessage ?: "خطای دستگاه"}")
+        }.onFailure { err ->
+            onError("جست‌وجوی دستگاه‌های بلوتوث ناموفق بود: ${err.localizedMessage ?: ""}")
         }
     }
 
     @SuppressLint("MissingPermission")
-    fun connectToDevice(address: String, label: String) {
-        stopDiscoveryOnly()
+    fun connectToPeer(address: String, displayName: String) {
+        close()
         isClosed = false
 
         val btAdapter = adapter
-        if (btAdapter == null || !btAdapter.isEnabled) {
-            onError("بلوتوث روشن نیست.")
+        if (btAdapter == null) {
+            onError("این دستگاه از بلوتوث پشتیبانی نمی‌کند.")
+            return
+        }
+        if (missingPermissionsForScan().isNotEmpty()) {
+            onError("مجوز اتصال بلوتوث داده نشده است.")
             return
         }
 
         ioJob = scope.launch(Dispatchers.IO) {
             try {
-                if (btAdapter.isDiscovering) {
-                    btAdapter.cancelDiscovery()
+                runCatching {
+                    if (btAdapter.isDiscovering) btAdapter.cancelDiscovery()
                 }
                 val device = btAdapter.getRemoteDevice(address)
                 val socket = device.createRfcommSocketToServiceRecord(APP_UUID)
@@ -239,17 +243,11 @@ class BluetoothSyncTransport(
                     runCatching { socket.close() }
                     return@launch
                 }
-                attachSocket(socket, label)
-            } catch (sec: SecurityException) {
-                if (!isClosed) {
-                    withContext(Dispatchers.Main) {
-                        onError("عدم دسترسی به مجوز اتصال بلوتوث.")
-                    }
-                }
+                attachSocket(socket, displayName.ifBlank { address })
             } catch (e: Exception) {
                 if (!isClosed) {
                     withContext(Dispatchers.Main) {
-                        onError("اتصال بلوتوث برقرار نشد. مطمئن شوید طرف مقابل روی حالت میزبان است.")
+                        onError("اتصال بلوتوث برقرار نشد: ${e.localizedMessage ?: "مطمئن شوید میزبان آماده است"}")
                     }
                 }
             }
@@ -258,64 +256,68 @@ class BluetoothSyncTransport(
 
     private suspend fun attachSocket(socket: BluetoothSocket, peerLabel: String) {
         clientSocket = socket
-        val reader = BufferedReader(InputStreamReader(socket.inputStream, Charsets.UTF_8))
-        writer = BufferedWriter(OutputStreamWriter(socket.outputStream, Charsets.UTF_8))
+        val out = BufferedWriter(OutputStreamWriter(socket.outputStream, Charsets.UTF_8))
+        val input = BufferedReader(InputStreamReader(socket.inputStream, Charsets.UTF_8))
+        writer = out
 
         withContext(Dispatchers.Main) {
             onConnected(peerLabel)
         }
 
         try {
-            while (scope.isActive && !isClosed && socket.isConnected) {
-                val line = reader.readLine() ?: break
-                val decoded = SyncMessage.decode(line) ?: continue
-                withContext(Dispatchers.Main) {
-                    onMessage(decoded)
+            while (!isClosed && scope.isActive) {
+                val line = input.readLine() ?: break
+                val msg = SyncProtocol.decode(line)
+                if (msg != null) {
+                    withContext(Dispatchers.Main) {
+                        onMessage(msg)
+                    }
                 }
             }
         } catch (_: Exception) {
-            // Stream closed
+            // Connection closed
         } finally {
             if (!isClosed) {
                 withContext(Dispatchers.Main) {
-                    onDisconnected("ارتباط بلوتوث با بازیکن مقابل قطع شد.")
+                    onDisconnected("ارتباط بلوتوث قطع شد.")
                 }
             }
         }
     }
 
-    suspend fun send(message: SyncMessage): Boolean = withContext(Dispatchers.IO) {
-        writeMutex.withLock {
-            val activeWriter = writer ?: return@withContext false
-            return@withContext try {
-                activeWriter.write(message.encode())
-                activeWriter.newLine()
-                activeWriter.flush()
-                true
-            } catch (_: Exception) {
-                false
+    suspend fun send(message: SyncMessage): Boolean {
+        val currentWriter = writer ?: return false
+        val payload = SyncProtocol.encode(message)
+        return withContext(Dispatchers.IO) {
+            writeMutex.withLock {
+                runCatching {
+                    currentWriter.write(payload)
+                    currentWriter.newLine()
+                    currentWriter.flush()
+                    true
+                }.getOrDefault(false)
             }
         }
     }
 
     @SuppressLint("MissingPermission")
-    fun stopDiscoveryOnly() {
-        discoveryReceiver?.let { receiver ->
-            runCatching { appContext.unregisterReceiver(receiver) }
-        }
-        discoveryReceiver = null
+    private fun stopDiscoveryOnly() {
         runCatching {
-            if (missingPermissionsForScan().isEmpty() && adapter?.isDiscovering == true) {
-                adapter?.cancelDiscovery()
+            val btAdapter = adapter
+            if (btAdapter != null && btAdapter.isDiscovering && missingPermissionsForScan().isEmpty()) {
+                btAdapter.cancelDiscovery()
             }
         }
+        val receiver = discoveryReceiver ?: return
+        discoveryReceiver = null
+        runCatching { appContext.unregisterReceiver(receiver) }
     }
 
     fun close() {
         isClosed = true
+        stopDiscoveryOnly()
         ioJob?.cancel()
         ioJob = null
-        stopDiscoveryOnly()
         runCatching { writer?.close() }
         writer = null
         runCatching { clientSocket?.close() }
@@ -325,7 +327,7 @@ class BluetoothSyncTransport(
     }
 
     companion object {
-        private const val SERVICE_NAME = "EsmFamilSync"
-        val APP_UUID: UUID = UUID.fromString("8d7a4c20-5e1b-4c9a-9f12-3e4b5c6d7a01")
+        private const val SERVICE_NAME = "EsmFamilBluetooth"
+        private val APP_UUID: UUID = UUID.fromString("8f9d1d78-9d8a-4e82-9a5f-4b5a7c1d8801")
     }
 }

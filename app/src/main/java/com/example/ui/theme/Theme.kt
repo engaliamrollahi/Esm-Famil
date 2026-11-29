@@ -12,7 +12,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.example.model.AppLanguage
 import com.example.model.ThemeMode
+import com.example.ui.localization.LocalAppLanguage
 
 private val DarkColorScheme = darkColorScheme(
     primary = SoftTealDark,
@@ -72,6 +74,7 @@ val AppShapes = Shapes(
 @Composable
 fun EsmFamilTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
+    language: AppLanguage = AppLanguage.PERSIAN,
     content: @Composable () -> Unit,
 ) {
     val useDarkTheme = when (themeMode) {
@@ -81,8 +84,12 @@ fun EsmFamilTheme(
     }
 
     val colorScheme = if (useDarkTheme) DarkColorScheme else LightColorScheme
+    val layoutDirection = if (language == AppLanguage.ENGLISH) LayoutDirection.Ltr else LayoutDirection.Rtl
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    CompositionLocalProvider(
+        LocalLayoutDirection provides layoutDirection,
+        LocalAppLanguage provides language,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

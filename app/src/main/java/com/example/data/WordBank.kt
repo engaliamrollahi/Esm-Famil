@@ -1,50 +1,45 @@
 package com.example.data
 
+import com.example.model.BotDifficulty
 import com.example.model.Category
 import com.example.model.PERSIAN_ALPHABET
 import com.example.model.PersianTextHelper
+import kotlin.random.Random
 
 object WordBank {
-    private val allEntries: Map<String, Map<Category, List<String>>> by lazy {
-        buildMap {
-            putAll(wordBankPart1)
-            putAll(wordBankPart2)
-            putAll(wordBankPart3)
-            putAll(wordBankPart4)
-        }
-    }
-
-    private val normalizedLookup: Map<Pair<String, Category>, Set<String>> by lazy {
-        buildMap {
-            for (letter in PERSIAN_ALPHABET) {
-                val letterMap = allEntries[letter].orEmpty()
-                for (category in Category.entries) {
-                    val words = letterMap[category].orEmpty()
-                    put(
-                        letter to category,
-                        words.map { PersianTextHelper.normalize(it) }.toSet()
-                    )
-                }
-            }
-        }
+    private val byLetter: Map<String, Map<Category, List<String>>> = buildMap {
+        putAll(wordBankPart1)
+        putAll(wordBankPart2)
+        putAll(wordBankPart3)
+        putAll(wordBankPart4)
     }
 
     fun getEntries(letter: String, category: Category): List<String> {
-        return allEntries[letter]?.get(category).orEmpty()
+        val exact = byLetter[letter]?.get(category).orEmpty()
+        if (exact.isNotEmpty()) return exact
+        val normTarget = PersianTextHelper.normalize(letter)
+        val matchedLetter = PERSIAN_ALPHABET.firstOrNull { PersianTextHelper.normalize(it) == normTarget }
+        return if (matchedLetter != null) {
+            byLetter[matchedLetter]?.get(category).orEmpty()
+        } else {
+            emptyList()
+        }
     }
 
-    fun getAllForLetter(letter: String): Map<Category, List<String>> {
-        return allEntries[letter].orEmpty()
+    fun isKnownWord(letter: String, category: Category, word: String): Boolean {
+        val normWord = PersianTextHelper.normalize(word)
+        if (normWord.isEmpty()) return false
+        return getEntries(letter, category).any { PersianTextHelper.normalize(it) == normWord }
     }
 
-    fun isKnownWord(letter: String, category: Category, input: String): Boolean {
-        val norm = PersianTextHelper.normalize(input)
-        if (norm.isEmpty()) return false
-        val knownSet = normalizedLookup[letter to category].orEmpty()
-        if (norm in knownSet) return true
-        // Also allow matching base word without parenthetical notes if any exist
-        return knownSet.any { known ->
-            known == norm || (norm.length >= 3 && known.startsWith(norm) && known.length - norm.length <= 4)
+    fun pickBotAnswer(letter: String, category: Category, difficulty: BotDifficulty): String {
+        val entries = getEntries(letter, category)
+        if (entries.isEmpty()) return ""
+        val roll = Random.nextFloat()
+        return if (roll <= difficulty.fillRate) {
+            entries.random()
+        } else {
+            ""
         }
     }
 }
