@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -12,12 +13,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +34,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -47,13 +47,11 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.MusicOff
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -67,12 +65,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -81,27 +82,43 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.example.data.RoundEvaluator
+import com.example.data.VariantTextHelper
 import com.example.model.ActiveRoundState
 import com.example.model.Category
 import com.example.model.GameMode
-import com.example.model.PersianTextHelper
-import com.example.ui.components.LetterTileBadge
-import com.example.ui.components.bouncyPressScale
+import com.example.model.GameVariant
+import com.example.model.PlayerAvatar
+import com.example.ui.components.AmirzaLetterRouletteBanner
+import com.example.ui.components.CircularCountdownRing
+import com.example.ui.components.Game3DButton
+import com.example.ui.components.PersianTileBackdrop
+import com.example.ui.components.QuizDuelArenaBanner
 import com.example.ui.components.categoryIcon
 import com.example.ui.localization.currentAppLanguage
-import com.example.ui.localization.formatClockText
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.localizedOpponentName
+import com.example.ui.localization.localizedPlayerName
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
-import com.example.ui.theme.PersianTeal
+import com.example.ui.theme.AmirzaWoodInk
+import com.example.ui.theme.AmirzaWoodTop
+import com.example.ui.theme.EmeraldPlay
+import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.RubyAction
+import com.example.ui.theme.RubyActionLip
 import com.example.ui.theme.ScoreTenGreen
 import com.example.ui.theme.ScoreZeroRed
 import com.example.ui.theme.TerracottaRose
+import kotlinx.coroutines.delay
 
 @Composable
 fun GamePlayScreen(
     roundState: ActiveRoundState,
+    playerName: String = "بازیکن",
+    playerAvatar: PlayerAvatar = PlayerAvatar.PEN_MASTER,
+    playerPhotoBase64: String = "",
+    playerPhotoUrl: String = "",
     soundEnabled: Boolean,
     musicEnabled: Boolean = true,
     waitingForOpponentAnswers: Boolean = false,
@@ -113,6 +130,9 @@ fun GamePlayScreen(
     modifier: Modifier = Modifier,
 ) {
     var showExitConfirm by remember { mutableStateOf(false) }
+    val revealedHints = remember(roundState.roundNumber, roundState.targetLetter) {
+        mutableStateMapOf<Category, String>()
+    }
     val focusManager = LocalFocusManager.current
     val lang = currentAppLanguage()
 
@@ -122,7 +142,7 @@ fun GamePlayScreen(
 
     val filledCount = roundState.answers.count { it.value.isNotBlank() }
     val totalCount = Category.entries.size
-    val isUrgentTime = roundState.totalDurationSeconds > 0 && roundState.remainingSeconds <= 15
+    val displayPlayer = localizedPlayerName(playerName, lang)
     val displayOpponent = localizedOpponentName(roundState.opponentName, lang)
 
     val animatedProgress by animateFloatAsState(
@@ -130,44 +150,34 @@ fun GamePlayScreen(
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "gameplay_progress",
     )
-    val pulseTransition = rememberInfiniteTransition(label = "gameplay_pulse")
-    val urgentScale by pulseTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = if (isUrgentTime) 1.08f else 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 480, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "timer_urgent_scale",
-    )
-    val stopReadyScale by pulseTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = if (filledCount == totalCount) 1.028f else 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "stop_ready_scale",
-    )
-    val stopInteraction = remember { MutableInteractionSource() }
-    val timerBgColor by animateColorAsState(
-        targetValue = if (isUrgentTime) TerracottaRose else MaterialTheme.colorScheme.primaryContainer,
-        animationSpec = tween(250),
-        label = "timer_bg",
-    )
+    val stopReadyScaleState = if (filledCount == totalCount) {
+        val pulseTransition = rememberInfiniteTransition(label = "gameplay_pulse")
+        pulseTransition.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.025f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "stop_ready_scale",
+        )
+    } else {
+        null
+    }
 
     Scaffold(
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 4.dp,
+                shadowElevation = 6.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier
                         .statusBarsPadding()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(
@@ -177,8 +187,7 @@ fun GamePlayScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             IconButton(
                                 onClick = { showExitConfirm = true },
@@ -189,35 +198,6 @@ fun GamePlayScreen(
                                     contentDescription = tr("خروج از بازی", "Exit game"),
                                 )
                             }
-                            LetterTileBadge(letter = roundState.targetLetter, size = 48.dp)
-                            Column {
-                                Text(
-                                    text = if (roundState.gameMode == GameMode.LOCAL_NETWORK) {
-                                        tr(
-                                            "حرف «${roundState.targetLetter}» • با $displayOpponent",
-                                            "Letter «${roundState.targetLetter}» • vs $displayOpponent",
-                                        )
-                                    } else {
-                                        tr("حرف «${roundState.targetLetter}»", "Letter «${roundState.targetLetter}»")
-                                    },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    text = tr(
-                                        "دور ${formatNum(roundState.roundNumber)} از ${formatNum(roundState.totalRounds)} • ${formatNum(filledCount)} از ${formatNum(totalCount)} بخش",
-                                        "Round ${formatNum(roundState.roundNumber)}/${formatNum(roundState.totalRounds)} • ${formatNum(filledCount)}/${formatNum(totalCount)} filled",
-                                    ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
                             IconButton(onClick = onToggleMusic) {
                                 Icon(
                                     imageVector = if (musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
@@ -230,48 +210,67 @@ fun GamePlayScreen(
                                     contentDescription = tr("تغییر وضعیت صدا", "Toggle sound effects"),
                                 )
                             }
+                        }
 
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = timerBgColor,
-                                modifier = Modifier.graphicsLayer {
-                                    scaleX = urgentScale
-                                    scaleY = urgentScale
-                                },
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Schedule,
-                                        contentDescription = null,
-                                        tint = if (isUrgentTime) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Text(
-                                        text = if (roundState.totalDurationSeconds > 0) {
-                                            formatClockText(roundState.remainingSeconds, lang)
-                                        } else {
-                                            tr("نامحدود", "Unlimited")
-                                        },
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isUrgentTime) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
-                                    )
-                                }
+                                Text(
+                                    text = tr(
+                                        "${formatNum(filledCount)}/${formatNum(totalCount)} بخش",
+                                        "${formatNum(filledCount)}/${formatNum(totalCount)} filled",
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                )
                             }
+                            CircularCountdownRing(
+                                remainingSeconds = roundState.remainingSeconds,
+                                totalDurationSeconds = roundState.totalDurationSeconds,
+                                language = lang,
+                            )
                         }
                     }
 
+                    val peerParticipant = roundState.participants.firstOrNull { it.id != roundState.localPlayerId }
+                    val playerCount = roundState.participants.size.coerceAtLeast(2)
+                    // Quiz-of-Kings VS Duel Header with Amirza Letter Tile
+                    QuizDuelArenaBanner(
+                        playerName = displayPlayer,
+                        playerAvatar = playerAvatar,
+                        opponentName = displayOpponent,
+                        opponentIsBot = roundState.gameMode == GameMode.AI,
+                        targetLetter = roundState.targetLetter,
+                        roundNumber = roundState.roundNumber,
+                        totalRounds = roundState.totalRounds,
+                        playerMetricText = tr("${formatNum(filledCount)} تکمیل‌شده", "${formatNum(filledCount)} filled"),
+                        opponentMetricText = tr("در حال رقابت...", "Competing..."),
+                        secondaryTargetLetter = roundState.secondaryTargetLetter,
+                        gameVariant = roundState.gameVariant,
+                        playerPhotoBase64 = playerPhotoBase64,
+                        playerPhotoUrl = playerPhotoUrl,
+                        opponentAvatar = peerParticipant?.avatar ?: PlayerAvatar.EXPLORER,
+                        opponentPhotoBase64 = peerParticipant?.photoBase64.orEmpty(),
+                        opponentPhotoUrl = peerParticipant?.photoUrl.orEmpty(),
+                        playerCount = playerCount,
+                        refereeName = roundState.refereeName,
+                    )
+
                     LinearProgressIndicator(
                         progress = { animatedProgress },
-                        color = PersianTeal,
+                        color = EmeraldPlay,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(6.dp),
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(999.dp)),
                     )
                 }
             }
@@ -289,185 +288,373 @@ fun GamePlayScreen(
                         .imePadding()
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                 ) {
-                    Button(
-                        onClick = onSubmitRound,
-                        interactionSource = stopInteraction,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = TerracottaRose,
-                            contentColor = Color.White,
+                    Game3DButton(
+                        text = tr(
+                            "استپ! تمام کردم (${formatNum(filledCount)}/${formatNum(totalCount)})",
+                            "STOP! Done (${formatNum(filledCount)}/${formatNum(totalCount)})",
                         ),
-                        contentPadding = PaddingValues(vertical = 14.dp),
+                        onClick = onSubmitRound,
+                        icon = Icons.Rounded.Flag,
+                        topColor = TerracottaRose,
+                        bottomColor = RubyAction,
+                        lipColor = RubyActionLip,
+                        lipHeight = 5.dp,
+                        cornerRadius = 18.dp,
+                        shimmer = filledCount == totalCount,
+                        testTagName = "stop_round_button",
                         modifier = Modifier
                             .widthIn(max = 720.dp)
                             .fillMaxWidth()
                             .graphicsLayer {
-                                scaleX = stopReadyScale
-                                scaleY = stopReadyScale
-                            }
-                            .bouncyPressScale(stopInteraction, pressedScale = 0.94f)
-                            .testTag("stop_round_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Flag,
-                            contentDescription = null,
-                            modifier = Modifier.size(22.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = tr(
-                                "استپ! تمام کردم (${formatNum(filledCount)}/${formatNum(totalCount)})",
-                                "STOP! Done (${formatNum(filledCount)}/${formatNum(totalCount)})",
-                            ),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
+                                val s = stopReadyScaleState?.value ?: 1f
+                                scaleX = s
+                                scaleY = s
+                            },
+                    )
                 }
             }
         },
         modifier = modifier.fillMaxSize(),
     ) { innerPadding ->
-        Box(
-            contentAlignment = Alignment.TopCenter,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
+        PersianTileBackdrop(
+            modifier = Modifier.padding(innerPadding),
         ) {
-            LazyColumn(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .widthIn(max = 720.dp)
-                    .fillMaxSize(),
+            Box(
+                contentAlignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxSize(),
             ) {
-                itemsIndexed(
-                    items = Category.entries,
-                    key = { _, category -> category.id },
-                ) { index, category ->
-                    val currentAnswer = roundState.answers[category].orEmpty()
-                    val isNonEmpty = currentAnswer.isNotBlank()
-                    val startsCorrect = isNonEmpty && PersianTextHelper.startsWithTargetLetter(
-                        currentAnswer,
-                        roundState.targetLetter,
-                    )
+                LazyColumn(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .widthIn(max = 720.dp)
+                        .fillMaxSize(),
+                ) {
+                    item(key = "amirza_roulette_${roundState.roundNumber}_${roundState.targetLetter}_${roundState.gameVariant.id}") {
+                        AmirzaLetterRouletteBanner(
+                            roundNumber = roundState.roundNumber,
+                            targetLetter = roundState.targetLetter,
+                            secondaryTargetLetter = roundState.secondaryTargetLetter,
+                            gameVariant = roundState.gameVariant,
+                        )
+                    }
 
-                    val borderColor by animateColorAsState(
-                        targetValue = when {
-                            isNonEmpty && startsCorrect -> ScoreTenGreen.copy(alpha = 0.55f)
-                            isNonEmpty && !startsCorrect -> ScoreZeroRed.copy(alpha = 0.65f)
-                            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                        },
-                        animationSpec = tween(220),
-                        label = "cat_border_${category.id}",
-                    )
+                    itemsIndexed(
+                        items = Category.entries,
+                        key = { _, category -> category.id },
+                    ) { index, category ->
+                        val currentAnswer = roundState.answers[category].orEmpty()
+                        val liveCheck = RoundEvaluator.checkLiveAnswer(
+                            answer = currentAnswer,
+                            targetLetter = roundState.targetLetter,
+                            secondaryTargetLetter = roundState.secondaryTargetLetter,
+                            gameVariant = roundState.gameVariant,
+                        )
+                        val isNonEmpty = liveCheck.isNonEmpty
+                        val startsCorrect = liveCheck.startsCorrect
 
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, borderColor),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        // Staggered spring card entrance on round start
+                        val entranceAlpha = remember(roundState.roundNumber) { Animatable(0f) }
+                        val entranceOffset = remember(roundState.roundNumber) { Animatable(18f) }
+                        LaunchedEffect(roundState.roundNumber, index) {
+                            delay((index.coerceAtMost(7) * 26L))
+                            entranceAlpha.animateTo(1f, tween(220))
+                        }
+                        LaunchedEffect(roundState.roundNumber, index) {
+                            delay((index.coerceAtMost(7) * 26L))
+                            entranceOffset.animateTo(
+                                0f,
+                                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+                            )
+                        }
+
+                        val borderColor by animateColorAsState(
+                            targetValue = when {
+                                isNonEmpty && startsCorrect -> ScoreTenGreen.copy(alpha = 0.7f)
+                                isNonEmpty && !startsCorrect -> ScoreZeroRed.copy(alpha = 0.75f)
+                                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                            },
+                            animationSpec = tween(220),
+                            label = "cat_border_${category.id}",
+                        )
+
+                        val hintWord = revealedHints[category]
+                        val availableHints = remember(
+                            roundState.targetLetter,
+                            roundState.secondaryTargetLetter,
+                            roundState.gameVariant,
+                            category,
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
+                            RoundEvaluator.getHintsForCategory(
+                                targetLetter = roundState.targetLetter,
+                                secondaryTargetLetter = roundState.secondaryTargetLetter,
+                                category = category,
+                                gameVariant = roundState.gameVariant,
+                            )
+                        }
+                        val hasHintsAvailable = availableHints.isNotEmpty()
+
+                        Card(
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(if (isNonEmpty) 1.5.dp else 1.dp, borderColor),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer {
+                                    alpha = entranceAlpha.value
+                                    translationY = entranceOffset.value
+                                },
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        modifier = Modifier.size(30.dp),
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = categoryIcon(category),
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = "${formatNum(index + 1)}. ${category.title(lang)}",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-
-                                AnimatedVisibility(
-                                    visible = isNonEmpty,
-                                    enter = fadeIn(tween(180)) + scaleIn(
-                                        initialScale = 0.78f,
-                                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                                    ),
-                                    exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.8f),
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.weight(1f),
                                     ) {
-                                        Icon(
-                                            imageVector = if (startsCorrect) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
-                                            contentDescription = null,
-                                            tint = if (startsCorrect) ScoreTenGreen else ScoreZeroRed,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Text(
-                                            text = if (startsCorrect) {
-                                                tr("شروع صحیح", "Valid start")
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isNonEmpty && startsCorrect) {
+                                                ScoreTenGreen.copy(alpha = 0.16f)
                                             } else {
-                                                tr("با «${roundState.targetLetter}» بنویسید", "Start with «${roundState.targetLetter}»")
+                                                MaterialTheme.colorScheme.primaryContainer
                                             },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (startsCorrect) ScoreTenGreen else ScoreZeroRed,
+                                            modifier = Modifier.size(32.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = categoryIcon(category),
+                                                    contentDescription = null,
+                                                    tint = if (isNonEmpty && startsCorrect) ScoreTenGreen else MaterialTheme.colorScheme.onPrimaryContainer,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = "${formatNum(index + 1)}. ${category.title(lang)}",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.ExtraBold,
                                         )
                                     }
-                                }
-                            }
 
-                            OutlinedTextField(
-                                value = currentAnswer,
-                                onValueChange = { onAnswerChange(category, it) },
-                                placeholder = {
-                                    Text(
-                                        text = tr(
-                                            "${category.titleFa} با حرف «${roundState.targetLetter}»...",
-                                            "${category.title(lang)} starting with «${roundState.targetLetter}»...",
-                                        ),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                },
-                                singleLine = true,
-                                trailingIcon = {
-                                    if (isNonEmpty) {
-                                        IconButton(onClick = { onAnswerChange(category, "") }) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Clear,
-                                                contentDescription = tr("پاک کردن", "Clear"),
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        AnimatedVisibility(
+                                            visible = isNonEmpty,
+                                            enter = fadeIn(tween(180)) + scaleIn(
+                                                initialScale = 0.78f,
+                                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                            ),
+                                            exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.8f),
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (startsCorrect) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                                                    contentDescription = null,
+                                                    tint = if (startsCorrect) ScoreTenGreen else ScoreZeroRed,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                                val liveStatusText = when (roundState.gameVariant) {
+                                                    GameVariant.CLASSIC, GameVariant.TURBO -> if (startsCorrect) {
+                                                        tr("شروع صحیح", "Valid start")
+                                                    } else {
+                                                        tr("با «${roundState.targetLetter}» بنویسید", "Start with «${roundState.targetLetter}»")
+                                                    }
+                                                    GameVariant.HYBRID -> if (startsCorrect) {
+                                                        tr("حرف «${liveCheck.previewText ?: roundState.targetLetter}» ✓", "Letter «${liveCheck.previewText ?: roundState.targetLetter}» ✓")
+                                                    } else {
+                                                        tr(
+                                                            "با «${roundState.targetLetter}» یا «${roundState.secondaryTargetLetter.orEmpty()}»",
+                                                            "Use «${roundState.targetLetter}» or «${roundState.secondaryTargetLetter.orEmpty()}»",
+                                                        )
+                                                    }
+                                                    GameVariant.REVERSE -> if (startsCorrect) {
+                                                        tr("وارانه ✓ (${liveCheck.previewText.orEmpty()})", "Rev ✓ (${liveCheck.previewText.orEmpty()})")
+                                                    } else {
+                                                        tr("برعکس بنویسید (${liveCheck.previewText.orEmpty()})", "Backwards (${liveCheck.previewText.orEmpty()})")
+                                                    }
+                                                    GameVariant.FINGLISH -> if (startsCorrect) {
+                                                        tr("فینگلیش ✓", "Finglish ✓")
+                                                    } else {
+                                                        tr("فینگلیش با «${roundState.targetLetter}»", "Finglish for «${roundState.targetLetter}»")
+                                                    }
+                                                    GameVariant.ENGLISH -> {
+                                                        val enL = liveCheck.previewText ?: VariantTextHelper.persianToEnglishLetter(roundState.targetLetter)
+                                                        if (startsCorrect) {
+                                                            tr("حرف $enL ✓", "Letter $enL ✓")
+                                                        } else {
+                                                            tr("به انگلیسی با «$enL»", "English with «$enL»")
+                                                        }
+                                                    }
+                                                }
+                                                Text(
+                                                    text = liveStatusText,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (startsCorrect) ScoreTenGreen else ScoreZeroRed,
+                                                )
+                                            }
+                                        }
+
+                                        // Amirza Lightbulb Hint Booster Pill
+                                        if (hasHintsAvailable) {
+                                            Surface(
+                                                onClick = {
+                                                    if (revealedHints[category] == null && availableHints.isNotEmpty()) {
+                                                        revealedHints[category] = availableHints.random()
+                                                    }
+                                                },
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = if (hintWord != null) AmirzaWoodTop else RoyalGold.copy(alpha = 0.2f),
+                                                border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.65f)),
+                                                modifier = Modifier.testTag("hint_btn_${category.id}"),
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Lightbulb,
+                                                        contentDescription = tr("راهنمای آمیرزا", "Amirza hint"),
+                                                        tint = AmirzaWoodInk,
+                                                        modifier = Modifier.size(14.dp),
+                                                    )
+                                                    Text(
+                                                        text = tr("نکته", "Hint"),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = AmirzaWoodInk,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                AnimatedVisibility(
+                                    visible = hintWord != null,
+                                    enter = fadeIn(tween(180)) + expandVertically(),
+                                ) {
+                                    if (hintWord != null) {
+                                        val clueText = when (roundState.gameVariant) {
+                                            GameVariant.REVERSE -> {
+                                                val revHint = hintWord.reversed()
+                                                tr(
+                                                    "راهنمای وارانه: بنویسید «$revHint» (برعکس: $hintWord)",
+                                                    "Reverse Clue: write «$revHint» (for $hintWord)",
+                                                )
+                                            }
+                                            GameVariant.FINGLISH -> {
+                                                val fing = VariantTextHelper.persianToFinglish(hintWord)
+                                                tr(
+                                                    "راهنمای فینگلیش: «$fing» ← فارسی: $hintWord",
+                                                    "Finglish Clue: «$fing» → $hintWord",
+                                                )
+                                            }
+                                            GameVariant.ENGLISH -> {
+                                                val enL = VariantTextHelper.persianToEnglishLetter(roundState.targetLetter)
+                                                tr(
+                                                    "راهنمای انگلیسی («$enL»): شروع با «${hintWord.take(2)}...» • مثال: $hintWord",
+                                                    "English Clue («$enL»): starts with «${hintWord.take(2)}...» • e.g. $hintWord",
+                                                )
+                                            }
+                                            else -> {
+                                                val firstTwo = hintWord.take(2)
+                                                tr(
+                                                    "لامپ راهنما: شروع با «$firstTwo...» (${formatNum(hintWord.length)} حرف) • مثال: $hintWord",
+                                                    "Amirza Clue: starts with «$firstTwo...» (${formatNum(hintWord.length)} chars) • e.g. $hintWord",
+                                                )
+                                            }
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = AmirzaWoodTop.copy(alpha = 0.35f),
+                                            border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.5f)),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text(
+                                                text = clueText,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                             )
                                         }
                                     }
-                                },
-                                keyboardOptions = KeyboardOptions(
-                                    imeAction = if (index == Category.entries.lastIndex) ImeAction.Done else ImeAction.Next,
-                                ),
-                                keyboardActions = KeyboardActions(
-                                    onNext = { focusManager.moveFocus(FocusDirection.Down) },
-                                    onDone = { focusManager.clearFocus() },
-                                ),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("input_${category.id}"),
-                            )
+                                }
+
+                                val fieldPlaceholder = when (roundState.gameVariant) {
+                                    GameVariant.CLASSIC, GameVariant.TURBO -> tr(
+                                        "${category.titleFa} با حرف «${roundState.targetLetter}»...",
+                                        "${category.title(lang)} starting with «${roundState.targetLetter}»...",
+                                    )
+                                    GameVariant.HYBRID -> tr(
+                                        "${category.titleFa} با «${roundState.targetLetter}» یا «${roundState.secondaryTargetLetter.orEmpty()}»...",
+                                        "${category.title(lang)} with «${roundState.targetLetter}» or «${roundState.secondaryTargetLetter.orEmpty()}»...",
+                                    )
+                                    GameVariant.REVERSE -> tr(
+                                        "${category.titleFa} برعکس (مثلاً علی ← یلع)...",
+                                        "${category.title(lang)} backwards...",
+                                    )
+                                    GameVariant.FINGLISH -> tr(
+                                        "${category.titleFa} به فینگلیش (مثلاً sib / sara)...",
+                                        "${category.title(lang)} in Finglish...",
+                                    )
+                                    GameVariant.ENGLISH -> {
+                                        val enL = VariantTextHelper.persianToEnglishLetter(roundState.targetLetter)
+                                        tr(
+                                            "${category.titleFa} به انگلیسی با «$enL» (مثلاً jan)...",
+                                            "${category.title(lang)} in English starting with «$enL»...",
+                                        )
+                                    }
+                                }
+                                OutlinedTextField(
+                                    value = currentAnswer,
+                                    onValueChange = { onAnswerChange(category, it) },
+                                    placeholder = {
+                                        Text(
+                                            text = fieldPlaceholder,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    },
+                                    singleLine = true,
+                                    trailingIcon = {
+                                        if (isNonEmpty) {
+                                            IconButton(onClick = { onAnswerChange(category, "") }) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Clear,
+                                                    contentDescription = tr("پاک کردن", "Clear"),
+                                                )
+                                            }
+                                        }
+                                    },
+                                    keyboardOptions = KeyboardOptions(
+                                        imeAction = if (index == Category.entries.lastIndex) ImeAction.Done else ImeAction.Next,
+                                    ),
+                                    keyboardActions = KeyboardActions(
+                                        onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                                        onDone = { focusManager.clearFocus() },
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("input_${category.id}"),
+                                )
+                            }
                         }
                     }
                 }
@@ -486,10 +673,17 @@ fun GamePlayScreen(
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
                     Text(
-                        text = tr(
-                            "پاسخ‌های شما ارسال شد. در حال دریافت پاسخ‌های $displayOpponent...",
-                            "Your answers were sent. Waiting for $displayOpponent...",
-                        ),
+                        text = if (roundState.participants.size > 2) {
+                            tr(
+                                "پاسخ‌های شما ارسال شد. در حال دریافت پاسخ‌های سایر بازیکنان (${formatNum(roundState.participants.size)} نفر)...",
+                                "Your answers were sent. Waiting for the other players (${formatNum(roundState.participants.size)} total)...",
+                            )
+                        } else {
+                            tr(
+                                "پاسخ‌های شما ارسال شد. در حال دریافت پاسخ‌های $displayOpponent...",
+                                "Your answers were sent. Waiting for $displayOpponent...",
+                            )
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }

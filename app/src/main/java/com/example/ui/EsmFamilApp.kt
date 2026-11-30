@@ -6,16 +6,23 @@ import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
@@ -35,8 +42,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -48,9 +57,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,6 +83,8 @@ import com.example.model.AppStats
 import com.example.model.GameMode
 import com.example.model.GameSettings
 import com.example.model.LocalLobbyState
+import com.example.model.OnlineLobbyState
+import com.example.ui.components.PersianTileBackdrop
 import com.example.ui.localization.tr
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AchievementsScreen
@@ -81,6 +96,7 @@ import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.RoundResultScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.EsmFamilTheme
+import com.example.ui.theme.RoyalGold
 import com.example.viewmodel.EsmFamilViewModel
 import kotlinx.coroutines.launch
 
@@ -123,6 +139,7 @@ fun EsmFamilApp(
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val selectedGameMode by viewModel.selectedGameMode.collectAsStateWithLifecycle()
     val localLobbyState by viewModel.localLobbyState.collectAsStateWithLifecycle()
+    val onlineLobbyState by viewModel.onlineLobbyState.collectAsStateWithLifecycle()
     val activeRound by viewModel.activeRound.collectAsStateWithLifecycle()
     val roundResult by viewModel.currentRoundResult.collectAsStateWithLifecycle()
     val matchSummary by viewModel.matchSummary.collectAsStateWithLifecycle()
@@ -132,23 +149,19 @@ fun EsmFamilApp(
 
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
-    LaunchedEffect(activity) {
-        activity?.let { viewModel.checkPlayGamesAuth(it) }
-    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> viewModel.soundManager.setAppForeground(true)
+                Lifecycle.Event.ON_RESUME -> {
+                    viewModel.soundManager.setAppForeground(true)
+                }
                 Lifecycle.Event.ON_PAUSE -> viewModel.soundManager.setAppForeground(false)
                 else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            viewModel.soundManager.setAppForeground(true)
-        }
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             viewModel.soundManager.setAppForeground(false)
@@ -177,9 +190,9 @@ fun EsmFamilApp(
         AnimatedContent(
             targetState = currentStage,
             transitionSpec = {
-                (fadeIn(animationSpec = tween(240)) + scaleIn(
-                    initialScale = 0.96f,
-                    animationSpec = tween(240),
+                (fadeIn(animationSpec = tween(250)) + scaleIn(
+                    initialScale = 0.95f,
+                    animationSpec = tween(250),
                 )) togetherWith fadeOut(animationSpec = tween(180))
             },
             label = "app_stage_transition",
@@ -189,9 +202,13 @@ fun EsmFamilApp(
                     activeRound?.let { round ->
                         GamePlayScreen(
                             roundState = round,
+                            playerName = stats.playerName,
+                            playerAvatar = stats.avatar,
+                            playerPhotoBase64 = stats.customPhotoBase64,
+                            playerPhotoUrl = stats.googlePhotoUrl,
                             soundEnabled = settings.soundEnabled,
                             musicEnabled = settings.musicEnabled,
-                            waitingForOpponentAnswers = localLobbyState.waitingForOpponentAnswers,
+                            waitingForOpponentAnswers = localLobbyState.waitingForOpponentAnswers || onlineLobbyState.waitingForOthers,
                             onToggleSound = viewModel::toggleSound,
                             onToggleMusic = viewModel::toggleMusic,
                             onAnswerChange = viewModel::updateAnswer,
@@ -207,9 +224,20 @@ fun EsmFamilApp(
                             roundResult = result,
                             totalRounds = result.totalRounds,
                             matchSummary = matchSummary,
+                            playerName = stats.playerName,
+                            playerAvatar = stats.avatar,
+                            playerPhotoBase64 = stats.customPhotoBase64,
+                            playerPhotoUrl = stats.googlePhotoUrl,
                             onToggleValidity = viewModel::toggleCategoryValidity,
+                            onToggleAnswerVerdict = viewModel::toggleCategoryAnswerVerdict,
                             onNextRound = viewModel::startNextRound,
-                            onPlayAgain = viewModel::startNewMatch,
+                            onPlayAgain = {
+                                if (result.gameMode == GameMode.ONLINE) {
+                                    viewModel.resetOnlineRoomToWaiting()
+                                } else {
+                                    viewModel.startNewMatch()
+                                }
+                            },
                             onReturnHome = viewModel::abandonActiveGame,
                         )
                     }
@@ -222,6 +250,7 @@ fun EsmFamilApp(
                         stats = stats,
                         selectedGameMode = selectedGameMode,
                         localLobbyState = localLobbyState,
+                        onlineLobbyState = onlineLobbyState,
                         achievementsProgress = achievementsProgress,
                         playGamesState = playGamesState,
                         activity = activity,
@@ -240,6 +269,7 @@ private fun MainHubScaffold(
     stats: AppStats,
     selectedGameMode: GameMode,
     localLobbyState: LocalLobbyState,
+    onlineLobbyState: OnlineLobbyState,
     achievementsProgress: List<AchievementProgress>,
     playGamesState: PlayGamesState,
     activity: Activity?,
@@ -256,7 +286,9 @@ private fun MainHubScaffold(
     val totalAchievementsCount = achievementsProgress.size
     val playGamesUiLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
-    ) { }
+    ) {
+        activity?.let { viewModel.checkPlayGamesAuth(it, force = true) }
+    }
 
     fun navigateToTab(tab: MainTab) {
         viewModel.soundManager.playTap()
@@ -273,183 +305,266 @@ private fun MainHubScaffold(
         val useNavigationRail = maxWidth >= 600.dp
 
         Scaffold(
+            containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = {
                 if (!useNavigationRail) {
-                    NavigationBar {
-                        MainTab.entries.forEach { tab ->
-                            val selected = currentRoute == tab.route
-                            val tabTitle = tab.localizedTitle(settings.language)
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { navigateToTab(tab) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tabTitle,
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            RoyalGold.copy(alpha = 0.7f),
+                                            Color.Transparent,
+                                        )
                                     )
-                                },
-                                label = {
-                                    Text(
-                                        text = tabTitle,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                },
-                                modifier = Modifier.testTag("nav_tab_${tab.route}"),
-                            )
+                                ),
+                        )
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 6.dp,
+                        ) {
+                            MainTab.entries.forEach { tab ->
+                                val selected = currentRoute == tab.route
+                                val tabTitle = tab.localizedTitle(settings.language)
+                                val iconScale by animateFloatAsState(
+                                    targetValue = if (selected) 1.15f else 1f,
+                                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                    label = "nav_icon_${tab.route}",
+                                )
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { navigateToTab(tab) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = RoyalGold.copy(alpha = 0.22f),
+                                    ),
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                            contentDescription = tabTitle,
+                                            modifier = Modifier.graphicsLayer {
+                                                scaleX = iconScale
+                                                scaleY = iconScale
+                                            },
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = tabTitle,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("nav_tab_${tab.route}"),
+                                )
+                            }
                         }
                     }
                 }
             },
         ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .statusBarsPadding(),
-            ) {
-                if (useNavigationRail) {
-                    NavigationRail {
-                        MainTab.entries.forEach { tab ->
-                            val selected = currentRoute == tab.route
-                            val tabTitle = tab.localizedTitle(settings.language)
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = { navigateToTab(tab) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tabTitle,
-                                    )
-                                },
-                                label = { Text(tabTitle) },
-                                modifier = Modifier.testTag("nav_rail_${tab.route}"),
-                            )
+            PersianTileBackdrop {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .statusBarsPadding(),
+                ) {
+                    if (useNavigationRail) {
+                        NavigationRail(
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                        ) {
+                            MainTab.entries.forEach { tab ->
+                                val selected = currentRoute == tab.route
+                                val tabTitle = tab.localizedTitle(settings.language)
+                                NavigationRailItem(
+                                    selected = selected,
+                                    onClick = { navigateToTab(tab) },
+                                    colors = NavigationRailItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = RoyalGold.copy(alpha = 0.22f),
+                                    ),
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                            contentDescription = tabTitle,
+                                        )
+                                    },
+                                    label = { Text(tabTitle) },
+                                    modifier = Modifier.testTag("nav_rail_${tab.route}"),
+                                )
+                            }
                         }
                     }
-                }
 
-                Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                    NavHost(
-                        navController = navController,
-                        startDestination = MainTab.HOME.route,
-                        enterTransition = { fadeIn(animationSpec = tween(200)) },
-                        exitTransition = { fadeOut(animationSpec = tween(160)) },
-                    ) {
-                        composable(MainTab.HOME.route) {
-                            HomeSetupScreen(
-                                settings = settings,
-                                stats = stats,
-                                selectedGameMode = selectedGameMode,
-                                localLobbyState = localLobbyState,
-                                isBluetoothSupported = viewModel.isBluetoothSupported(),
-                                isBluetoothEnabled = viewModel.isBluetoothEnabled(),
-                                missingBluetoothHostPermissions = viewModel::missingBluetoothHostPermissions,
-                                missingBluetoothScanPermissions = viewModel::missingBluetoothScanPermissions,
-                                onSelectGameMode = viewModel::setGameMode,
-                                onSelectLocalTransport = viewModel::setLocalTransport,
-                                onStartLocalHosting = viewModel::startLocalHosting,
-                                onStartLocalDiscovery = viewModel::startLocalDiscovery,
-                                onConnectLocalPeer = viewModel::connectToPeer,
-                                onConnectDirectWifi = viewModel::connectDirectWifi,
-                                onDisconnectLocalLobby = viewModel::disconnectLocalLobby,
-                                onStartGame = viewModel::startNewMatch,
-                                onOpenProfile = { navigateToTab(MainTab.PROFILE) },
-                                onOpenSettings = { navigateToTab(MainTab.SETTINGS) },
-                                achievementsUnlockedCount = unlockedAchievementsCount,
-                                achievementsTotalCount = totalAchievementsCount,
-                                isPlayGamesConnected = playGamesState.isSignedIn,
-                                onOpenAchievements = {
-                                    viewModel.soundManager.playTap()
-                                    navController.navigate(ROUTE_ACHIEVEMENTS) {
-                                        launchSingleTop = true
-                                    }
-                                },
-                            )
-                        }
-                        composable(MainTab.CHEAT_SHEET.route) {
-                            CheatSheetScreen(
-                                onShowMessage = { msg ->
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar(msg)
-                                    }
-                                },
-                                onPlayTapSound = { viewModel.soundManager.playTap() },
-                            )
-                        }
-                        composable(MainTab.PROFILE.route) {
-                            ProfileScreen(
-                                stats = stats,
-                                onUpdateProfile = viewModel::updateProfile,
-                                achievementsUnlockedCount = unlockedAchievementsCount,
-                                achievementsTotalCount = totalAchievementsCount,
-                                isPlayGamesConnected = playGamesState.isSignedIn,
-                                onOpenAchievements = {
-                                    viewModel.soundManager.playTap()
-                                    navController.navigate(ROUTE_ACHIEVEMENTS) {
-                                        launchSingleTop = true
-                                    }
-                                },
-                            )
-                        }
-                        composable(MainTab.GUIDE.route) {
-                            GuideScreen()
-                        }
-                        composable(MainTab.SETTINGS.route) {
-                            SettingsScreen(
-                                settings = settings,
-                                stats = stats,
-                                onSetSoundEnabled = viewModel::setSoundEnabled,
-                                onSetSoundEffectPack = viewModel::setSoundEffectPack,
-                                onTestSoundTap = { viewModel.soundManager.playTap() },
-                                onTestSoundStart = { viewModel.soundManager.playLetterStart() },
-                                onTestSoundVictory = { viewModel.soundManager.playVictoryChime() },
-                                onTestSoundDefeat = { viewModel.soundManager.playDefeatTone() },
-                                onSetMusicEnabled = viewModel::setMusicEnabled,
-                                onSetMusicTrack = viewModel::setMusicTrack,
-                                onSetLanguage = viewModel::setAppLanguage,
-                                onSetThemeMode = viewModel::setThemeMode,
-                                onSetTimerSeconds = viewModel::setTimerSeconds,
-                                onSetRoundsCount = viewModel::setRoundsCount,
-                                onSetBotDifficulty = viewModel::setBotDifficulty,
-                                onSetLetterPickMode = viewModel::setLetterPickMode,
-                                onSetManualLetter = viewModel::setManualLetter,
-                                onToggleLetter = viewModel::toggleLetterSelection,
-                                onSelectAllLetters = viewModel::selectAllLetters,
-                                onSelectPopularLetters = viewModel::selectPopularLetters,
-                                onResetStats = viewModel::resetStats,
-                            )
-                        }
-                        composable(MainTab.ABOUT.route) {
-                            AboutScreen()
-                        }
-                        composable(ROUTE_ACHIEVEMENTS) {
-                            AchievementsScreen(
-                                achievements = achievementsProgress,
-                                playGamesState = playGamesState,
-                                onSignInPlayGames = {
-                                    activity?.let { viewModel.signInPlayGames(it) }
-                                },
-                                onSyncPlayGames = {
-                                    activity?.let { viewModel.syncPlayGamesAchievements(it) }
-                                },
-                                onOpenPlayGamesUi = {
-                                    activity?.let { act ->
-                                        viewModel.openPlayGamesUi(act) { intent ->
-                                            playGamesUiLauncher.launch(intent)
+                    Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                        NavHost(
+                            navController = navController,
+                            startDestination = MainTab.HOME.route,
+                            enterTransition = { fadeIn(animationSpec = tween(220)) },
+                            exitTransition = { fadeOut(animationSpec = tween(160)) },
+                        ) {
+                            composable(MainTab.HOME.route) {
+                                HomeSetupScreen(
+                                    settings = settings,
+                                    stats = stats,
+                                    selectedGameMode = selectedGameMode,
+                                    localLobbyState = localLobbyState,
+                                    onlineLobbyState = onlineLobbyState,
+                                    isBluetoothSupported = selectedGameMode == GameMode.LOCAL_NETWORK && viewModel.isBluetoothSupported(),
+                                    isBluetoothEnabled = selectedGameMode == GameMode.LOCAL_NETWORK && viewModel.isBluetoothEnabled(),
+                                    missingBluetoothHostPermissions = viewModel::missingBluetoothHostPermissions,
+                                    missingBluetoothScanPermissions = viewModel::missingBluetoothScanPermissions,
+                                    onSelectGameMode = viewModel::setGameMode,
+                                    onSelectGameVariant = viewModel::setGameVariant,
+                                    onSelectLocalTransport = viewModel::setLocalTransport,
+                                    onStartLocalHosting = viewModel::startLocalHosting,
+                                    onStartLocalDiscovery = viewModel::startLocalDiscovery,
+                                    onConnectLocalPeer = viewModel::connectToPeer,
+                                    onConnectDirectWifi = viewModel::connectDirectWifi,
+                                    onSelectLocalReferee = viewModel::setLocalReferee,
+                                    onDisconnectLocalLobby = viewModel::disconnectLocalLobby,
+                                    onSelectSoloReferee = viewModel::setSoloRefereeChoice,
+                                    onGoogleSignIn = { ctx ->
+                                        viewModel.signInWithGoogle(activity ?: ctx, applyProfileFromGoogle = false)
+                                    },
+                                    onCreateOnlineRoom = viewModel::createOnlineRoom,
+                                    onJoinOnlineRoom = viewModel::joinOnlineRoom,
+                                    onSelectOnlineReferee = viewModel::setOnlineReferee,
+                                    onLeaveOnlineRoom = viewModel::leaveOnlineRoom,
+                                    onClearOnlineError = viewModel::clearOnlineError,
+                                    onStartGame = viewModel::startNewMatch,
+                                    onOpenProfile = { navigateToTab(MainTab.PROFILE) },
+                                    onOpenSettings = { navigateToTab(MainTab.SETTINGS) },
+                                    achievementsUnlockedCount = unlockedAchievementsCount,
+                                    achievementsTotalCount = totalAchievementsCount,
+                                    isPlayGamesConnected = playGamesState.isSignedIn,
+                                    onOpenAchievements = {
+                                        viewModel.soundManager.playTap()
+                                        navController.navigate(ROUTE_ACHIEVEMENTS) {
+                                            launchSingleTop = true
                                         }
-                                    }
-                                },
-                                onDismissPlayGamesStatus = viewModel::clearPlayGamesStatus,
-                                onBack = {
-                                    viewModel.soundManager.playTap()
-                                    navController.popBackStack()
-                                },
-                            )
+                                    },
+                                )
+                            }
+                            composable(MainTab.CHEAT_SHEET.route) {
+                                CheatSheetScreen(
+                                    onShowMessage = { msg ->
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar(msg)
+                                        }
+                                    },
+                                    onPlayTapSound = { viewModel.soundManager.playTap() },
+                                )
+                            }
+                            composable(MainTab.PROFILE.route) {
+                                ProfileScreen(
+                                    stats = stats,
+                                    onUpdateProfile = { name, avatar, clearPhoto ->
+                                        viewModel.updateProfile(name, avatar, clearPhoto)
+                                    },
+                                    onGoogleSignIn = { ctx, applyProfile ->
+                                        viewModel.signInWithGoogle(activity ?: ctx, applyProfileFromGoogle = applyProfile)
+                                    },
+                                    onApplyGoogleProfile = viewModel::applyGoogleProfileDetails,
+                                    onGoogleSignOut = viewModel::signOutGoogle,
+                                    onPickPhoto = viewModel::savePickedPhoto,
+                                    onClearCustomPhoto = viewModel::clearCustomPhoto,
+                                    isGoogleAuthenticating = onlineLobbyState.isAuthenticating,
+                                    achievementsUnlockedCount = unlockedAchievementsCount,
+                                    achievementsTotalCount = totalAchievementsCount,
+                                    isPlayGamesConnected = playGamesState.isSignedIn,
+                                    onOpenAchievements = {
+                                        viewModel.soundManager.playTap()
+                                        navController.navigate(ROUTE_ACHIEVEMENTS) {
+                                            launchSingleTop = true
+                                        }
+                                    },
+                                )
+                            }
+                            composable(MainTab.GUIDE.route) {
+                                GuideScreen(
+                                    onShowMessage = { msg ->
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar(msg)
+                                        }
+                                    },
+                                )
+                            }
+                            composable(MainTab.SETTINGS.route) {
+                                SettingsScreen(
+                                    settings = settings,
+                                    stats = stats,
+                                    onSetSoundEnabled = viewModel::setSoundEnabled,
+                                    onSetSoundEffectPack = viewModel::setSoundEffectPack,
+                                    onTestSoundTap = { viewModel.soundManager.playTap() },
+                                    onTestSoundTick = { viewModel.soundManager.playTickWarning() },
+                                    onTestSoundStart = { viewModel.soundManager.playLetterStart() },
+                                    onTestSoundStop = { viewModel.soundManager.playRoundStop() },
+                                    onTestSoundVictory = { viewModel.soundManager.playVictoryChime() },
+                                    onTestSoundDefeat = { viewModel.soundManager.playDefeatTone() },
+                                    onSetMusicEnabled = viewModel::setMusicEnabled,
+                                    onSetMusicTrack = viewModel::setMusicTrack,
+                                    onSetLanguage = viewModel::setAppLanguage,
+                                    onSetThemeMode = viewModel::setThemeMode,
+                                    onSetTimerSeconds = viewModel::setTimerSeconds,
+                                    onSetRoundsCount = viewModel::setRoundsCount,
+                                    onSetBotDifficulty = viewModel::setBotDifficulty,
+                                    onSetLetterPickMode = viewModel::setLetterPickMode,
+                                    onSetManualLetter = viewModel::setManualLetter,
+                                    onToggleLetter = viewModel::toggleLetterSelection,
+                                    onSelectAllLetters = viewModel::selectAllLetters,
+                                    onSelectPopularLetters = viewModel::selectPopularLetters,
+                                    onResetStats = viewModel::resetStats,
+                                )
+                            }
+                            composable(MainTab.ABOUT.route) {
+                                AboutScreen(
+                                    onShowMessage = { msg ->
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar(msg)
+                                        }
+                                    },
+                                )
+                            }
+                            composable(ROUTE_ACHIEVEMENTS) {
+                                LaunchedEffect(activity) {
+                                    activity?.let { viewModel.checkPlayGamesAuth(it) }
+                                }
+                                AchievementsScreen(
+                                    achievements = achievementsProgress,
+                                    playGamesState = playGamesState,
+                                    onSignInPlayGames = {
+                                        activity?.let { viewModel.signInPlayGames(it) }
+                                    },
+                                    onSyncPlayGames = {
+                                        activity?.let { viewModel.syncPlayGamesAchievements(it) }
+                                    },
+                                    onOpenPlayGamesUi = {
+                                        activity?.let { act ->
+                                            viewModel.openPlayGamesUi(act) { intent ->
+                                                playGamesUiLauncher.launch(intent)
+                                            }
+                                        }
+                                    },
+                                    onDismissPlayGamesStatus = viewModel::clearPlayGamesStatus,
+                                    onBack = {
+                                        viewModel.soundManager.playTap()
+                                        navController.popBackStack()
+                                    },
+                                )
+                            }
                         }
                     }
                 }

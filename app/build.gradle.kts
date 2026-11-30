@@ -3,7 +3,7 @@ plugins {
   alias(libs.plugins.kotlin.compose)
   alias(libs.plugins.google.devtools.ksp)
   alias(libs.plugins.secrets)
-  // alias(libs.plugins.google.services)
+  alias(libs.plugins.google.services)
 }
 
 android {
@@ -14,10 +14,32 @@ android {
     applicationId = "com.aistudio.esmfamil.pzqmrk"
     minSdk = 24
     targetSdk = 36
-    versionCode = 16
-    versionName = "16.0"
+    versionCode = 20
+    versionName = "20.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    val envPlayGamesId = providers.fileContents(rootProject.layout.projectDirectory.file(".env"))
+      .asText
+      .map { text ->
+        text.lineSequence()
+          .map { it.trim() }
+          .firstOrNull { it.startsWith("PLAY_GAMES_PROJECT_ID=") }
+          ?.substringAfter("=")
+          ?.trim()
+          ?.trim('"', '\'')
+          .orEmpty()
+      }
+      .orElse("")
+
+    val playGamesProjectId = providers.environmentVariable("PLAY_GAMES_PROJECT_ID")
+      .orElse(envPlayGamesId)
+      .get()
+      .trim()
+      .takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+      ?: "292994848396"
+
+    resValue("string", "game_services_project_id", playGamesProjectId)
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -60,6 +82,7 @@ android {
   buildFeatures {
     compose = true
     buildConfig = true
+    resValues = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {
@@ -76,13 +99,10 @@ secrets {
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
 }
 
-// google-services plugin disconnected so app has its own standalone identity
-
-// Some unused dependencies are commented out below instead of being removed.
-// This makes it easy to add them back in the future if needed.
+// Dependencies aligned for local & online multiplayer + Google profile auth
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
-  // implementation(platform(libs.firebase.bom))
+  implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)
   implementation(libs.androidx.activity.compose)
   // implementation(libs.androidx.camera.camera2)
@@ -103,14 +123,14 @@ dependencies {
   implementation(libs.androidx.navigation.compose)
   // implementation(libs.androidx.room.ktx)
   // implementation(libs.androidx.room.runtime)
-  // implementation(libs.coil.compose)
+  implementation(libs.coil.compose)
   // implementation(libs.converter.moshi)
   // implementation(libs.firebase.ai)
-  // implementation(libs.firebase.firestore)
-  // implementation(libs.firebase.auth)
-  // implementation(libs.androidx.credentials)
-  // implementation(libs.androidx.credentials.play.services)
-  // implementation(libs.googleid)
+  implementation(libs.firebase.firestore)
+  implementation(libs.firebase.auth)
+  implementation(libs.androidx.credentials)
+  implementation(libs.androidx.credentials.play.services)
+  implementation(libs.googleid)
   // implementation(libs.firebase.appcheck.recaptcha)
   // implementation(libs.firebase.appcheck.debug)
   implementation(libs.play.services.games.v2)

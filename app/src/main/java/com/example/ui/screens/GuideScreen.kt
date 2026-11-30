@@ -1,9 +1,17 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -18,35 +27,70 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Gavel
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.LooksTwo
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Spellcheck
 import androidx.compose.material.icons.rounded.StopCircle
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.VariantTextHelper
 import com.example.model.Category
+import com.example.model.GameVariant
+import com.example.ui.localization.badge
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
+import com.example.ui.theme.AmirzaWoodInk
+import com.example.ui.theme.AmirzaWoodLip
+import com.example.ui.theme.AmirzaWoodTop
+import com.example.ui.theme.EmeraldPlay
+import com.example.ui.theme.LapisBlue
+import com.example.ui.theme.PersianTeal
+import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.ScoreFiveAmber
 import com.example.ui.theme.ScoreFiveAmberBg
 import com.example.ui.theme.ScoreTenGreen
@@ -54,12 +98,25 @@ import com.example.ui.theme.ScoreTenGreenBg
 import com.example.ui.theme.ScoreZeroRed
 import com.example.ui.theme.ScoreZeroRedBg
 
+private enum class GuideSection(
+    val titleFa: String,
+    val titleEn: String,
+    val icon: ImageVector,
+) {
+    HOW_TO_PLAY("روش بازی", "How to Play", Icons.Rounded.PlayCircle),
+    SCORING_AND_REFEREE("امتیاز و داوری", "Scoring & Referee", Icons.Rounded.Gavel),
+    GAME_VARIANTS("۶ حالت بازی", "6 Game Variants", Icons.Rounded.Bolt),
+    CONVERTERS("مبدل کلمات", "Word Converters", Icons.Rounded.SwapHoriz),
+}
+
 @Composable
 fun GuideScreen(
+    onShowMessage: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val scrollState = rememberScrollState()
+    var selectedSectionIndex by rememberSaveable { mutableIntStateOf(0) }
     val lang = currentAppLanguage()
+    val sections = GuideSection.entries
 
     Box(
         contentAlignment = Alignment.TopCenter,
@@ -69,14 +126,14 @@ fun GuideScreen(
             modifier = Modifier
                 .widthIn(max = 720.dp)
                 .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(top = 12.dp)
                 .testTag("guide_screen"),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(horizontal = 16.dp),
             ) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
@@ -93,203 +150,651 @@ fun GuideScreen(
                 }
                 Column {
                     Text(
-                        text = tr("راهنمای مرحله‌به‌مرحله بازی", "Step-by-Step Game Guide"),
+                        text = tr("راهنمای جامع اسم فامیل", "Complete Esm Famil Guide"),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = tr("روش بازی اسم فامیل و نحوه دقیق محاسبه امتیازات", "How to play Esm Famil & exact scoring rules"),
+                        text = tr("بخش‌بندی‌شده: آموزش، امتیازدهی، ۶ مود بازی و مبدل کلمات", "Sectioned: Rules, Scoring, 6 Modes & Word Converters"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
 
-            Text(
-                text = tr("مراحل انجام بازی", "How to Play"),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            ScrollableTabRow(
+                selectedTabIndex = selectedSectionIndex,
+                edgePadding = 12.dp,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("guide_section_tabs"),
+            ) {
+                sections.forEachIndexed { index, section ->
+                    val selected = selectedSectionIndex == index
+                    Tab(
+                        selected = selected,
+                        onClick = { selectedSectionIndex = index },
+                        icon = {
+                            Icon(
+                                imageVector = section.icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = tr(section.titleFa, section.titleEn),
+                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                            )
+                        },
+                        modifier = Modifier.testTag("guide_tab_${section.name.lowercase()}"),
+                    )
+                }
+            }
 
-            GuideStepCard(
-                stepNumber = 1,
-                title = tr("تنظیم حروف الفبا، زمان و صدا", "Configure Letters, Timer & Audio"),
-                description = tr(
-                    "در صفحه اصلی قبل از شروع بازی، می‌توانید حروف مجاز الفبا را انتخاب کنید (همه ۳۲ حرف، حروف پرکاربرد یا انتخاب یک حرف مشخص)، زمان پاسخگویی هر دور را از ۶۰ ثانیه تا بدون زمان تنظیم کنید و سطح حریف هوشمند و صدای بازی را روشن یا خاموش نمایید.",
-                    "Before starting on the Home screen, choose allowed Persian letters (all 32, popular letters, or a manual letter), pick a round timer from 60s to Unlimited, and toggle relaxing music or sound effects.",
-                ),
-                icon = Icons.Rounded.Settings,
-            )
+            AnimatedContent(
+                targetState = sections[selectedSectionIndex],
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+                label = "guide_section_content",
+                modifier = Modifier.weight(1f),
+            ) { section ->
+                val tabScroll = rememberScrollState()
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(tabScroll)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    when (section) {
+                        GuideSection.HOW_TO_PLAY -> HowToPlaySection(lang)
+                        GuideSection.SCORING_AND_REFEREE -> ScoringAndRefereeSection()
+                        GuideSection.GAME_VARIANTS -> GameVariantsSection(lang)
+                        GuideSection.CONVERTERS -> ConvertersSection(onShowMessage = onShowMessage)
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+            }
+        }
+    }
+}
 
-            GuideStepCard(
-                stepNumber = 2,
-                title = tr("شروع دور و نمایش حرف هدف", "Start Round & Reveal Target Letter"),
-                description = tr(
-                    "با زدن دکمه «شروع بازی اسم فامیل»، یک حرف از حروف انتخابی شما تعیین می‌شود و تایمر به حرکت درمی‌آید. در این صفحه تمام ۲۰ بخش بازی به ترتیب نمایش داده می‌شوند.",
-                    "Tap Start Game to reveal the round's target letter and begin the countdown. All 20 categories appear clearly on the board.",
-                ),
-                icon = Icons.Rounded.PlayCircle,
-            )
+@Composable
+private fun HowToPlaySection(lang: com.example.model.AppLanguage) {
+    GuideStepCard(
+        stepNumber = 1,
+        title = tr("انتخاب میدان رقابت و داور پیش از بازی", "Choose Arena Mode & Referee Before Start"),
+        description = tr(
+            "در صفحه اصلی بین «هوش مصنوعی» (تک‌نفره)، «شبکه محلی» (تا ۱۲ بازیکن با وای‌فای یا بلوتوث) و «آنلاین ابری» (تا ۱۲ بازیکن با کد ۶ رقمی اتاق و حساب گوگل) یکی را انتخاب کنید و پیش از شروع مشخص کنید چه کسی داور باشد.",
+            "Pick Solo AI, Local Network (up to 12 players on Wi-Fi/Bluetooth), or Cloud Online (up to 12 players via Google & 6-char room code), and select the Referee before starting.",
+        ),
+        icon = Icons.Rounded.Settings,
+    )
+    GuideStepCard(
+        stepNumber = 2,
+        title = tr("گردونه حروف آمیرزا و نمایش حرف هدف", "Spinning Letter Wheel & Target Letter"),
+        description = tr(
+            "با زدن دکمه شروع، گردونه حرف می‌چرخد و حرف (یا دو حرف در حالت هیبرید) قفل می‌شود. زمان انتخابی شما از ۶۰ ثانیه تا بدون زمان شمارش معکوس را آغاز می‌کند.",
+            "Tap Start to spin the letter wheel and lock in the round letter (or two letters in Hybrid). Your chosen timer counts down.",
+        ),
+        icon = Icons.Rounded.PlayCircle,
+    )
+    GuideStepCard(
+        stepNumber = 3,
+        title = tr("پر کردن ۲۰ بخش + لامپ نکته آمیرزا", "Fill All 20 Categories + Hint Bulb"),
+        description = tr(
+            "در تمام ۲۰ بخش (${Category.entries.joinToString(tr("، ", ", ")) { it.title(lang) }}) کلمه مناسب بنویسید. اگر گیر افتادید، با زدن دکمه «نکته» روی هر کارت راهنمایی بگیرید.",
+            "Enter answers across all 20 categories (${Category.entries.joinToString(", ") { it.title(lang) }}). Tap Hint on any card for a clue.",
+        ),
+        icon = Icons.Rounded.EditNote,
+    )
+    GuideStepCard(
+        stepNumber = 4,
+        title = tr("زدن «استپ!» برای همه بازیکنان", "Press STOP! to Lock the Round for All"),
+        description = tr(
+            "وقتی بخش‌ها را کامل کردید، دکمه قرمز «استپ! تمام کردم» را بزنید. در بازی گروهی شبکه محلی و آنلاین، زدن استپ بلافاصله دور را برای همه بازیکنان متوقف و پاسخ‌ها را جمع‌آوری می‌کند.",
+            "Tap STOP! Done when finished. In LAN & Online matches, pressing STOP immediately ends the round for everyone and collects all answers.",
+        ),
+        icon = Icons.Rounded.StopCircle,
+    )
+}
 
-            GuideStepCard(
-                stepNumber = 3,
-                title = tr("پر کردن هر ۲۰ بخش با حرف مشخص‌شده", "Fill All 20 Categories"),
-                description = tr(
-                    "باید برای تمام ۲۰ بخش (${Category.entries.joinToString(tr("، ", ", ")) { it.title(lang) }}) کلمه‌ای بنویسید که با حرف آن دور شروع شود. با دکمه «بعدی» صفحه‌کلید می‌توانید سریع بین بخش‌ها جابجا شوید.",
-                    "Enter a Persian word starting with the round's letter for all 20 categories (${Category.entries.joinToString(", ") { it.title(lang) }}). Use the keyboard Next button to move quickly.",
-                ),
-                icon = Icons.Rounded.EditNote,
-            )
+@Composable
+private fun ScoringAndRefereeSection() {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Calculate,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.secondary,
+        )
+        Text(
+            text = tr("قوانین امتیازدهی و داوری تا ۱۲ بازیکن", "Scoring & Pre-Match Referee (Up to 12 Players)"),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
 
-            GuideStepCard(
-                stepNumber = 4,
-                title = tr("اعلام «استپ!» یا پایان زمان", "Call «STOP!» or Wait for Timer"),
-                description = tr(
-                    "اگر زودتر از پایان وقت تمام بخش‌ها را پر کردید یا خواستید دور را پایان دهید، دکمه «استپ! تمام کردم» را بزنید. اگر زمان به صفر برسد، پاسخ‌های شما به صورت خودکار ثبت و داوری می‌شوند.",
-                    "Finish early by tapping STOP! Done. If the timer hits zero, your answers are submitted and scored automatically.",
-                ),
-                icon = Icons.Rounded.StopCircle,
-            )
+    ScoreRuleCard(
+        points = tr("۱۰ امتیاز", "10 Points"),
+        title = tr("پاسخ صحیح و یکتا", "Unique Valid Answer"),
+        explanation = tr(
+            "اگر کلمه شما با حرف هدف (و قوانین حالت بازی) درست باشد و هیچ بازیکن دیگری آن کلمه را ننوشته باشد، ۱۰ امتیاز کامل می‌گیرید.",
+            "If your valid answer is written by no other player in the room, you earn the full 10 points.",
+        ),
+        example = tr(
+            "مثال («م»): شما «مرجان» نوشتید و هیچ‌کس دیگر «مرجان» ننوشته ← ۱۰ امتیاز.",
+            "Example («م»): Only you wrote «مرجان» → 10 pts.",
+        ),
+        bgColor = ScoreTenGreenBg,
+        accentColor = ScoreTenGreen,
+        icon = Icons.Rounded.CheckCircle,
+    )
 
+    ScoreRuleCard(
+        points = tr("۵ امتیاز", "5 Points"),
+        title = tr("پاسخ صحیح مشترک (۲ نفر یا بیشتر)", "Shared Valid Answer (2+ Players)"),
+        explanation = tr(
+            "در بازی دونفره یا گروهی تا ۱۲ نفر، هرگاه ۲ بازیکن یا بیشتر یک کلمه معتبر یکسان بنویسند، به هر کدام ۵ امتیاز تعلق می‌گیرد.",
+            "Whenever 2 or more players enter the same normalized valid answer, each receives 5 points.",
+        ),
+        example = tr(
+            "مثال («س»): ۳ بازیکن کلمه «سیب» را بنویسند ← هر سه نفر ۵ امتیاز.",
+            "Example («س»): 3 players write «سیب» → 5 pts each.",
+        ),
+        bgColor = ScoreFiveAmberBg,
+        accentColor = ScoreFiveAmber,
+        icon = Icons.Rounded.People,
+    )
+
+    ScoreRuleCard(
+        points = tr("۰ امتیاز", "0 Points"),
+        title = tr("خالی، حرف اشتباه یا رد شده توسط داور", "Empty, Wrong Letter, or Rejected"),
+        explanation = tr(
+            "کلمه خالی، شروع با حرف نادرست، حروف بی‌معنی تکراری یا کلمه‌ای که داور انتخابی آن را رد کند ۰ امتیاز دارد.",
+            "Blank answers, wrong starting letters, gibberish, or answers rejected by the Referee receive 0 points.",
+        ),
+        example = tr(
+            "مثال («ب»): نوشتن «انار» یا رد شدن توسط داور ← ۰ امتیاز.",
+            "Example («ب»): Writing «انار» or rejected by Referee → 0 pts.",
+        ),
+        bgColor = ScoreZeroRedBg,
+        accentColor = ScoreZeroRed,
+        icon = Icons.Rounded.Close,
+    )
+
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)),
+        border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.55f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 6.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Calculate,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                )
+                Icon(Icons.Rounded.Gavel, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text(
-                    text = tr("نحوه محاسبه امتیازات (مرحله‌به‌مرحله)", "How Points Are Scored"),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    text = tr("انتخاب داور پیش از شروع بازی", "Pre-Match Selectable Referee"),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
                 )
             }
-
-            ScoreRuleCard(
-                points = tr("۱۰ امتیاز", "10 Points"),
-                title = tr("پاسخ صحیح و غیرمشترک", "Unique Valid Answer"),
-                explanation = tr(
-                    "اگر پاسخ شما با حرف آن دور شروع شود، معتبر باشد و حریف هوشمند کلمه‌ای متفاوت از شما نوشته باشد (یا حریف آن بخش را خالی گذاشته باشد)، ۱۰ امتیاز کامل می‌گیرید.",
-                    "If your word starts with the round's letter, is valid, and differs from your opponent's answer (or theirs is blank), you score a full 10 points.",
+            Text(
+                text = tr(
+                    "• قبل از شروع بازی (در حالت تک‌نفره، شبکه محلی یا آنلاین)، میزبان می‌تواند بین «داور هوشمند خودکار» یا هر یک از بازیکنان حاضر، داور مسابقه را انتخاب کند.",
+                    "• Before starting (Solo, LAN, or Online), pick either Smart Auto Referee or nominate any specific player as the Referee.",
                 ),
-                example = tr(
-                    "مثال برای حرف «م»: شما «مرجان» نوشته‌اید و حریف «مریم» نوشته است ← هر دو ۱۰ امتیاز.",
-                    "Example («م»): You write «مرجان» and opponent writes «مریم» → 10 pts each.",
-                ),
-                bgColor = ScoreTenGreenBg,
-                accentColor = ScoreTenGreen,
-                icon = Icons.Rounded.CheckCircle,
+                style = MaterialTheme.typography.bodySmall,
             )
-
-            ScoreRuleCard(
-                points = tr("۵ امتیاز", "5 Points"),
-                title = tr("پاسخ صحیح و مشترک", "Shared Valid Answer"),
-                explanation = tr(
-                    "اگر پاسخ شما و حریف هوشمند در یک بخش کاملاً یکسان باشد (پس از یکسان‌سازی نیم‌فاصله و حروف)، هر دو نفر نصف امتیاز یعنی ۵ امتیاز دریافت می‌کنید.",
-                    "If both players write the exact same valid word (after normalizing Persian spacing and letter forms), each player receives 5 points.",
+            Text(
+                text = tr(
+                    "• فقط بازیکنی که به عنوان داور انتخاب شده دکمه‌های «تایید داور / رد داور» را در صفحه نتایج می‌بیند و رای او برای همه بازیکنان همگام‌سازی می‌شود.",
+                    "• Only the designated Referee sees Accept / Reject override controls on the results screen, syncing live to all players.",
                 ),
-                example = tr(
-                    "مثال برای حرف «س»: شما «سیب» نوشته‌اید و حریف هم «سیب» نوشته است ← ۵ امتیاز.",
-                    "Example («س»): Both write «سیب» → 5 pts each.",
-                ),
-                bgColor = ScoreFiveAmberBg,
-                accentColor = ScoreFiveAmber,
-                icon = Icons.Rounded.People,
+                style = MaterialTheme.typography.bodySmall,
             )
-
-            ScoreRuleCard(
-                points = tr("۰ امتیاز", "0 Points"),
-                title = tr("پاسخ خالی، با حرف اشتباه یا نامعتبر", "Empty, Wrong Letter, or Invalid"),
-                explanation = tr(
-                    "اگر بخشی را خالی بگذارید، کلمه شما با حرف آن دور شروع نشود، یا کلمه نامعتبر/تکراری بی‌معنی باشد، آن بخش ۰ امتیاز می‌گیرد.",
-                    "Leaving a field blank, starting with the wrong letter, or entering invalid gibberish scores 0 points.",
-                ),
-                example = tr(
-                    "مثال برای حرف «ب»: اگر بنویسید «انار» یا خانه را خالی بگذارید ← ۰ امتیاز.",
-                    "Example («ب»): Writing «انار» or leaving blank → 0 pts.",
-                ),
-                bgColor = ScoreZeroRedBg,
-                accentColor = ScoreZeroRed,
-                icon = Icons.Rounded.Close,
-            )
-
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
-                modifier = Modifier.fillMaxWidth(),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                Icon(Icons.Rounded.Groups, contentDescription = null, tint = PersianTeal, modifier = Modifier.size(16.dp))
+                Text(
+                    text = tr(
+                        "• هم شبکه محلی (وای‌فای/بلوتوث) و هم بازی آنلاین تا ۱۲ بازیکن همزمان را پشتیبانی می‌کنند.",
+                        "• Both Local Network (Wi-Fi/BT) and Cloud Online support up to 12 concurrent players.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameVariantsSection(lang: com.example.model.AppLanguage) {
+    Text(
+        text = tr("توضیح کامل تمام ۶ حالت بازی با مثال", "All 6 Game Variants with Examples"),
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.ExtraBold,
+        color = MaterialTheme.colorScheme.primary,
+    )
+
+    val variantDetails = listOf(
+        Triple(
+            GameVariant.CLASSIC,
+            EmeraldPlay to Icons.Rounded.Spellcheck,
+            tr(
+                "حالت اصیل و کلاسیک اسم فامیل: برای هر دور یک حرف فارسی انتخاب می‌شود و همه ۲۰ بخش باید با همان حرف پر شوند.\nمثال برای «س»: سارا، سیب، سمنان، سمند.",
+                "Classic single-letter Esm Famil: one Persian letter is drawn per round and all 20 categories start with it.\nExample («س»): سارا، سیب، سمنان، سمند.",
+            ),
+        ),
+        Triple(
+            GameVariant.HYBRID,
+            LapisBlue to Icons.Rounded.LooksTwo,
+            tr(
+                "حالت هیبرید (دو حرف همزمان): در هر دور دو حرف مختلف (مثلاً «م» و «ر») فعال می‌شوند و می‌توانید پاسخ هر بخش را با هر کدام که راحت‌تر است بنویسید!\nمثال («م / ر»): اسم «مریم» یا «رضا» هر دو صحیح هستند.",
+                "Hybrid (2 letters at once): two Persian letters (e.g. «م» & «ر») are active simultaneously — answer any category with either!\nExample: «مریم» or «رضا» both count.",
+            ),
+        ),
+        Triple(
+            GameVariant.TURBO,
+            Color(0xFFE07A16) to Icons.Rounded.Bolt,
+            tr(
+                "حالت توربو (۱ دقیقه‌ای رندوم): تایمر به صورت خودکار روی ۶۰ ثانیه قفل می‌شود و حرف هر دور کاملاً تصادفی انتخاب می‌شود تا سرعت عمل شما محک بخورد!",
+                "Turbo (60s Random Blitz): timer locks strictly to 60 seconds and a random letter is drawn each round to test your speed!",
+            ),
+        ),
+        Triple(
+            GameVariant.REVERSE,
+            Color(0xFF7C3AED) to Icons.Rounded.SwapHoriz,
+            tr(
+                "حالت وارانه (برعکس‌نویسی): باید کلمات حرف هدف را برعکس تایپ کنید! برنامه در پایان دور کلمه را برمی‌گرداند و بررسی می‌کند آیا با حرف هدف شروع شده است یا نه.\nمثال برای «ع»: به جای «علی» بنویسید «یلع» (حریف بنویسد «نامرآ» برای «آرمان»).",
+                "Reverse Mode: type words backwards! At round end the app reverses your input back to verify it.\nExample («ع»): for «علی» type «یلع».",
+            ),
+        ),
+        Triple(
+            GameVariant.FINGLISH,
+            PersianTeal to Icons.Rounded.Translate,
+            tr(
+                "حالت فینگلیش (تبدیل به فارسی): تمام پاسخ‌ها را به حروف انگلیسی/فینگلیش بنویسید؛ در پایان دور سیستم فینگلیش را به خط فارسی تبدیل و داوری می‌کند!\nمثال برای «س»: بنویسید sara ← تبدیل به «سارا» | بنویسید shiraz برای «ش» ← «شیراز».",
+                "Finglish Mode: type Persian words using Latin letters (e.g., sara, shiraz); at round end the evaluator converts them back to Persian script!",
+            ),
+        ),
+        Triple(
+            GameVariant.ENGLISH,
+            RoyalGold to Icons.Rounded.Language,
+            tr(
+                "حالت انگلیسی (تبدیل الفبا): حرف فارسی آن دور به معادل انگلیسی‌اش تبدیل می‌شود (مثل ج ← J، ا ← A، س ← S) و باید کلمات و اسامی واقعی انگلیسی بنویسید.\nمثال برای «ج»: معادل J است ← مثل Jan, John, Jack, Jaguar.",
+                "English Mode: the round's Persian letter maps to its English counterpart (ج → J, ا → A, س → S) and you enter English answers.\nExample («ج» → J): Jan, John, Jacket, Japan.",
+            ),
+        ),
+    )
+
+    variantDetails.forEach { (variant, stylePair, desc) ->
+        val (accent, icon) = stylePair
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.3.dp, accent.copy(alpha = 0.5f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("guide_variant_card_${variant.id}"),
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Gavel,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = accent.copy(alpha = 0.16f),
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                            }
+                        }
                         Text(
-                            text = tr("نکات مهم و داوری عادلانه", "Tips & Fair Refereeing"),
+                            text = variant.title(lang),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    Text(
-                        text = tr(
-                            "• حروف «آ» و «ا» در ابتدای کلمات یکسان در نظر گرفته می‌شوند (مثلاً «آرش» و «امیر» هر دو برای حرف الف صحیح هستند).",
-                            "• Leading «آ» and «ا» are treated identically (both «آرش» and «امیر» count for «ا»).",
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                    Text(
-                        text = tr(
-                            "• در صفحه نتایج پایان دور، می‌توانید با دکمه «تایید داور / رد داور» روی هر بخش، نظر نهایی داوری را تغییر دهید و امتیاز کل بلافاصله به‌روزرسانی می‌شود.",
-                            "• On the round results screen in AI mode, tap Accept / Reject to override any category score manually.",
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                    Text(
-                        text = tr(
-                            "• در صفحه اصلی می‌توانید بین حالت «هوش مصنوعی» (آسان، متوسط، حرفه‌ای) و «شبکه محلی» (همگام‌سازی دونفره با بلوتوث یا وای‌فای) انتخاب کنید.",
-                            "• Choose between Solo AI Bot (Easy, Medium, Pro) and 2-Player Local Network (Wi-Fi or Bluetooth).",
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = accent,
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lightbulb,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(16.dp),
-                        )
                         Text(
-                            text = tr(
-                                "بخش «تقلب» برای مرور و یادگیری کلمات همیشه در صفحه اصلی در دسترس است (در حین بازی مخفی می‌ماند).",
-                                "The Cheat Sheet is always available from the main hub (and stays hidden during active rounds).",
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            text = variant.badge(lang),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
+                    }
+                }
+                Text(
+                    text = desc,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ConvertersSection(
+    onShowMessage: (String) -> Unit,
+) {
+    val clipboard = LocalClipboardManager.current
+
+    // 1. Persian <-> Reverse Converter
+    var reverseToPersianMode by rememberSaveable { mutableStateOf(false) } // false = Persian -> Reverse, true = Reverse -> Persian
+    var reverseInput by rememberSaveable { mutableStateOf("علی") }
+    val reverseOutput = remember(reverseInput) { VariantTextHelper.reverseText(reverseInput) }
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.3.dp, Color(0xFF7C3AED).copy(alpha = 0.55f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("guide_reverse_converter_card"),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Rounded.SwapHoriz, contentDescription = null, tint = Color(0xFF7C3AED))
+                Text(
+                    text = tr("مبدل کلمه فارسی ↔ وارانه (برعکس)", "Persian ↔ Reverse Word Converter"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = !reverseToPersianMode,
+                    onClick = { reverseToPersianMode = false },
+                    label = { Text(tr("فارسی ← وارانه", "Persian → Reverse")) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFF7C3AED).copy(alpha = 0.16f),
+                    ),
+                    modifier = Modifier.weight(1f),
+                )
+                FilterChip(
+                    selected = reverseToPersianMode,
+                    onClick = { reverseToPersianMode = true },
+                    label = { Text(tr("وارانه ← فارسی", "Reverse → Persian")) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFF7C3AED).copy(alpha = 0.16f),
+                    ),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            OutlinedTextField(
+                value = reverseInput,
+                onValueChange = { reverseInput = it },
+                label = {
+                    Text(
+                        if (!reverseToPersianMode) tr("کلمه فارسی را وارد کنید", "Enter forward word")
+                        else tr("کلمه برعکس‌شده را وارد کنید", "Enter reversed word")
+                    )
+                },
+                trailingIcon = {
+                    if (reverseInput.isNotEmpty()) {
+                        IconButton(onClick = { reverseInput = "" }) {
+                            Icon(Icons.Rounded.Clear, contentDescription = tr("پاک کردن", "Clear"))
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("reverse_converter_input"),
+            )
+
+            // Quick examples
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val samples = if (!reverseToPersianMode) listOf("علی", "شیراز", "قورمه‌سبزی") else listOf("یلع", "زاریش", "دماح")
+                samples.forEach { sample ->
+                    OutlinedButton(
+                        onClick = { reverseInput = sample },
+                        shape = RoundedCornerShape(999.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.height(32.dp),
+                    ) {
+                        Text(sample, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFF7C3AED).copy(alpha = 0.1f),
+                border = BorderStroke(1.dp, Color(0xFF7C3AED).copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (!reverseToPersianMode) tr("خروجی وارانه:", "Reversed Output:") else tr("کلمه اصلی فارسی:", "Forward Word:"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF7C3AED),
+                        )
+                        Text(
+                            text = reverseOutput.ifBlank { "—" },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.testTag("reverse_converter_output"),
+                        )
+                    }
+                    if (reverseOutput.isNotBlank()) {
+                        val msg = tr("«$reverseOutput» کپی شد", "Copied «$reverseOutput»")
+                        IconButton(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(reverseOutput))
+                                onShowMessage(msg)
+                            },
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = tr("کپی", "Copy"), tint = Color(0xFF7C3AED))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. Persian <-> Finglish Converter
+    var finglishToPersianMode by rememberSaveable { mutableStateOf(false) } // false = Persian -> Finglish, true = Finglish -> Persian
+    var finglishInput by rememberSaveable { mutableStateOf("سارا") }
+    val finglishOutput = remember(finglishInput, finglishToPersianMode) {
+        if (finglishToPersianMode) {
+            VariantTextHelper.finglishToPersianAnyLetter(finglishInput)
+        } else {
+            VariantTextHelper.persianToFinglish(finglishInput)
+        }
+    }
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.3.dp, PersianTeal.copy(alpha = 0.55f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("guide_finglish_converter_card"),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Rounded.Translate, contentDescription = null, tint = PersianTeal)
+                Text(
+                    text = tr("مبدل کلمه فارسی ↔ فینگلیش", "Persian ↔ Finglish Converter"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = !finglishToPersianMode,
+                    onClick = {
+                        finglishToPersianMode = false
+                        if (finglishInput.all { it in 'a'..'z' || it in 'A'..'Z' || it == ' ' }) {
+                            finglishInput = "سارا"
+                        }
+                    },
+                    label = { Text(tr("فارسی ← فینگلیش", "Persian → Finglish")) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = PersianTeal.copy(alpha = 0.16f),
+                    ),
+                    modifier = Modifier.weight(1f),
+                )
+                FilterChip(
+                    selected = finglishToPersianMode,
+                    onClick = {
+                        finglishToPersianMode = true
+                        if (finglishInput.any { it in '\u0600'..'\u06FF' }) {
+                            finglishInput = "sara"
+                        }
+                    },
+                    label = { Text(tr("فینگلیش ← فارسی", "Finglish → Persian")) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = PersianTeal.copy(alpha = 0.16f),
+                    ),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            OutlinedTextField(
+                value = finglishInput,
+                onValueChange = { finglishInput = it },
+                label = {
+                    Text(
+                        if (!finglishToPersianMode) tr("کلمه فارسی را وارد کنید", "Enter Persian word")
+                        else tr("کلمه فینگلیش را وارد کنید (مثلاً shiraz)", "Enter Finglish word (e.g. shiraz)")
+                    )
+                },
+                trailingIcon = {
+                    if (finglishInput.isNotEmpty()) {
+                        IconButton(onClick = { finglishInput = "" }) {
+                            Icon(Icons.Rounded.Clear, contentDescription = tr("پاک کردن", "Clear"))
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("finglish_converter_input"),
+            )
+
+            // Quick examples
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val samples = if (!finglishToPersianMode) {
+                    listOf("سارا", "شیراز", "سیب", "قورمه‌سبزی")
+                } else {
+                    listOf("sara", "shiraz", "sib", "ghormeh sabzi")
+                }
+                samples.forEach { sample ->
+                    OutlinedButton(
+                        onClick = { finglishInput = sample },
+                        shape = RoundedCornerShape(999.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.height(32.dp),
+                    ) {
+                        Text(sample, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = PersianTeal.copy(alpha = 0.1f),
+                border = BorderStroke(1.dp, PersianTeal.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (!finglishToPersianMode) tr("معادل فینگلیش:", "Finglish Output:") else tr("معادل فارسی:", "Persian Output:"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = PersianTeal,
+                        )
+                        Text(
+                            text = finglishOutput.ifBlank { "—" },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.testTag("finglish_converter_output"),
+                        )
+                    }
+                    if (finglishOutput.isNotBlank()) {
+                        val msg = tr("«$finglishOutput» کپی شد", "Copied «$finglishOutput»")
+                        IconButton(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(finglishOutput))
+                                onShowMessage(msg)
+                            },
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = tr("کپی", "Copy"), tint = PersianTeal)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -304,7 +809,8 @@ private fun GuideStepCard(
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+        border = BorderStroke(1.2.dp, RoyalGold.copy(alpha = 0.45f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -314,15 +820,16 @@ private fun GuideStepCard(
         ) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(34.dp),
+                color = AmirzaWoodTop,
+                border = BorderStroke(1.5.dp, AmirzaWoodLip),
+                modifier = Modifier.size(36.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = formatNum(stepNumber),
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = AmirzaWoodInk,
                     )
                 }
             }

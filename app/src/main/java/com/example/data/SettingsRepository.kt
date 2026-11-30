@@ -18,6 +18,7 @@ import com.example.model.BotDifficulty
 import com.example.model.CategoryEvaluation
 import com.example.model.GameMode
 import com.example.model.GameSettings
+import com.example.model.GameVariant
 import com.example.model.HonorBadge
 import com.example.model.LetterPickMode
 import com.example.model.MatchProgressionDelta
@@ -47,9 +48,15 @@ class SettingsRepository(private val context: Context) {
         val SOUND_EFFECT_PACK = stringPreferencesKey("sound_effect_pack")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
+        val GAME_VARIANT = stringPreferencesKey("game_variant")
+        val SOLO_REFEREE_CHOICE = stringPreferencesKey("solo_referee_choice")
 
         val PLAYER_NAME = stringPreferencesKey("player_name")
         val PLAYER_AVATAR = stringPreferencesKey("player_avatar")
+        val CUSTOM_PHOTO_BASE64 = stringPreferencesKey("custom_photo_base64")
+        val GOOGLE_UID = stringPreferencesKey("google_uid")
+        val GOOGLE_EMAIL = stringPreferencesKey("google_email")
+        val GOOGLE_PHOTO_URL = stringPreferencesKey("google_photo_url")
         val TOTAL_GAMES = intPreferencesKey("total_games")
         val TOTAL_WINS = intPreferencesKey("total_wins")
         val TOTAL_CAREER_SCORE = intPreferencesKey("total_career_score")
@@ -112,6 +119,10 @@ class SettingsRepository(private val context: Context) {
             language = prefs[Keys.APP_LANGUAGE]?.let { code ->
                 AppLanguage.entries.find { it.code == code || it.name == code }
             } ?: AppLanguage.PERSIAN,
+            gameVariant = prefs[Keys.GAME_VARIANT]?.let { id ->
+                GameVariant.entries.find { it.id == id || it.name == id }
+            } ?: GameVariant.CLASSIC,
+            soloRefereeChoice = prefs[Keys.SOLO_REFEREE_CHOICE]?.takeIf { it.isNotBlank() } ?: com.example.model.REFEREE_AUTO,
         )
     }
 
@@ -152,6 +163,10 @@ class SettingsRepository(private val context: Context) {
             avatar = prefs[Keys.PLAYER_AVATAR]?.let { id ->
                 PlayerAvatar.entries.find { it.name == id }
             } ?: PlayerAvatar.PEN_MASTER,
+            customPhotoBase64 = prefs[Keys.CUSTOM_PHOTO_BASE64] ?: "",
+            googleUid = prefs[Keys.GOOGLE_UID] ?: "",
+            googleEmail = prefs[Keys.GOOGLE_EMAIL] ?: "",
+            googlePhotoUrl = prefs[Keys.GOOGLE_PHOTO_URL] ?: "",
             totalGamesPlayed = prefs[Keys.TOTAL_GAMES] ?: 0,
             totalWins = prefs[Keys.TOTAL_WINS] ?: 0,
             totalCareerScore = prefs[Keys.TOTAL_CAREER_SCORE] ?: 0,
@@ -196,6 +211,10 @@ class SettingsRepository(private val context: Context) {
                 language = prefs[Keys.APP_LANGUAGE]?.let { code ->
                     AppLanguage.entries.find { it.code == code || it.name == code }
                 } ?: AppLanguage.PERSIAN,
+                gameVariant = prefs[Keys.GAME_VARIANT]?.let { id ->
+                    GameVariant.entries.find { it.id == id || it.name == id }
+                } ?: GameVariant.CLASSIC,
+                soloRefereeChoice = prefs[Keys.SOLO_REFEREE_CHOICE]?.takeIf { it.isNotBlank() } ?: com.example.model.REFEREE_AUTO,
             )
 
             val updated = transform(current)
@@ -211,13 +230,73 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SOUND_EFFECT_PACK] = updated.soundEffectPack.id
             prefs[Keys.THEME_MODE] = updated.themeMode.name
             prefs[Keys.APP_LANGUAGE] = updated.language.code
+            prefs[Keys.GAME_VARIANT] = updated.gameVariant.id
+            prefs[Keys.SOLO_REFEREE_CHOICE] = updated.soloRefereeChoice
         }
     }
 
-    suspend fun updateProfile(playerName: String, avatar: PlayerAvatar) {
+    suspend fun updateProfile(
+        playerName: String,
+        avatar: PlayerAvatar,
+        customPhotoBase64: String? = null,
+        clearDisplayPhoto: Boolean = false,
+    ) {
         context.dataStore.edit { prefs ->
             prefs[Keys.PLAYER_NAME] = playerName.trim().ifEmpty { "بازیکن" }
             prefs[Keys.PLAYER_AVATAR] = avatar.name
+            if (clearDisplayPhoto) {
+                prefs[Keys.CUSTOM_PHOTO_BASE64] = ""
+                prefs[Keys.GOOGLE_PHOTO_URL] = ""
+            } else if (customPhotoBase64 != null) {
+                prefs[Keys.CUSTOM_PHOTO_BASE64] = customPhotoBase64
+            }
+        }
+    }
+
+    suspend fun updateCustomPhoto(customPhotoBase64: String) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.CUSTOM_PHOTO_BASE64] = customPhotoBase64
+        }
+    }
+
+    suspend fun updateGoogleAccount(
+        uid: String,
+        displayName: String,
+        email: String,
+        photoUrl: String,
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.GOOGLE_UID] = uid
+            prefs[Keys.GOOGLE_EMAIL] = email
+            prefs[Keys.GOOGLE_PHOTO_URL] = photoUrl
+            val currentName = prefs[Keys.PLAYER_NAME]?.trim().orEmpty()
+            if (displayName.isNotBlank() && (currentName.isEmpty() || currentName == "بازیکن" || currentName == "Player")) {
+                prefs[Keys.PLAYER_NAME] = displayName.trim().take(40)
+            }
+        }
+    }
+
+    suspend fun applyGoogleProfileOverwrite(
+        uid: String,
+        displayName: String,
+        email: String,
+        photoUrl: String,
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.GOOGLE_UID] = uid
+            prefs[Keys.GOOGLE_EMAIL] = email
+            prefs[Keys.GOOGLE_PHOTO_URL] = photoUrl
+            if (displayName.isNotBlank()) {
+                prefs[Keys.PLAYER_NAME] = displayName.trim().take(40)
+            }
+        }
+    }
+
+    suspend fun clearGoogleAccount() {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.GOOGLE_UID] = ""
+            prefs[Keys.GOOGLE_EMAIL] = ""
+            prefs[Keys.GOOGLE_PHOTO_URL] = ""
         }
     }
 

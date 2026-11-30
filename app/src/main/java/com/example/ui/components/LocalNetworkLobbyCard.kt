@@ -61,8 +61,8 @@ import com.example.model.LocalConnectionStatus
 import com.example.model.LocalLobbyState
 import com.example.model.LocalRole
 import com.example.model.LocalTransportType
-import com.example.model.PlayerAvatar
 import com.example.ui.localization.currentAppLanguage
+import com.example.ui.localization.formatNum
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
 import com.example.ui.theme.PersianTeal
@@ -81,6 +81,7 @@ fun LocalNetworkLobbyCard(
     onStartDiscovery: () -> Unit,
     onConnectPeer: (DiscoveredPeer) -> Unit,
     onConnectDirectWifi: (String, Int) -> Unit,
+    onSelectReferee: (String) -> Unit,
     onDisconnect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -115,17 +116,21 @@ fun LocalNetworkLobbyCard(
             }
         } else {
             pendingBluetoothAction = null
-            permissionDeniedNote = "برای بازی از طریق بلوتوث، تأیید مجوزهای بلوتوث الزامی است."
+            permissionDeniedNote = tr(
+                lang,
+                "برای بازی از طریق بلوتوث، تأیید مجوزهای بلوتوث الزامی است.",
+                "Bluetooth permissions are required for Bluetooth play.",
+            )
         }
     }
 
     val discoverableLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
-    ) { /* Discoverable request handled by system dialog */ }
+    ) { }
 
     fun runWithBluetoothChecks(isHostAction: Boolean, action: () -> Unit) {
         if (!isBluetoothSupported) {
-            permissionDeniedNote = "این دستگاه فاقد سخت‌افزار بلوتوث است."
+            permissionDeniedNote = tr(lang, "این دستگاه فاقد سخت‌افزار بلوتوث است.", "Bluetooth hardware not supported.")
             return
         }
         val missing = if (isHostAction) missingBluetoothHostPermissions() else missingBluetoothScanPermissions()
@@ -166,15 +171,18 @@ fun LocalNetworkLobbyCard(
                 )
                 Column {
                     Text(
-                        text = tr("همگام‌سازی شبکه محلی (۲ نفره)", "Local Network Sync (2 Players)"),
+                        text = tr(
+                            "همگام‌سازی شبکه محلی (تا ${formatNum(lobbyState.maxPlayers)} بازیکن)",
+                            "Local Network Sync (Up to ${formatNum(lobbyState.maxPlayers)} Players)",
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                     )
                     Text(
                         text = tr(
-                            "بدون نیاز به اینترنت، از طریق وای‌فای مشترک یا بلوتوث هم‌زمان رقابت کنید",
-                            "Play offline in real time over shared Wi-Fi or Bluetooth",
+                            "بدون نیاز به اینترنت، از طریق وای‌فای یا بلوتوث هم‌زمان با دوستان بازی کنید",
+                            "Play offline in real time with up to 12 friends over Wi-Fi or Bluetooth",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -363,7 +371,10 @@ fun LocalNetworkLobbyCard(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = tr("اتاق شما فعال شد — در انتظار بازیکن دوم...", "Room active — waiting for Player 2..."),
+                                        text = tr(
+                                            "اتاق فعال شد — در انتظار پیوستن بازیکنان (تا ${formatNum(lobbyState.maxPlayers)} نفر)...",
+                                            "Room active — waiting for players (up to ${formatNum(lobbyState.maxPlayers)})...",
+                                        ),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
                                     )
@@ -375,40 +386,25 @@ fun LocalNetworkLobbyCard(
                                 }
                             }
 
-                            if (lobbyState.transport == LocalTransportType.WIFI && lobbyState.hostPort > 0) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(
-                                        text = tr(
-                                            "آدرس مستقیم: ${lobbyState.hostIpAddress}  |  پورت: ${lobbyState.hostPort}",
-                                            "Direct IP: ${lobbyState.hostIpAddress}  |  Port: ${lobbyState.hostPort}",
-                                        ),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    )
-                                }
-                            }
+                            HostConnectionInfoBanner(
+                                lobbyState = lobbyState,
+                                onRequestDiscoverable = {
+                                    val discoverableIntent = Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).apply {
+                                        putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 180)
+                                    }
+                                    discoverableLauncher.launch(discoverableIntent)
+                                },
+                            )
 
-                            if (lobbyState.transport == LocalTransportType.BLUETOOTH) {
-                                OutlinedButton(
-                                    onClick = {
-                                        val discoverableIntent = Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).apply {
-                                            putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 180)
-                                        }
-                                        discoverableLauncher.launch(discoverableIntent)
-                                    },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(tr("قابل مشاهده کردن بلوتوث برای دستگاه‌های دیگر", "Make Bluetooth Discoverable"))
-                                }
+                            if (lobbyState.participants.isNotEmpty()) {
+                                MultiplayerRosterAndRefereePanel(
+                                    participants = lobbyState.participants,
+                                    selectedRefereeId = lobbyState.selectedRefereeId,
+                                    localPlayerId = lobbyState.localPlayerId,
+                                    canHostSelectReferee = true,
+                                    maxPlayers = lobbyState.maxPlayers,
+                                    onSelectReferee = onSelectReferee,
+                                )
                             }
 
                             TextButton(
@@ -471,12 +467,12 @@ fun LocalNetworkLobbyCard(
                                 Text(
                                     text = if (lobbyState.transport == LocalTransportType.WIFI) {
                                         tr(
-                                            "هنوز اتاقی پیدا نشد. مطمئن شوید هر دو گوشی به یک وای‌فای یا هات‌اسپات وصل هستند و میزبان اتاق ساخته است.",
-                                            "No rooms found yet. Make sure both phones are on the same Wi-Fi/hotspot and the host created a room.",
+                                            "هنوز اتاقی پیدا نشد. مطمئن شوید گوشی‌ها روی یک وای‌فای یا هات‌اسپات هستند و میزبان اتاق ساخته است.",
+                                            "No rooms found yet. Make sure devices share the same Wi-Fi/hotspot and host created a room.",
                                         )
                                     } else {
                                         tr(
-                                            "در حال جست‌وجوی دستگاه‌های بلوتوثی... اگر دستگاه مقابل قبلاً جفت (Pair) نشده، گزینه «قابل مشاهده کردن» را در گوشی میزبان بزنید.",
+                                            "در حال جست‌وجوی دستگاه‌های بلوتوثی... گزینه «قابل مشاهده کردن» را در گوشی میزبان بزنید.",
                                             "Scanning for Bluetooth devices... Make sure the host device is paired or discoverable.",
                                         )
                                     },
@@ -556,7 +552,7 @@ fun LocalNetworkLobbyCard(
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -565,44 +561,35 @@ fun LocalNetworkLobbyCard(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.weight(1f),
                                 ) {
-                                    PlayerAvatarBadge(
-                                        avatar = lobbyState.opponentAvatar ?: PlayerAvatar.EXPLORER,
-                                        size = 42.dp,
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = ScoreTenGreen,
+                                        modifier = Modifier.size(22.dp),
                                     )
                                     Column {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.CheckCircle,
-                                                contentDescription = null,
-                                                tint = ScoreTenGreen,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                            Text(
-                                                text = tr(
-                                                    "متصل به ${lobbyState.opponentName ?: "حریف"}",
-                                                    "Connected to ${lobbyState.opponentName ?: "Opponent"}",
-                                                ),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = ScoreTenGreen,
-                                            )
-                                        }
+                                        Text(
+                                            text = tr(
+                                                "اتاق شبکه محلی فعال (${formatNum(lobbyState.participants.size.coerceAtLeast(2))} بازیکن متصل)",
+                                                "Local Lobby Ready (${formatNum(lobbyState.participants.size.coerceAtLeast(2))} Players Connected)",
+                                            ),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = ScoreTenGreen,
+                                        )
                                         Text(
                                             text = if (lobbyState.role == LocalRole.HOST) {
                                                 tr(
-                                                    "نقش شما: میزبان (${lobbyState.transport.title(lang)}) — حروف و زمان را تنظیم و بازی را شروع کنید",
-                                                    "Role: Host (${lobbyState.transport.title(lang)}) — adjust letters & timer, then start",
+                                                    "بازیکنان جدید تا ${formatNum(lobbyState.maxPlayers)} نفر همچنان می‌توانند بپیوندند",
+                                                    "More friends can still join (up to ${formatNum(lobbyState.maxPlayers)} players) until you start",
                                                 )
                                             } else {
                                                 tr(
-                                                    "نقش شما: مهمان (${lobbyState.transport.title(lang)}) — منتظر شروع بازی توسط میزبان بمانید",
-                                                    "Role: Guest (${lobbyState.transport.title(lang)}) — waiting for host to start",
+                                                    "منتظر انتخاب داور و شروع بازی توسط میزبان بمانید",
+                                                    "Waiting for host to pick referee and start the match",
                                                 )
                                             },
                                             style = MaterialTheme.typography.labelSmall,
@@ -611,13 +598,73 @@ fun LocalNetworkLobbyCard(
                                     }
                                 }
                                 TextButton(onClick = onDisconnect) {
-                                    Text(tr("قطع اتصال", "Disconnect"), color = MaterialTheme.colorScheme.error)
+                                    Text(tr("خروج", "Leave"), color = MaterialTheme.colorScheme.error)
                                 }
+                            }
+
+                            if (lobbyState.role == LocalRole.HOST && lobbyState.participants.size < lobbyState.maxPlayers) {
+                                HostConnectionInfoBanner(
+                                    lobbyState = lobbyState,
+                                    onRequestDiscoverable = {
+                                        val discoverableIntent = Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).apply {
+                                            putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 180)
+                                        }
+                                        discoverableLauncher.launch(discoverableIntent)
+                                    },
+                                )
+                            }
+
+                            if (lobbyState.participants.isNotEmpty()) {
+                                MultiplayerRosterAndRefereePanel(
+                                    participants = lobbyState.participants,
+                                    selectedRefereeId = lobbyState.selectedRefereeId,
+                                    localPlayerId = lobbyState.localPlayerId,
+                                    canHostSelectReferee = lobbyState.role == LocalRole.HOST,
+                                    maxPlayers = lobbyState.maxPlayers,
+                                    onSelectReferee = onSelectReferee,
+                                )
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HostConnectionInfoBanner(
+    lobbyState: LocalLobbyState,
+    onRequestDiscoverable: () -> Unit,
+) {
+    if (lobbyState.transport == LocalTransportType.WIFI && lobbyState.hostPort > 0) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = tr(
+                    "آدرس مستقیم برای بقیه: ${lobbyState.hostIpAddress}  |  پورت: ${lobbyState.hostPort}",
+                    "Direct IP for others: ${lobbyState.hostIpAddress}  |  Port: ${lobbyState.hostPort}",
+                ),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
+    }
+
+    if (lobbyState.transport == LocalTransportType.BLUETOOTH) {
+        OutlinedButton(
+            onClick = onRequestDiscoverable,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(tr("قابل مشاهده کردن بلوتوث برای دستگاه‌های دیگر", "Make Bluetooth Discoverable"))
         }
     }
 }

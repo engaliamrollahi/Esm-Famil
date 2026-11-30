@@ -63,17 +63,107 @@ enum class AppLanguage(val code: String, val nativeTitle: String) {
     ENGLISH("en", "English"),
 }
 
+enum class GameVariant(
+    val id: String,
+    val titleFa: String,
+    val titleEn: String,
+    val subtitleFa: String,
+    val subtitleEn: String,
+    val badgeFa: String,
+    val badgeEn: String,
+) {
+    CLASSIC(
+        id = "classic",
+        titleFa = "عادی",
+        titleEn = "Classic",
+        subtitleFa = "بازی استاندارد با یک حرف فارسی",
+        subtitleEn = "Standard single-letter Esm Famil",
+        badgeFa = "کلاسیک",
+        badgeEn = "Classic",
+    ),
+    HYBRID(
+        id = "hybrid",
+        titleFa = "هیبرید",
+        titleEn = "Hybrid",
+        subtitleFa = "بازی همزمان با دو حرف در یک دور",
+        subtitleEn = "Two target letters active at once",
+        badgeFa = "۲ حرف همزمان",
+        badgeEn = "2 Letters",
+    ),
+    TURBO(
+        id = "turbo",
+        titleFa = "توربو",
+        titleEn = "Turbo",
+        subtitleFa = "بازی سریع ۱ دقیقه‌ای با حرف رندوم",
+        subtitleEn = "Fast 60s blitz with random letter",
+        badgeFa = "۶۰ ثانیه",
+        badgeEn = "60s Blitz",
+    ),
+    REVERSE(
+        id = "reverse",
+        titleFa = "وارانه",
+        titleEn = "Reverse",
+        subtitleFa = "کلمات برعکس نوشته شوند (مثلاً علی ← یلع)",
+        subtitleEn = "Write words backwards (e.g., ali → ila)",
+        badgeFa = "برعکس",
+        badgeEn = "Backwards",
+    ),
+    FINGLISH(
+        id = "finglish",
+        titleFa = "فینگلیش",
+        titleEn = "Finglish",
+        subtitleFa = "پاسخ به فینگلیش و تبدیل به فارسی در پایان",
+        subtitleEn = "Type Finglish, converted to Persian at end",
+        badgeFa = "فینگلیش ← فا",
+        badgeEn = "Finglish → FA",
+    ),
+    ENGLISH(
+        id = "english",
+        titleFa = "انگلیسی",
+        titleEn = "English",
+        subtitleFa = "تبدیل الفبای فارسی به انگلیسی (مثلاً ج ← J / jan)",
+        subtitleEn = "Persian letter mapped to English (ج → J)",
+        badgeFa = "الفبا EN",
+        badgeEn = "EN Mode",
+    ),
+}
+
+enum class MusicGenre(val titleFa: String, val titleEn: String) {
+    CALM("ملایم و آرام", "Calm & Lofi"),
+    HAPPY("شاد و پرانرژی", "Happy & Upbeat"),
+    ROCK("راک و سینمایی", "Rock & Epic"),
+    PIANO("پیانو و آکوستیک", "Piano & Acoustic"),
+    TRADITIONAL("سنتی و جز", "Persian & Jazz"),
+}
+
 enum class MusicTrack(
     val id: String,
+    val genre: MusicGenre,
     val titleFa: String,
     val titleEn: String,
     val descFa: String,
     val descEn: String,
 ) {
-    CALM_EVENING("calm_evening", "آرامش شب", "Calm Evening", "ملودی ملایم و کلاسیک", "Soft classic ambient loop"),
-    PERSIAN_LUTE("persian_lute", "نوای سنتور", "Persian Santur", "ریتم سنتی و آرامش‌بخش ایرانی", "Gentle Persian santur arpeggio"),
-    MORNING_CAFE("morning_cafe", "کافه صبحگاهی", "Morning Cafe", "آکوردهای گرم و دلنشین", "Warm kalimba & Rhodes chords"),
-    FOCUS_ZEN("focus_zen", "تمرکز و ذن", "Focus Zen", "موزیک‌باکس آرام برای تمرکز بالا", "Minimal calm music box"),
+    CALM_EVENING("calm_evening", MusicGenre.CALM, "آرامش شب", "Calm Evening", "ملودی ملایم و کلاسیک", "Soft electric piano & warm pad"),
+    HAPPY_FESTIVAL("happy_festival", MusicGenre.HAPPY, "جشن شاد", "Happy Festival", "ریتم شاد و سرزنده با ماریمبا", "Bright upbeat marimba & pop synth"),
+    ROCK_ENERGY("rock_energy", MusicGenre.ROCK, "راک پرانرژی", "Electric Rock", "گیتار الکتریک راک با درامز کوبنده", "Driving overdrive guitar riffs & rock drums"),
+    SOLO_PIANO("solo_piano", MusicGenre.PIANO, "پیانوی احساسی", "Grand Piano Ballad", "نوای لطیف و آرامش‌بخش پیانو", "Expressive solo grand piano arpeggios"),
+    PERSIAN_LUTE("persian_lute", MusicGenre.TRADITIONAL, "سنتور و تنبک ایرانی", "Persian Santur", "ریتم اصیل سنتور و تنبک در دستگاه اصفهان", "Traditional Iranian santur & tombak groove"),
+    MORNING_CAFE("morning_cafe", MusicGenre.CALM, "کافه صبحگاهی", "Morning Cafe", "آکوردهای گرم و دلنشین صبح", "Warm kalimba & Rhodes chords"),
+    FOCUS_ZEN("focus_zen", MusicGenre.CALM, "تمرکز و ذن", "Deep Focus Zen", "صدای آرام‌بخش برای تمرکز عمیق", "Peaceful ambient chimes & breathing pad"),
+    LOFI_RAIN("lofi_rain", MusicGenre.CALM, "لو-فای و باران", "Lofi Study & Rain", "بیت آرام لو-فای همراه با صدای باران", "Chill Rhodes chords with soft rain ambience"),
+    JAZZ_LOUNGE("jazz_lounge", MusicGenre.TRADITIONAL, "جز کلاسیک", "Smooth Jazz Lounge", "پیانو و باس جز در فضای کافه", "Walking upright bass & swing jazz lounge"),
+    ACOUSTIC_BREEZE("acoustic_breeze", MusicGenre.PIANO, "نسیم گیتار آکوستیک", "Acoustic Guitar Breeze", "آرپژ گرم گیتار آکوستیک", "Warm fingerpicked acoustic guitar melody"),
+    SYNTHWAVE_NEON("synthwave_neon", MusicGenre.ROCK, "سینث‌ویو رترو", "Neon Synthwave", "آهنگ الکترونیک دهه ۸۰ با انرژی بالا", "80s analog synth bass & shimmering arps"),
+    FUNK_GROOVE("funk_groove", MusicGenre.HAPPY, "فانک شاد", "Sunny Funk Groove", "ریتم فانک و شاداب برای رقابت سریع", "Syncopated funk bass & bright chords"),
+    TROPICAL_SUMMER("tropical_summer", MusicGenre.HAPPY, "تابستان استوایی", "Tropical Summer", "ملودی شاد استوایی و تابستانی", "Cheerful island steelpan & upbeat groove"),
+    CINEMATIC_EPIC("cinematic_epic", MusicGenre.ROCK, "حماسی سینمایی", "Cinematic Adventure", "سازهای ارکسترال و درامز حماسی", "Sweeping strings & epic adventure theme"),
+    BOSSA_NOVA("bossa_nova", MusicGenre.TRADITIONAL, "بوسا نوا", "Rio Bossa Nova", "گیتار گرم برزیلی و شیکر ملایم", "Relaxed nylon guitar & bossa percussion"),
+    CHIPTUNE_ARCADE("chiptune_arcade", MusicGenre.HAPPY, "آرکید ۸-بیتی", "8-Bit Chiptune", "موزیک نوستالژیک و پرانرژی بازی‌های قدیمی", "Cheerful retro arcade pulse & fast arps"),
+    CLASSICAL_WALTZ("classical_waltz", MusicGenre.PIANO, "والس کلاسیک", "Viennese Waltz", "والس سه‌ضربی با پیانو و ویولن", "Graceful 3/4 classical piano & strings"),
+    DANCE_ELECTRO("dance_electro", MusicGenre.HAPPY, "الکترو پاپ", "Upbeat Electro Pop", "بیت پرانرژی الکترو برای دورهای سرعتی", "Four-on-the-floor dance pop rhythm"),
+    SUNSET_CHILL("sunset_chill", MusicGenre.CALM, "غروب ساحل", "Sunset Chillout", "نوای رویایی و آرام در غروب آفتاب", "Dreamy sunset pluck & chill downtempo"),
+    MIDNIGHT_JAZZ_PIANO("midnight_jazz_piano", MusicGenre.PIANO, "پیانو و جز شبانه", "Midnight Piano & Bass", "پیانوی نیمه‌شب با کنترباس ملایم", "Soulful late-night piano & upright bass"),
 }
 
 enum class SoundEffectPack(
@@ -86,7 +176,16 @@ enum class SoundEffectPack(
     CLASSIC_CHIME("classic", "کلاسیک زنگوله‌ای", "Classic Chime", "صدای نرم و شفاف بازی‌های رومیزی", "Warm bell & chime feedback"),
     MODERN_POP("modern", "مدرن حبابی", "Modern Pop", "افکت‌های پویا و امروزی", "Crisp modern bubbly synth"),
     ARCADE_SPARK("arcade", "آرکید هیجانی", "Arcade Spark", "انرژیک و پرهیجان مثل بازی‌های آرکید", "Energetic retro-spark tones"),
+    WOOD_MARIMBA("wood", "چوب و ماریمبا", "Wooden Marimba", "افکت گرم چوبی و طبیعی", "Warm natural wooden percussion"),
+    CRYSTAL_HARP("crystal", "بلور و چنگ", "Crystal Harp", "صدای شفاف و درخشان بلورین", "Sparkling crystal harp & chimes"),
+    PERSIAN_DAF("persian", "دف و نغمه ایرانی", "Persian Daf & Bell", "ضرب دف و نغمه سنتور ایرانی", "Traditional tombak & santur accents"),
+    RETRO_8BIT("retro", "رترو ۸-بیتی", "Retro 8-Bit", "افکت نوستالژیک کنسول‌های کلاسیک", "Classic 8-bit console sound effects"),
+    CINEMA_DRUM("cinema", "کوبه‌ای حماسی", "Cinema Percussion", "طبل و سازهای کوبه‌ای سینمایی", "Bold orchestral drums & brass hits"),
 }
+
+const val REFEREE_AUTO = "AUTO"
+const val REFEREE_SELF = "SELF"
+const val MAX_MULTIPLAYER_PLAYERS = 12
 
 data class GameSettings(
     val selectedLetters: Set<String> = PERSIAN_ALPHABET.toSet(),
@@ -101,15 +200,29 @@ data class GameSettings(
     val soundEffectPack: SoundEffectPack = SoundEffectPack.CLASSIC_CHIME,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val language: AppLanguage = AppLanguage.PERSIAN,
+    val gameVariant: GameVariant = GameVariant.CLASSIC,
+    val soloRefereeChoice: String = REFEREE_AUTO,
 )
 
-enum class PlayerAvatar(val id: String, val titleFa: String) {
+enum class PlayerAvatar(
+    val id: String,
+    val titleFa: String,
+    val isHumanCharacter: Boolean = false,
+) {
     PEN_MASTER("pen_master", "استاد قلم"),
     CROWN("crown", "تاج‌دار"),
     SCHOLAR("scholar", "حکیم"),
     EXPLORER("explorer", "جهانگرد"),
     LION("lion", "شیر بیشه"),
     LIGHTNING("lightning", "تیزهوش"),
+    KID_BOY("kid_boy", "پسربچه", true),
+    KID_GIRL("kid_girl", "دختربچه", true),
+    TEEN_BOY("teen_boy", "پسر نوجوان", true),
+    TEEN_GIRL("teen_girl", "دختر نوجوان", true),
+    ADULT_MAN("adult_man", "مرد بزرگسال", true),
+    ADULT_WOMAN("adult_woman", "زن بزرگسال", true),
+    ELDER_MAN("elder_man", "پیرمرد", true),
+    ELDER_WOMAN("elder_woman", "پیرزن", true),
 }
 
 data class PlayerLevelInfo(
@@ -209,6 +322,10 @@ enum class HonorBadge(
 data class AppStats(
     val playerName: String = "بازیکن",
     val avatar: PlayerAvatar = PlayerAvatar.PEN_MASTER,
+    val customPhotoBase64: String = "",
+    val googleUid: String = "",
+    val googleEmail: String = "",
+    val googlePhotoUrl: String = "",
     val totalGamesPlayed: Int = 0,
     val totalWins: Int = 0,
     val totalCareerScore: Int = 0,
@@ -218,6 +335,7 @@ data class AppStats(
     val hardWins: Int = 0,
     val perfectRounds: Int = 0,
 ) {
+    val isGoogleSignedIn: Boolean get() = googleUid.isNotBlank()
     val levelInfo: PlayerLevelInfo get() = LevelProgression.fromWins(totalWins)
     val unlockedBadges: List<HonorBadge> get() = HonorBadge.unlockedFor(this)
     val winRatePercent: Int
@@ -236,13 +354,13 @@ data class MatchProgressionDelta(
 
 enum class GameMode(val titleFa: String, val subtitleFa: String) {
     AI("هوش مصنوعی", "رقابت با ربات هوشمند در ۳ سطح"),
-    LOCAL_NETWORK("شبکه محلی", "همگام‌سازی با بلوتوث یا وای‌فای"),
-    ONLINE("آنلاین", "مسابقه ابری و اینترنتی"),
+    LOCAL_NETWORK("شبکه محلی", "همگام‌سازی تا ۱۲ بازیکن (وای‌فای / بلوتوث)"),
+    ONLINE("آنلاین", "مسابقه ابری و اینترنتی تا ۱۲ بازیکن"),
 }
 
 enum class LocalTransportType(val titleFa: String, val subtitleFa: String) {
-    WIFI("وای‌فای محلی", "اتصال روی یک شبکه وای‌فای یا هات‌اسپات"),
-    BLUETOOTH("بلوتوث", "اتصال مستقیم بین دو گوشی نزدیک"),
+    WIFI("وای‌فای محلی", "اتصال تا ۱۲ بازیکن روی یک وای‌فای یا هات‌اسپات"),
+    BLUETOOTH("بلوتوث", "اتصال چندنفره مستقیم با بلوتوث"),
 }
 
 enum class LocalRole {
@@ -252,7 +370,7 @@ enum class LocalRole {
 
 enum class LocalConnectionStatus(val labelFa: String) {
     IDLE("آماده اتصال"),
-    HOSTING("در انتظار پیوستن بازیکن..."),
+    HOSTING("در انتظار پیوستن بازیکنان..."),
     SCANNING("در حال جست‌وجوی بازی‌های اطراف..."),
     CONNECTING("در حال برقراری ارتباط..."),
     CONNECTED("متصل و آماده بازی"),
@@ -268,6 +386,20 @@ data class DiscoveredPeer(
     val isPaired: Boolean = false,
 )
 
+data class MultiplayerParticipant(
+    val id: String,
+    val name: String,
+    val avatar: PlayerAvatar = PlayerAvatar.PEN_MASTER,
+    val photoBase64: String = "",
+    val photoUrl: String = "",
+    val isHost: Boolean = false,
+    val isReferee: Boolean = false,
+    val isBot: Boolean = false,
+    val totalScore: Int = 0,
+    val lastRoundScore: Int = 0,
+    val hasSubmittedRound: Boolean = false,
+)
+
 data class LocalLobbyState(
     val transport: LocalTransportType = LocalTransportType.WIFI,
     val role: LocalRole? = null,
@@ -279,7 +411,43 @@ data class LocalLobbyState(
     val discoveredPeers: List<DiscoveredPeer> = emptyList(),
     val opponentName: String? = null,
     val opponentAvatar: PlayerAvatar? = null,
+    val participants: List<MultiplayerParticipant> = emptyList(),
+    val selectedRefereeId: String = REFEREE_AUTO,
+    val localPlayerId: String = "host",
+    val maxPlayers: Int = MAX_MULTIPLAYER_PLAYERS,
     val waitingForOpponentAnswers: Boolean = false,
+    val errorMessage: String? = null,
+)
+
+enum class OnlineRoomStatus {
+    IDLE,
+    CREATING,
+    JOINING,
+    WAITING,
+    PLAYING,
+    RESULTS,
+    FINISHED,
+    ERROR,
+}
+
+data class OnlineLobbyState(
+    val isSignedIn: Boolean = false,
+    val isAuthenticating: Boolean = false,
+    val uid: String = "",
+    val email: String = "",
+    val displayName: String = "",
+    val photoUrl: String = "",
+    val roomCode: String = "",
+    val role: LocalRole? = null,
+    val status: OnlineRoomStatus = OnlineRoomStatus.IDLE,
+    val statusDetail: String = "",
+    val participants: List<MultiplayerParticipant> = emptyList(),
+    val selectedRefereeId: String = REFEREE_AUTO,
+    val refereeName: String = "",
+    val gameVariant: GameVariant = GameVariant.CLASSIC,
+    val totalRounds: Int = 3,
+    val timerSeconds: Int = 120,
+    val waitingForOthers: Boolean = false,
     val errorMessage: String? = null,
 )
 
@@ -294,6 +462,28 @@ data class ActiveRoundState(
     val gameMode: GameMode = GameMode.AI,
     val opponentName: String = "حریف هوشمند",
     val isHost: Boolean = true,
+    val secondaryTargetLetter: String? = null,
+    val gameVariant: GameVariant = GameVariant.CLASSIC,
+    val participants: List<MultiplayerParticipant> = emptyList(),
+    val selectedRefereeId: String = REFEREE_AUTO,
+    val refereeName: String = "",
+    val localPlayerId: String = "local",
+    val onlineRoomCode: String = "",
+)
+
+data class PlayerCategoryAnswerEntry(
+    val playerId: String,
+    val playerName: String,
+    val avatar: PlayerAvatar = PlayerAvatar.PEN_MASTER,
+    val photoBase64: String = "",
+    val photoUrl: String = "",
+    val answer: String,
+    val convertedAnswer: String? = null,
+    val isValid: Boolean,
+    val startsWithCorrectLetter: Boolean,
+    val score: Int,
+    val isShared: Boolean,
+    val matchedLetter: String? = null,
 )
 
 data class CategoryEvaluation(
@@ -306,6 +496,10 @@ data class CategoryEvaluation(
     val playerScore: Int,
     val botScore: Int,
     val startsWithCorrectLetter: Boolean,
+    val convertedPlayerAnswer: String? = null,
+    val convertedBotAnswer: String? = null,
+    val matchedLetter: String? = null,
+    val peerAnswers: List<PlayerCategoryAnswerEntry> = emptyList(),
 )
 
 data class RoundResult(
@@ -318,6 +512,14 @@ data class RoundResult(
     val gameMode: GameMode = GameMode.AI,
     val opponentName: String = "حریف هوشمند",
     val isHost: Boolean = true,
+    val secondaryTargetLetter: String? = null,
+    val gameVariant: GameVariant = GameVariant.CLASSIC,
+    val selectedRefereeId: String = REFEREE_AUTO,
+    val refereeName: String = "",
+    val isLocalUserReferee: Boolean = true,
+    val localPlayerId: String = "local",
+    val participants: List<MultiplayerParticipant> = emptyList(),
+    val verdicts: Map<String, Boolean> = emptyMap(),
 )
 
 data class MatchSummary(
@@ -327,6 +529,8 @@ data class MatchSummary(
     val gameMode: GameMode = GameMode.AI,
     val opponentName: String = "حریف هوشمند",
     val progressionDelta: MatchProgressionDelta? = null,
+    val gameVariant: GameVariant = GameVariant.CLASSIC,
+    val standings: List<MultiplayerParticipant> = emptyList(),
 )
 
 object PersianTextHelper {

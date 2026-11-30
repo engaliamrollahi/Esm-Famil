@@ -11,16 +11,31 @@ import com.example.model.MusicTrack
 import com.example.model.SoundEffectPack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 class SoundManager(context: Context? = null) {
     private val appContext: Context? = context?.applicationContext
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val audioExecutor: ExecutorService? = if (appContext != null) {
+        Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "EsmFamilAudio").apply { isDaemon = true }
+        }
+    } else {
+        null
+    }
+    private val audioScope: CoroutineScope = CoroutineScope(
+        SupervisorJob() + (audioExecutor?.asCoroutineDispatcher() ?: Dispatchers.Default),
+    )
 
     @Volatile
-    var isSoundEnabled: Boolean = true
+    private var isSoundEnabled: Boolean = true
 
     @Volatile
     private var isMusicEnabled: Boolean = true
@@ -29,70 +44,164 @@ class SoundManager(context: Context? = null) {
     private var isForeground: Boolean = false
 
     @Volatile
+    private var isReleased: Boolean = false
+
+    @Volatile
     private var currentMusicTrack: MusicTrack = MusicTrack.CALM_EVENING
 
     @Volatile
     private var currentSfxPack: SoundEffectPack = SoundEffectPack.CLASSIC_CHIME
 
+    @Volatile
+    private var soundPoolFailed: Boolean = false
+
+    // Fields below are mutated and accessed exclusively on audioExecutor
     private var toneGenerator: ToneGenerator? = null
     private var musicPlayer: MediaPlayer? = null
     private var loadedTrack: MusicTrack? = null
+    private var pausedTrack: MusicTrack? = null
+    private var pausedPositionMs: Int = 0
 
     private var soundPool: SoundPool? = null
-    private val loadedSfxIds = mutableMapOf<Int, Int>()
+    private val loadedSfxIds = ConcurrentHashMap<Int, Int>()
+    private val readySoundIds = ConcurrentHashMap.newKeySet<Int>()
+    private var loadedSfxPack: SoundEffectPack? = null
+    private var toneJob: Job? = null
+    private var foregroundSyncJob: Job? = null
 
-    init {
-        if (appContext != null) {
-            scope.launch {
-                initSoundPool(appContext)
+    private enum class SfxAction {
+        TAP,
+        TICK,
+        START,
+        STOP,
+        VICTORY,
+        DEFEAT,
+    }
+
+    private fun sfxResIdFor(pack: SoundEffectPack, action: SfxAction): Int {
+        return when (pack) {
+            SoundEffectPack.CLASSIC_CHIME -> when (action) {
+                SfxAction.TAP -> R.raw.sfx_classic_tap
+                SfxAction.TICK -> R.raw.sfx_classic_tick
+                SfxAction.START -> R.raw.sfx_classic_start
+                SfxAction.STOP -> R.raw.sfx_classic_stop
+                SfxAction.VICTORY -> R.raw.sfx_classic_victory
+                SfxAction.DEFEAT -> R.raw.sfx_classic_defeat
+            }
+            SoundEffectPack.MODERN_POP -> when (action) {
+                SfxAction.TAP -> R.raw.sfx_modern_tap
+                SfxAction.TICK -> R.raw.sfx_modern_tick
+                SfxAction.START -> R.raw.sfx_modern_start
+                SfxAction.STOP -> R.raw.sfx_modern_stop
+                SfxAction.VICTORY -> R.raw.sfx_modern_victory
+                SfxAction.DEFEAT -> R.raw.sfx_modern_defeat
+            }
+            SoundEffectPack.ARCADE_SPARK -> when (action) {
+                SfxAction.TAP -> R.raw.sfx_arcade_tap
+                SfxAction.TICK -> R.raw.sfx_arcade_tick
+                SfxAction.START -> R.raw.sfx_arcade_start
+                SfxAction.STOP -> R.raw.sfx_arcade_stop
+                SfxAction.VICTORY -> R.raw.sfx_arcade_victory
+                SfxAction.DEFEAT -> R.raw.sfx_arcade_defeat
+            }
+            SoundEffectPack.WOOD_MARIMBA -> when (action) {
+                SfxAction.TAP -> R.raw.sfx_wood_tap
+                SfxAction.TICK -> R.raw.sfx_wood_tick
+                SfxAction.START -> R.raw.sfx_wood_start
+                SfxAction.STOP -> R.raw.sfx_wood_stop
+                SfxAction.VICTORY -> R.raw.sfx_wood_victory
+                SfxAction.DEFEAT -> R.raw.sfx_wood_defeat
+            }
+            SoundEffectPack.CRYSTAL_HARP -> when (action) {
+                SfxAction.TAP -> R.raw.sfx_crystal_tap
+                SfxAction.TICK -> R.raw.sfx_crystal_tick
+                SfxAction.START -> R.raw.sfx_crystal_start
+                SfxAction.STOP -> R.raw.sfx_crystal_stop
+                SfxAction.VICTORY -> R.raw.sfx_crystal_victory
+                SfxAction.DEFEAT -> R.raw.sfx_crystal_defeat
+            }
+            SoundEffectPack.PERSIAN_DAF -> when (action) {
+                SfxAction.TAP -> R.raw.sfx_persian_tap
+                SfxAction.TICK -> R.raw.sfx_persian_tick
+                SfxAction.START -> R.raw.sfx_persian_start
+                SfxAction.STOP -> R.raw.sfx_persian_stop
+                SfxAction.VICTORY -> R.raw.sfx_persian_victory
+                SfxAction.DEFEAT -> R.raw.sfx_persian_defeat
+            }
+            SoundEffectPack.RETRO_8BIT -> when (action) {
+                SfxAction.TAP -> R.raw.sfx_retro_tap
+                SfxAction.TICK -> R.raw.sfx_retro_tick
+                SfxAction.START -> R.raw.sfx_retro_start
+                SfxAction.STOP -> R.raw.sfx_retro_stop
+                SfxAction.VICTORY -> R.raw.sfx_retro_victory
+                SfxAction.DEFEAT -> R.raw.sfx_retro_defeat
+            }
+            SoundEffectPack.CINEMA_DRUM -> when (action) {
+                SfxAction.TAP -> R.raw.sfx_cinema_tap
+                SfxAction.TICK -> R.raw.sfx_cinema_tick
+                SfxAction.START -> R.raw.sfx_cinema_start
+                SfxAction.STOP -> R.raw.sfx_cinema_stop
+                SfxAction.VICTORY -> R.raw.sfx_cinema_victory
+                SfxAction.DEFEAT -> R.raw.sfx_cinema_defeat
             }
         }
     }
 
-    @Synchronized
-    private fun initSoundPool(ctx: Context) {
-        if (soundPool != null) return
-        runCatching {
+    private fun ensureSoundPoolAndPackLoaded(ctx: Context, pack: SoundEffectPack) {
+        if (isReleased) return
+        val pool = soundPool ?: runCatching {
             val attrs = AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_GAME)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
-            val pool = SoundPool.Builder()
+            SoundPool.Builder()
                 .setMaxStreams(6)
                 .setAudioAttributes(attrs)
                 .build()
-            soundPool = pool
+                .apply {
+                    setOnLoadCompleteListener { _, sampleId, status ->
+                        if (status == 0) {
+                            readySoundIds.add(sampleId)
+                        }
+                    }
+                }
+        }.onFailure {
+            soundPoolFailed = true
+        }.getOrNull()?.also {
+            soundPool = it
+            soundPoolFailed = false
+        } ?: return
 
-            val rawIds = listOf(
-                R.raw.sfx_classic_tap,
-                R.raw.sfx_classic_tick,
-                R.raw.sfx_classic_start,
-                R.raw.sfx_classic_stop,
-                R.raw.sfx_classic_victory,
-                R.raw.sfx_classic_defeat,
-                R.raw.sfx_modern_tap,
-                R.raw.sfx_modern_tick,
-                R.raw.sfx_modern_start,
-                R.raw.sfx_modern_stop,
-                R.raw.sfx_modern_victory,
-                R.raw.sfx_modern_defeat,
-                R.raw.sfx_arcade_tap,
-                R.raw.sfx_arcade_tick,
-                R.raw.sfx_arcade_start,
-                R.raw.sfx_arcade_stop,
-                R.raw.sfx_arcade_victory,
-                R.raw.sfx_arcade_defeat,
-                R.raw.sfx_achievement,
-            )
-            rawIds.forEach { resId ->
-                runCatching {
-                    loadedSfxIds[resId] = pool.load(ctx, resId, 1)
+        if (!loadedSfxIds.containsKey(R.raw.sfx_achievement)) {
+            runCatching {
+                loadedSfxIds[R.raw.sfx_achievement] = pool.load(ctx, R.raw.sfx_achievement, 1)
+            }
+        }
+
+        if (loadedSfxPack == pack) return
+
+        // Unload previous pack's 6 effects to keep AudioFlinger / ashmem / Binder buffers minimal
+        loadedSfxPack?.let { oldPack ->
+            for (action in SfxAction.entries) {
+                val oldResId = sfxResIdFor(oldPack, action)
+                loadedSfxIds.remove(oldResId)?.let { soundId ->
+                    readySoundIds.remove(soundId)
+                    runCatching { pool.unload(soundId) }
                 }
             }
         }
+
+        for (action in SfxAction.entries) {
+            val resId = sfxResIdFor(pack, action)
+            runCatching {
+                loadedSfxIds[resId] = pool.load(ctx, resId, 1)
+            }
+        }
+        loadedSfxPack = pack
     }
 
     private fun getOrCreateToneGenerator(): ToneGenerator? {
+        if (isReleased) return null
         if (toneGenerator == null) {
             toneGenerator = runCatching {
                 ToneGenerator(AudioManager.STREAM_MUSIC, 65)
@@ -101,206 +210,301 @@ class SoundManager(context: Context? = null) {
         return toneGenerator
     }
 
-    @Synchronized
-    fun setMusicEnabled(enabled: Boolean) {
-        isMusicEnabled = enabled
-        updateMusicPlayback()
+    private fun releaseToneGenerator() {
+        toneJob?.cancel()
+        toneJob = null
+        runCatching {
+            toneGenerator?.release()
+        }
+        toneGenerator = null
     }
 
-    @Synchronized
+    fun setSoundEnabled(enabled: Boolean) {
+        if (isSoundEnabled == enabled) return
+        isSoundEnabled = enabled
+        val ctx = appContext ?: return
+        if (isReleased) return
+        audioScope.launch {
+            if (isReleased) return@launch
+            if (enabled) {
+                if (isForeground) {
+                    ensureSoundPoolAndPackLoaded(ctx, currentSfxPack)
+                    runCatching { soundPool?.autoResume() }
+                }
+            } else {
+                runCatching { soundPool?.autoPause() }
+                releaseToneGenerator()
+            }
+        }
+    }
+
+    fun setMusicEnabled(enabled: Boolean) {
+        if (isMusicEnabled == enabled) return
+        isMusicEnabled = enabled
+        if (!enabled) {
+            pausedTrack = null
+            pausedPositionMs = 0
+        }
+        scheduleMusicSync()
+    }
+
     fun setMusicTrack(track: MusicTrack) {
         if (currentMusicTrack == track) return
         currentMusicTrack = track
-        // Release existing player so the newly selected track loads cleanly
-        runCatching {
-            musicPlayer?.let {
-                if (it.isPlaying) it.stop()
-                it.release()
+        pausedTrack = null
+        pausedPositionMs = 0
+        scheduleMusicSync()
+    }
+
+    fun setSoundEffectPack(pack: SoundEffectPack) {
+        if (currentSfxPack == pack && loadedSfxPack == pack) return
+        currentSfxPack = pack
+        val ctx = appContext ?: return
+        if (!isForeground || !isSoundEnabled || isReleased) return
+        audioScope.launch {
+            ensureSoundPoolAndPackLoaded(ctx, pack)
+        }
+    }
+
+    fun setAppForeground(foreground: Boolean) {
+        if (isForeground == foreground) return
+        isForeground = foreground
+        val ctx = appContext ?: return
+        foregroundSyncJob?.cancel()
+        foregroundSyncJob = null
+        if (isReleased) return
+        if (foreground) {
+            foregroundSyncJob = audioScope.launch {
+                // Allow initial Window/Surface Binder transactions to settle before preparing audio
+                delay(280L)
+                if (isReleased || !isForeground) return@launch
+                if (isSoundEnabled) {
+                    ensureSoundPoolAndPackLoaded(ctx, currentSfxPack)
+                    runCatching { soundPool?.autoResume() }
+                }
+                syncMusicPlaybackOnAudioThread()
+            }
+        } else {
+            audioScope.launch {
+                if (isReleased) return@launch
+                runCatching { soundPool?.autoPause() }
+                releaseToneGenerator()
+                syncMusicPlaybackOnAudioThread()
             }
         }
-        musicPlayer = null
-        loadedTrack = null
-        updateMusicPlayback()
     }
 
-    @Synchronized
-    fun setSoundEffectPack(pack: SoundEffectPack) {
-        currentSfxPack = pack
-    }
-
-    @Synchronized
-    fun setAppForeground(foreground: Boolean) {
-        isForeground = foreground
-        updateMusicPlayback()
+    private fun scheduleMusicSync() {
+        if (appContext == null || isReleased) return
+        if (!isForeground && musicPlayer == null) return
+        audioScope.launch {
+            syncMusicPlaybackOnAudioThread()
+        }
     }
 
     private fun musicResIdFor(track: MusicTrack): Int {
         return when (track) {
             MusicTrack.CALM_EVENING -> R.raw.gentle_music
+            MusicTrack.HAPPY_FESTIVAL -> R.raw.music_happy_festival
+            MusicTrack.ROCK_ENERGY -> R.raw.music_rock_energy
+            MusicTrack.SOLO_PIANO -> R.raw.music_solo_piano
             MusicTrack.PERSIAN_LUTE -> R.raw.music_persian_lute
             MusicTrack.MORNING_CAFE -> R.raw.music_morning_cafe
             MusicTrack.FOCUS_ZEN -> R.raw.music_focus_zen
+            MusicTrack.LOFI_RAIN -> R.raw.music_lofi_rain
+            MusicTrack.JAZZ_LOUNGE -> R.raw.music_jazz_lounge
+            MusicTrack.ACOUSTIC_BREEZE -> R.raw.music_acoustic_breeze
+            MusicTrack.SYNTHWAVE_NEON -> R.raw.music_synthwave_neon
+            MusicTrack.FUNK_GROOVE -> R.raw.music_funk_groove
+            MusicTrack.TROPICAL_SUMMER -> R.raw.music_tropical_summer
+            MusicTrack.CINEMATIC_EPIC -> R.raw.music_cinematic_epic
+            MusicTrack.BOSSA_NOVA -> R.raw.music_bossa_nova
+            MusicTrack.CHIPTUNE_ARCADE -> R.raw.music_chiptune_arcade
+            MusicTrack.CLASSICAL_WALTZ -> R.raw.music_classical_waltz
+            MusicTrack.DANCE_ELECTRO -> R.raw.music_dance_electro
+            MusicTrack.SUNSET_CHILL -> R.raw.music_sunset_chill
+            MusicTrack.MIDNIGHT_JAZZ_PIANO -> R.raw.music_midnight_piano_jazz
         }
     }
 
-    @Synchronized
-    private fun updateMusicPlayback() {
-        val ctx = appContext ?: return
-        if (isMusicEnabled && isForeground) {
-            if (musicPlayer != null && loadedTrack != currentMusicTrack) {
-                runCatching {
-                    if (musicPlayer?.isPlaying == true) musicPlayer?.stop()
-                    musicPlayer?.release()
-                }
-                musicPlayer = null
-                loadedTrack = null
-            }
-
-            val player = musicPlayer ?: runCatching {
-                val attrs = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_GAME)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build()
-                val resId = musicResIdFor(currentMusicTrack)
-                MediaPlayer().apply {
-                    setAudioAttributes(attrs)
-                    ctx.resources.openRawResourceFd(resId).use { afd ->
-                        setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                    }
-                    prepare()
-                    isLooping = true
-                    setVolume(0.32f, 0.32f)
-                }
-            }.getOrNull().also {
-                musicPlayer = it
-                if (it != null) loadedTrack = currentMusicTrack
-            }
-
-            runCatching {
-                if (player != null && !player.isPlaying) {
-                    player.start()
-                }
-            }
+    private fun releaseMusicPlayer(savePosition: Boolean) {
+        val player = musicPlayer ?: return
+        if (savePosition && loadedTrack == currentMusicTrack) {
+            pausedTrack = loadedTrack
+            pausedPositionMs = runCatching { player.currentPosition }.getOrDefault(0).coerceAtLeast(0)
         } else {
-            runCatching {
-                musicPlayer?.let { player ->
-                    if (player.isPlaying) {
-                        player.pause()
+            pausedTrack = null
+            pausedPositionMs = 0
+        }
+        runCatching {
+            if (player.isPlaying) {
+                player.stop()
+            }
+        }
+        runCatching { player.release() }
+        musicPlayer = null
+        loadedTrack = null
+    }
+
+    private fun syncMusicPlaybackOnAudioThread() {
+        val ctx = appContext ?: return
+        if (isReleased) return
+        val shouldPlay = isMusicEnabled && isForeground
+        if (!shouldPlay) {
+            // Release MediaPlayer completely on pause/mute so no IMediaPlayer/AudioFlinger
+            // Binder session remains allocated in the background.
+            releaseMusicPlayer(savePosition = isMusicEnabled && !isForeground)
+            return
+        }
+
+        val desiredTrack = currentMusicTrack
+        if (musicPlayer != null && loadedTrack != desiredTrack) {
+            releaseMusicPlayer(savePosition = false)
+        }
+
+        val player = musicPlayer ?: runCatching {
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
+            val resId = musicResIdFor(desiredTrack)
+            MediaPlayer().apply {
+                setAudioAttributes(attrs)
+                setOnErrorListener { failedPlayer, _, _ ->
+                    runCatching { failedPlayer.release() }
+                    if (musicPlayer === failedPlayer) {
+                        musicPlayer = null
+                        loadedTrack = null
                     }
+                    true
                 }
+                ctx.resources.openRawResourceFd(resId).use { afd ->
+                    setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                }
+                prepare()
+                isLooping = true
+                setVolume(0.34f, 0.34f)
+                if (pausedTrack == desiredTrack && pausedPositionMs > 0) {
+                    runCatching { seekTo(pausedPositionMs) }
+                }
+            }
+        }.getOrNull().also { created ->
+            musicPlayer = created
+            if (created != null) {
+                loadedTrack = desiredTrack
+                pausedTrack = null
+                pausedPositionMs = 0
+            }
+        }
+
+        runCatching {
+            if (player != null && !player.isPlaying) {
+                player.start()
             }
         }
     }
 
     private fun playRawSfx(resId: Int, volume: Float = 0.85f): Boolean {
+        if (isReleased) return false
         val pool = soundPool ?: return false
         val soundId = loadedSfxIds[resId] ?: return false
-        if (soundId == 0) return false
+        if (soundId == 0 || !readySoundIds.contains(soundId)) return false
         return runCatching {
             pool.play(soundId, volume, volume, 1, 0, 1.0f) != 0
         }.getOrDefault(false)
     }
 
     fun playTap() {
-        if (!isSoundEnabled) return
-        val resId = when (currentSfxPack) {
-            SoundEffectPack.CLASSIC_CHIME -> R.raw.sfx_classic_tap
-            SoundEffectPack.MODERN_POP -> R.raw.sfx_modern_tap
-            SoundEffectPack.ARCADE_SPARK -> R.raw.sfx_arcade_tap
-        }
-        if (!playRawSfx(resId, volume = 0.72f)) {
+        if (!isSoundEnabled || isReleased) return
+        val resId = sfxResIdFor(currentSfxPack, SfxAction.TAP)
+        if (!playRawSfx(resId, volume = 0.72f) && soundPoolFailed) {
             playTone(ToneGenerator.TONE_PROP_BEEP, 45)
         }
     }
 
     fun playLetterStart() {
-        if (!isSoundEnabled) return
-        val resId = when (currentSfxPack) {
-            SoundEffectPack.CLASSIC_CHIME -> R.raw.sfx_classic_start
-            SoundEffectPack.MODERN_POP -> R.raw.sfx_modern_start
-            SoundEffectPack.ARCADE_SPARK -> R.raw.sfx_arcade_start
-        }
-        if (!playRawSfx(resId, volume = 0.85f)) {
-            scope.launch {
-                playToneImmediate(ToneGenerator.TONE_PROP_ACK, 90)
-                delay(110)
-                playToneImmediate(ToneGenerator.TONE_PROP_BEEP2, 140)
-            }
+        if (!isSoundEnabled || isReleased) return
+        val resId = sfxResIdFor(currentSfxPack, SfxAction.START)
+        if (!playRawSfx(resId, volume = 0.85f) && soundPoolFailed) {
+            playToneSequence(
+                ToneGenerator.TONE_PROP_ACK to 90,
+                ToneGenerator.TONE_PROP_BEEP2 to 140,
+                gapMs = 110L,
+            )
         }
     }
 
     fun playTickWarning() {
-        if (!isSoundEnabled) return
-        val resId = when (currentSfxPack) {
-            SoundEffectPack.CLASSIC_CHIME -> R.raw.sfx_classic_tick
-            SoundEffectPack.MODERN_POP -> R.raw.sfx_modern_tick
-            SoundEffectPack.ARCADE_SPARK -> R.raw.sfx_arcade_tick
-        }
-        if (!playRawSfx(resId, volume = 0.75f)) {
+        if (!isSoundEnabled || isReleased) return
+        val resId = sfxResIdFor(currentSfxPack, SfxAction.TICK)
+        if (!playRawSfx(resId, volume = 0.75f) && soundPoolFailed) {
             playTone(ToneGenerator.TONE_PROP_BEEP, 60)
         }
     }
 
     fun playRoundStop() {
-        if (!isSoundEnabled) return
-        val resId = when (currentSfxPack) {
-            SoundEffectPack.CLASSIC_CHIME -> R.raw.sfx_classic_stop
-            SoundEffectPack.MODERN_POP -> R.raw.sfx_modern_stop
-            SoundEffectPack.ARCADE_SPARK -> R.raw.sfx_arcade_stop
-        }
-        if (!playRawSfx(resId, volume = 0.85f)) {
-            scope.launch {
-                playToneImmediate(ToneGenerator.TONE_PROP_PROMPT, 180)
-                delay(190)
-                playToneImmediate(ToneGenerator.TONE_PROP_ACK, 200)
-            }
+        if (!isSoundEnabled || isReleased) return
+        val resId = sfxResIdFor(currentSfxPack, SfxAction.STOP)
+        if (!playRawSfx(resId, volume = 0.85f) && soundPoolFailed) {
+            playToneSequence(
+                ToneGenerator.TONE_PROP_PROMPT to 180,
+                ToneGenerator.TONE_PROP_ACK to 200,
+                gapMs = 190L,
+            )
         }
     }
 
     fun playVictoryChime() {
-        if (!isSoundEnabled) return
-        val resId = when (currentSfxPack) {
-            SoundEffectPack.CLASSIC_CHIME -> R.raw.sfx_classic_victory
-            SoundEffectPack.MODERN_POP -> R.raw.sfx_modern_victory
-            SoundEffectPack.ARCADE_SPARK -> R.raw.sfx_arcade_victory
-        }
-        if (!playRawSfx(resId, volume = 0.92f)) {
-            scope.launch {
-                playToneImmediate(ToneGenerator.TONE_DTMF_1, 90)
-                delay(110)
-                playToneImmediate(ToneGenerator.TONE_DTMF_5, 90)
-                delay(110)
-                playToneImmediate(ToneGenerator.TONE_DTMF_9, 180)
-            }
+        if (!isSoundEnabled || isReleased) return
+        val resId = sfxResIdFor(currentSfxPack, SfxAction.VICTORY)
+        if (!playRawSfx(resId, volume = 0.92f) && soundPoolFailed) {
+            playToneSequence(
+                ToneGenerator.TONE_DTMF_1 to 90,
+                ToneGenerator.TONE_DTMF_5 to 90,
+                ToneGenerator.TONE_DTMF_9 to 180,
+                gapMs = 110L,
+            )
         }
     }
 
     fun playDefeatTone() {
-        if (!isSoundEnabled) return
-        val resId = when (currentSfxPack) {
-            SoundEffectPack.CLASSIC_CHIME -> R.raw.sfx_classic_defeat
-            SoundEffectPack.MODERN_POP -> R.raw.sfx_modern_defeat
-            SoundEffectPack.ARCADE_SPARK -> R.raw.sfx_arcade_defeat
-        }
-        if (!playRawSfx(resId, volume = 0.88f)) {
-            scope.launch {
-                playToneImmediate(ToneGenerator.TONE_DTMF_6, 120)
-                delay(130)
-                playToneImmediate(ToneGenerator.TONE_DTMF_2, 200)
-            }
+        if (!isSoundEnabled || isReleased) return
+        val resId = sfxResIdFor(currentSfxPack, SfxAction.DEFEAT)
+        if (!playRawSfx(resId, volume = 0.88f) && soundPoolFailed) {
+            playToneSequence(
+                ToneGenerator.TONE_DTMF_6 to 120,
+                ToneGenerator.TONE_DTMF_2 to 200,
+                gapMs = 130L,
+            )
         }
     }
 
     fun playAchievementUnlock() {
-        if (!isSoundEnabled) return
+        if (!isSoundEnabled || isReleased) return
         if (!playRawSfx(R.raw.sfx_achievement, volume = 0.90f)) {
             playVictoryChime()
         }
     }
 
     private fun playTone(toneType: Int, durationMs: Int) {
-        scope.launch {
+        if (appContext == null || isReleased) return
+        toneJob?.cancel()
+        toneJob = audioScope.launch {
             playToneImmediate(toneType, durationMs)
+        }
+    }
+
+    private fun playToneSequence(vararg steps: Pair<Int, Int>, gapMs: Long) {
+        if (appContext == null || isReleased) return
+        toneJob?.cancel()
+        toneJob = audioScope.launch {
+            steps.forEachIndexed { index, (tone, duration) ->
+                if (isReleased) return@launch
+                playToneImmediate(tone, duration)
+                if (index < steps.lastIndex) {
+                    delay(gapMs)
+                }
+            }
         }
     }
 
@@ -310,24 +514,34 @@ class SoundManager(context: Context? = null) {
         }
     }
 
-    @Synchronized
     fun release() {
-        runCatching {
-            musicPlayer?.let {
-                if (it.isPlaying) it.stop()
-                it.release()
+        if (isReleased) return
+        isReleased = true
+        foregroundSyncJob?.cancel()
+        foregroundSyncJob = null
+        val executor = audioExecutor
+        if (executor != null && !executor.isShutdown) {
+            runCatching {
+                executor.execute {
+                    releaseInternal()
+                }
             }
-            musicPlayer = null
-            loadedTrack = null
+            runCatching { executor.shutdown() }
+        } else {
+            releaseInternal()
         }
+        audioScope.cancel()
+    }
+
+    private fun releaseInternal() {
+        releaseMusicPlayer(savePosition = false)
         runCatching {
             soundPool?.release()
-            soundPool = null
-            loadedSfxIds.clear()
         }
-        runCatching {
-            toneGenerator?.release()
-            toneGenerator = null
-        }
+        soundPool = null
+        loadedSfxIds.clear()
+        readySoundIds.clear()
+        loadedSfxPack = null
+        releaseToneGenerator()
     }
 }

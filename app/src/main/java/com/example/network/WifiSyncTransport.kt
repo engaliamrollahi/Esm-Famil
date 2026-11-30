@@ -6,6 +6,7 @@ import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import com.example.model.DiscoveredPeer
 import com.example.model.LocalTransportType
+import com.example.model.MAX_MULTIPLAYER_PLAYERS
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,42 +24,64 @@ import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 class WifiSyncTransport(
     context: Context,
     private val scope: CoroutineScope,
-    private val onConnected: (peerLabel: String) -> Unit,
-    private val onMessage: (SyncMessage) -> Unit,
+    private val onClientConnected: (clientId: String, peerLabel: String) -> Unit,
+    private val onMessage: (senderClientId: String, SyncMessage) -> Unit,
     private val onPeersUpdated: (List<DiscoveredPeer>) -> Unit,
     private val onError: (String) -> Unit,
-    private val onDisconnected: (String) -> Unit,
+    private val onClientDisconnected: (clientId: String, reason: String) -> Unit,
 ) {
+    private data class ClientConnection(
+        val id: String,
+        val socket: Socket,
+        val writer: BufferedWriter,
+        val writeMutex: Mutex = Mutex(),
+    )
+
     private val appContext = context.applicationContext
-    private val nsdManager = appContext.getSystemService(Context.NSD_SERVICE) as? NsdManager
-    private val wifiManager = appContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+    private val nsdManager: NsdManager? by lazy {
+        appContext.getSystemService(Context.NSD_SERVICE) as? NsdManager
+    }
+    private val wifiManager: WifiManager? by lazy {
+        appContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+    }
 
     private var multicastLock: WifiManager.MulticastLock? = null
     private var serverSocket: ServerSocket? = null
-    private var clientSocket: Socket? = null
-    private var writer: BufferedWriter? = null
+    private val connections = ConcurrentHashMap<String, ClientConnection>()
+    private val clientCounter = AtomicInteger(0)
 
     private var registrationListener: NsdManager.RegistrationListener? = null
     private var discoveryListener: NsdManager.DiscoveryListener? = null
 
     private var ioJob: Job? = null
-    private val writeMutex = Mutex()
     private val resolveMutex = Mutex()
     private val discoveredMap = LinkedHashMap<String, DiscoveredPeer>()
 
     @Volatile
     private var isClosed = false
 
+    @Volatile
+    private var acceptingNewClients = false
+
+    @Volatile
+    private var isHostRole = false
+
     fun startHosting(
         roomDisplayName: String,
+        maxGuests: Int = MAX_MULTIPLAYER_PLAYERS - 1,
         onReady: (ipAddress: String, port: Int, registeredName: String) -> Unit,
     ) {
         close()
         isClosed = false
+        isHostRole = true
+        acceptingNewClients = true
+        clientCounter.set(0)
 
         ioJob = scope.launch(Dispatchers.IO) {
             try {
@@ -74,17 +97,26 @@ class WifiSyncTransport(
                     onReady(ip, port, serviceName)
                 }
 
-                val accepted = server.accept()
-                if (isClosed) {
-                    runCatching { accepted.close() }
-                    return@launch
+                while (!isClosed && acceptingNewClients && scope.isActive) {
+                    if (connections.size >= maxGuests) {
+                        kotlinx.coroutines.delay(400)
+                        continue
+                    }
+                    val accepted = try {
+                        server.accept()
+                    } catch (_: Exception) {
+                        break
+                    }
+                    if (isClosed || !acceptingNewClients || connections.size >= maxGuests) {
+                        runCatching { accepted.close() }
+                        continue
+                    }
+                    val clientId = "w_${clientCounter.incrementAndGet()}"
+                    val remoteLabel = accepted.inetAddress?.hostAddress ?: "بازیکن $clientId"
+                    scope.launch(Dispatchers.IO) {
+                        attachSocket(clientId, accepted, remoteLabel)
+                    }
                 }
-                unregisterNsdService()
-                runCatching { server.close() }
-                serverSocket = null
-
-                val remoteLabel = accepted.inetAddress?.hostAddress ?: "حریف وای‌فای"
-                attachSocket(accepted, remoteLabel)
             } catch (e: Exception) {
                 if (!isClosed) {
                     withContext(Dispatchers.Main) {
@@ -93,6 +125,13 @@ class WifiSyncTransport(
                 }
             }
         }
+    }
+
+    fun stopAcceptingPeers() {
+        acceptingNewClients = false
+        unregisterNsdService()
+        runCatching { serverSocket?.close() }
+        serverSocket = null
     }
 
     fun startDiscovery() {
@@ -179,6 +218,7 @@ class WifiSyncTransport(
     fun connectToHost(ipAddress: String, port: Int, displayLabel: String) {
         close()
         isClosed = false
+        isHostRole = false
 
         ioJob = scope.launch(Dispatchers.IO) {
             try {
@@ -188,7 +228,7 @@ class WifiSyncTransport(
                     runCatching { socket.close() }
                     return@launch
                 }
-                attachSocket(socket, displayLabel.ifBlank { ipAddress })
+                attachSocket(HOST_CLIENT_ID, socket, displayLabel.ifBlank { ipAddress })
             } catch (e: Exception) {
                 if (!isClosed) {
                     withContext(Dispatchers.Main) {
@@ -199,14 +239,14 @@ class WifiSyncTransport(
         }
     }
 
-    private suspend fun attachSocket(socket: Socket, peerLabel: String) {
-        clientSocket = socket
+    private suspend fun attachSocket(clientId: String, socket: Socket, peerLabel: String) {
         val out = BufferedWriter(OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8))
         val input = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
-        writer = out
+        val conn = ClientConnection(id = clientId, socket = socket, writer = out)
+        connections[clientId] = conn
 
         withContext(Dispatchers.Main) {
-            onConnected(peerLabel)
+            onClientConnected(clientId, peerLabel)
         }
 
         try {
@@ -215,33 +255,56 @@ class WifiSyncTransport(
                 val msg = SyncProtocol.decode(line)
                 if (msg != null) {
                     withContext(Dispatchers.Main) {
-                        onMessage(msg)
+                        onMessage(clientId, msg)
                     }
                 }
             }
         } catch (_: Exception) {
             // Connection closed
         } finally {
+            connections.remove(clientId)
+            runCatching { out.close() }
+            runCatching { socket.close() }
             if (!isClosed) {
                 withContext(Dispatchers.Main) {
-                    onDisconnected("ارتباط وای‌فای قطع شد.")
+                    onClientDisconnected(clientId, "ارتباط وای‌فای با $peerLabel قطع شد.")
                 }
             }
         }
     }
 
-    suspend fun send(message: SyncMessage): Boolean {
-        val currentWriter = writer ?: return false
+    suspend fun sendTo(clientId: String, message: SyncMessage): Boolean {
+        val conn = connections[clientId] ?: return false
         val payload = SyncProtocol.encode(message)
         return withContext(Dispatchers.IO) {
-            writeMutex.withLock {
+            conn.writeMutex.withLock {
                 runCatching {
-                    currentWriter.write(payload)
-                    currentWriter.newLine()
-                    currentWriter.flush()
+                    conn.writer.write(payload)
+                    conn.writer.newLine()
+                    conn.writer.flush()
                     true
                 }.getOrDefault(false)
             }
+        }
+    }
+
+    suspend fun broadcast(message: SyncMessage): Boolean {
+        val targets = connections.keys.toList()
+        if (targets.isEmpty()) return false
+        var anyOk = false
+        for (clientId in targets) {
+            if (sendTo(clientId, message)) {
+                anyOk = true
+            }
+        }
+        return anyOk
+    }
+
+    suspend fun send(message: SyncMessage): Boolean {
+        return if (isHostRole) {
+            broadcast(message)
+        } else {
+            sendTo(HOST_CLIENT_ID, message)
         }
     }
 
@@ -318,20 +381,23 @@ class WifiSyncTransport(
 
     fun close() {
         isClosed = true
+        acceptingNewClients = false
         stopDiscoveryOnly()
         unregisterNsdService()
         releaseMulticastLock()
         ioJob?.cancel()
         ioJob = null
-        runCatching { writer?.close() }
-        writer = null
-        runCatching { clientSocket?.close() }
-        clientSocket = null
+        connections.values.forEach { conn ->
+            runCatching { conn.writer.close() }
+            runCatching { conn.socket.close() }
+        }
+        connections.clear()
         runCatching { serverSocket?.close() }
         serverSocket = null
     }
 
     companion object {
+        const val HOST_CLIENT_ID = "host"
         private const val SERVICE_TYPE = "_esmfamil._tcp."
         private const val SERVICE_TYPE_BASE = "_esmfamil"
     }

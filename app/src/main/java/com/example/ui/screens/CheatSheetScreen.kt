@@ -23,7 +23,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Spellcheck
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -43,11 +46,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.EnglishWordBank
+import com.example.data.VariantTextHelper
 import com.example.data.WordBank
 import com.example.model.Category
 import com.example.model.PERSIAN_ALPHABET
@@ -58,7 +64,28 @@ import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
+import com.example.ui.theme.AmirzaWoodInk
+import com.example.ui.theme.AmirzaWoodLip
+import com.example.ui.theme.AmirzaWoodTop
+import com.example.ui.theme.EmeraldPlay
+import com.example.ui.theme.PersianTeal
+import com.example.ui.theme.RoyalGold
 import kotlinx.coroutines.launch
+
+private enum class LibraryScriptMode(
+    val titleFa: String,
+    val titleEn: String,
+) {
+    PERSIAN("فارسی", "Persian"),
+    FINGLISH("فینگلیش", "Finglish"),
+    ENGLISH("انگلیسی", "English"),
+}
+
+private data class LibraryWordEntry(
+    val copyWord: String,
+    val primaryLabel: String,
+    val secondaryHint: String? = null,
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -70,27 +97,59 @@ fun CheatSheetScreen(
     var selectedLetter by rememberSaveable { mutableStateOf("ا") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategoryFilter by rememberSaveable { mutableStateOf<Category?>(null) }
+    var scriptMode by rememberSaveable { mutableStateOf(LibraryScriptMode.PERSIAN) }
     val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val lang = currentAppLanguage()
 
-    val normalizedQuery = PersianTextHelper.normalize(searchQuery)
+    val mappedEnglishLetter = remember(selectedLetter) {
+        VariantTextHelper.persianToEnglishLetter(selectedLetter)
+    }
 
-    val filteredCategories = remember(selectedLetter, normalizedQuery, selectedCategoryFilter, lang) {
+    val normalizedQuery = PersianTextHelper.normalize(searchQuery)
+    val latinQuery = searchQuery.trim().lowercase()
+
+    val filteredCategories = remember(selectedLetter, normalizedQuery, latinQuery, selectedCategoryFilter, scriptMode, lang) {
         Category.entries.mapNotNull { category ->
             if (selectedCategoryFilter != null && selectedCategoryFilter != category) {
                 return@mapNotNull null
             }
-            val entries = WordBank.getEntries(selectedLetter, category)
-            val matching = if (normalizedQuery.isEmpty()) {
-                entries
+            val rawEntries: List<LibraryWordEntry> = when (scriptMode) {
+                LibraryScriptMode.PERSIAN -> {
+                    WordBank.getEntries(selectedLetter, category).map { word ->
+                        LibraryWordEntry(copyWord = word, primaryLabel = word)
+                    }
+                }
+                LibraryScriptMode.FINGLISH -> {
+                    WordBank.getEntries(selectedLetter, category).map { faWord ->
+                        val finglish = VariantTextHelper.persianToFinglish(faWord)
+                        LibraryWordEntry(
+                            copyWord = finglish,
+                            primaryLabel = finglish,
+                            secondaryHint = faWord,
+                        )
+                    }
+                }
+                LibraryScriptMode.ENGLISH -> {
+                    EnglishWordBank.getEntries(mappedEnglishLetter, category).map { enWord ->
+                        LibraryWordEntry(copyWord = enWord, primaryLabel = enWord)
+                    }
+                }
+            }
+
+            val matching = if (searchQuery.isBlank()) {
+                rawEntries
             } else {
                 val categoryMatches = PersianTextHelper.normalize(category.titleFa).contains(normalizedQuery) ||
-                    category.title(lang).lowercase().contains(searchQuery.trim().lowercase())
+                    category.title(lang).lowercase().contains(latinQuery)
                 if (categoryMatches) {
-                    entries
+                    rawEntries
                 } else {
-                    entries.filter { PersianTextHelper.normalize(it).contains(normalizedQuery) }
+                    rawEntries.filter { entry ->
+                        PersianTextHelper.normalize(entry.primaryLabel).contains(normalizedQuery) ||
+                            entry.primaryLabel.lowercase().contains(latinQuery) ||
+                            (entry.secondaryHint != null && PersianTextHelper.normalize(entry.secondaryHint).contains(normalizedQuery))
+                    }
                 }
             }
             if (matching.isEmpty()) null else category to matching
@@ -113,9 +172,12 @@ fun CheatSheetScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 LetterTileBadge(letter = selectedLetter, size = 50.dp)
+                if (scriptMode == LibraryScriptMode.ENGLISH) {
+                    LetterTileBadge(letter = mappedEnglishLetter, size = 50.dp)
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -128,18 +190,75 @@ fun CheatSheetScreen(
                             modifier = Modifier.size(20.dp),
                         )
                         Text(
-                            text = tr("بخش تقلب اسم فامیل", "Esm Famil Cheat Sheet"),
+                            text = tr("کتابخانه کلمات اسم فامیل", "Esm Famil Word Library"),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                         )
                     }
+                    val subtitleText = when (scriptMode) {
+                        LibraryScriptMode.PERSIAN -> tr(
+                            "پیشنهادهای فارسی برای تمام ۲۰ بخش حرف «$selectedLetter»",
+                            "Persian examples across all 20 categories for «$selectedLetter»",
+                        )
+                        LibraryScriptMode.FINGLISH -> tr(
+                            "مثال‌های فینگلیش + معادل فارسی برای حرف «$selectedLetter»",
+                            "Finglish + Persian examples for «$selectedLetter»",
+                        )
+                        LibraryScriptMode.ENGLISH -> tr(
+                            "کلمات انگلیسی حرف «$selectedLetter» ← معادل «$mappedEnglishLetter»",
+                            "English examples for «$selectedLetter» → «$mappedEnglishLetter»",
+                        )
+                    }
                     Text(
-                        text = tr(
-                            "۱ تا ۱۰ پیشنهاد برای تمام ۲۰ بخش حرف «$selectedLetter» (فقط در صفحه اصلی)",
-                            "1–10 example words across all 20 categories for «$selectedLetter» (Main hub only)",
-                        ),
+                        text = subtitleText,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            // Library Mode Selector: Persian / Finglish / English
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LibraryScriptMode.entries.forEach { mode ->
+                    val selected = scriptMode == mode
+                    val modeIcon = when (mode) {
+                        LibraryScriptMode.PERSIAN -> Icons.Rounded.Spellcheck
+                        LibraryScriptMode.FINGLISH -> Icons.Rounded.Translate
+                        LibraryScriptMode.ENGLISH -> Icons.Rounded.Language
+                    }
+                    val accent = when (mode) {
+                        LibraryScriptMode.PERSIAN -> EmeraldPlay
+                        LibraryScriptMode.FINGLISH -> PersianTeal
+                        LibraryScriptMode.ENGLISH -> RoyalGold
+                    }
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            onPlayTapSound()
+                            scriptMode = mode
+                        },
+                        leadingIcon = {
+                            Icon(modeIcon, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
+                        label = {
+                            Text(
+                                text = tr(mode.titleFa, mode.titleEn),
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = accent.copy(alpha = 0.2f),
+                            selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+                            selectedLeadingIconColor = accent,
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("cheat_mode_${mode.name.lowercase()}"),
                     )
                 }
             }
@@ -147,7 +266,7 @@ fun CheatSheetScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text(tr("جستجو در کلمات یا نام بخش...", "Search words or category names...")) },
+                placeholder = { Text(tr("جستجو در کلمات فارسی، فینگلیش، انگلیسی یا بخش...", "Search Persian, Finglish, English words or categories...")) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -177,21 +296,22 @@ fun CheatSheetScreen(
                             selectedLetter = letter
                         },
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                        color = if (isSelected) AmirzaWoodTop else MaterialTheme.colorScheme.surface,
                         border = BorderStroke(
-                            1.dp,
-                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                            if (isSelected) 2.dp else 1.dp,
+                            if (isSelected) AmirzaWoodLip else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
                         ),
+                        shadowElevation = if (isSelected) 3.dp else 0.dp,
                         modifier = Modifier
-                            .size(width = 46.dp, height = 44.dp)
+                            .size(width = 46.dp, height = 46.dp)
                             .testTag("cheat_letter_$letter"),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = letter,
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isSelected) AmirzaWoodInk else MaterialTheme.colorScheme.onSurface,
                             )
                         }
                     }
@@ -252,8 +372,8 @@ fun CheatSheetScreen(
                 ) {
                     items(
                         items = filteredCategories,
-                        key = { (cat, _) -> "${selectedLetter}_${cat.id}" },
-                    ) { (category, words) ->
+                        key = { (cat, _) -> "${scriptMode.name}_${selectedLetter}_${cat.id}" },
+                    ) { (category, entries) ->
                         Card(
                             shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -301,8 +421,8 @@ fun CheatSheetScreen(
                                     ) {
                                         Text(
                                             text = tr(
-                                                "${formatNum(words.size)} مورد",
-                                                "${formatNum(words.size)} items",
+                                                "${formatNum(entries.size)} مورد",
+                                                "${formatNum(entries.size)} items",
                                             ),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold,
@@ -316,12 +436,12 @@ fun CheatSheetScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    words.forEachIndexed { idx, word ->
-                                        val copiedMsg = tr("«$word» کپی شد", "Copied «$word»")
+                                    entries.forEachIndexed { idx, entry ->
+                                        val copiedMsg = tr("«${entry.copyWord}» کپی شد", "Copied «${entry.copyWord}»")
                                         Surface(
                                             onClick = {
                                                 onPlayTapSound()
-                                                clipboardManager.setText(AnnotatedString(word))
+                                                clipboardManager.setText(AnnotatedString(entry.copyWord))
                                                 scope.launch {
                                                     onShowMessage(copiedMsg)
                                                 }
@@ -338,8 +458,13 @@ fun CheatSheetScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                             ) {
+                                                val displayLabel = if (entry.secondaryHint != null) {
+                                                    "${formatNum(idx + 1)}. ${entry.primaryLabel} (${entry.secondaryHint})"
+                                                } else {
+                                                    "${formatNum(idx + 1)}. ${entry.primaryLabel}"
+                                                }
                                                 Text(
-                                                    text = "${formatNum(idx + 1)}. $word",
+                                                    text = displayLabel,
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     fontWeight = FontWeight.Medium,
                                                 )

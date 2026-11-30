@@ -4,16 +4,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,8 +42,7 @@ import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.TrendingDown
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -62,18 +59,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.data.VariantTextHelper
 import com.example.model.Category
 import com.example.model.GameMode
+import com.example.model.GameVariant
 import com.example.model.MatchSummary
+import com.example.model.PlayerAvatar
 import com.example.model.RoundResult
+import com.example.ui.components.Game3DButton
+import com.example.ui.components.Game3DSurfaceCard
 import com.example.ui.components.LetterTileBadge
+import com.example.ui.components.PersianTileBackdrop
+import com.example.ui.components.PlayerAvatarBadge
 import com.example.ui.components.ScorePill
 import com.example.ui.components.badgeIcon
 import com.example.ui.components.bouncyPressScale
@@ -81,10 +87,20 @@ import com.example.ui.components.categoryIcon
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.localizedOpponentName
+import com.example.ui.localization.localizedPlayerName
 import com.example.ui.localization.localizedTitle
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
+import com.example.ui.theme.EmeraldPlay
+import com.example.ui.theme.EmeraldPlayLip
+import com.example.ui.theme.EmeraldPlayTop
+import com.example.ui.theme.LapisBlue
+import com.example.ui.theme.LapisBlueLip
 import com.example.ui.theme.PersianTeal
+import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.RoyalGoldLip
+import com.example.ui.theme.RoyalGoldTop
+import com.example.ui.theme.RoyalNavy
 import com.example.ui.theme.SaffronGold
 import com.example.ui.theme.ScoreTenGreen
 import com.example.ui.theme.ScoreTenGreenBg
@@ -97,7 +113,14 @@ fun RoundResultScreen(
     roundResult: RoundResult,
     totalRounds: Int,
     matchSummary: MatchSummary?,
-    onToggleValidity: (Category) -> Unit,
+    playerName: String = "بازیکن",
+    playerAvatar: PlayerAvatar = PlayerAvatar.PEN_MASTER,
+    playerPhotoBase64: String = "",
+    playerPhotoUrl: String = "",
+    onToggleValidity: (Category) -> Unit = {},
+    onToggleAnswerVerdict: (String, Category) -> Unit = { playerId, category ->
+        if (playerId == roundResult.localPlayerId) onToggleValidity(category)
+    },
     onNextRound: () -> Unit,
     onPlayAgain: () -> Unit,
     onReturnHome: () -> Unit,
@@ -109,16 +132,23 @@ fun RoundResultScreen(
 
     val lang = currentAppLanguage()
     val isLastRound = roundResult.roundNumber >= totalRounds || matchSummary != null
+    val displayPlayer = localizedPlayerName(playerName, lang)
     val displayOpponent = localizedOpponentName(roundResult.opponentName, lang)
 
     Scaffold(
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 4.dp,
+                shadowElevation = 6.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                val englishMapped = if (roundResult.gameVariant == GameVariant.ENGLISH) {
+                    VariantTextHelper.persianToEnglishLetter(roundResult.targetLetter)
+                } else {
+                    null
+                }
                 Row(
                     modifier = Modifier
                         .statusBarsPadding()
@@ -129,27 +159,64 @@ fun RoundResultScreen(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f),
                     ) {
-                        LetterTileBadge(letter = roundResult.targetLetter, size = 48.dp)
-                        Column {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            LetterTileBadge(letter = roundResult.targetLetter, size = 44.dp)
+                            if (roundResult.gameVariant == GameVariant.HYBRID && !roundResult.secondaryTargetLetter.isNullOrBlank()) {
+                                LetterTileBadge(letter = roundResult.secondaryTargetLetter, size = 44.dp)
+                            } else if (englishMapped != null) {
+                                LetterTileBadge(letter = englishMapped, size = 44.dp)
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                val headerLetterSummary = when {
+                                    roundResult.gameVariant == GameVariant.HYBRID && !roundResult.secondaryTargetLetter.isNullOrBlank() ->
+                                        "«${roundResult.targetLetter}» / «${roundResult.secondaryTargetLetter}»"
+                                    englishMapped != null ->
+                                        "«${roundResult.targetLetter}» ← $englishMapped"
+                                    else -> "«${roundResult.targetLetter}»"
+                                }
+                                Text(
+                                    text = tr(
+                                        "نتایج دور ${formatNum(roundResult.roundNumber)} ($headerLetterSummary)",
+                                        "Round ${formatNum(roundResult.roundNumber)} ($headerLetterSummary)",
+                                    ),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                                if (roundResult.gameVariant != GameVariant.CLASSIC) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = EmeraldPlay.copy(alpha = 0.16f),
+                                    ) {
+                                        Text(
+                                            text = roundResult.gameVariant.title(lang),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = EmeraldPlay,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            val refereeLabel = roundResult.refereeName.ifBlank {
+                                tr("داور هوشمند خودکار", "Auto Referee")
+                            }
                             Text(
-                                text = tr(
-                                    "نتایج دور ${formatNum(roundResult.roundNumber)} (حرف «${roundResult.targetLetter}»)",
-                                    "Round ${formatNum(roundResult.roundNumber)} Results (Letter «${roundResult.targetLetter}»)",
-                                ),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = if (roundResult.gameMode == GameMode.AI) {
+                                text = if (roundResult.isLocalUserReferee) {
                                     tr(
-                                        "برای تغییر داوری کلمات، دکمه داور هر بخش را بزنید",
-                                        "Tap the referee button on any category to override judgment",
+                                        "داور: $refereeLabel (شما) — با دکمه داور کلمات را تایید یا رد کنید",
+                                        "Referee: $refereeLabel (You) — tap Judge to accept/reject words",
                                     )
                                 } else {
                                     tr(
-                                        "امتیازها به صورت خودکار و یکسان بین دو دستگاه محاسبه شد",
-                                        "Scores were calculated deterministically on both devices",
+                                        "داور بازی: $refereeLabel — امتیازها به‌صورت همگام محاسبه شد",
+                                        "Referee: $refereeLabel — scores synced across players",
                                     )
                                 },
                                 style = MaterialTheme.typography.labelSmall,
@@ -173,7 +240,9 @@ fun RoundResultScreen(
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                 ) {
                     if (!isLastRound) {
-                        if (roundResult.gameMode == GameMode.LOCAL_NETWORK && !roundResult.isHost) {
+                        val isMultiplayerGuest = (roundResult.gameMode == GameMode.LOCAL_NETWORK || roundResult.gameMode == GameMode.ONLINE) &&
+                            !roundResult.isHost
+                        if (isMultiplayerGuest) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -209,39 +278,28 @@ fun RoundResultScreen(
                                 }
                             }
                         } else {
-                            val nextInteraction = remember { MutableInteractionSource() }
-                            Button(
-                                onClick = onNextRound,
-                                interactionSource = nextInteraction,
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = PersianTeal,
-                                    contentColor = Color.White,
+                            Game3DButton(
+                                text = tr(
+                                    "شروع دور بعدی (${formatNum(roundResult.roundNumber + 1)} از ${formatNum(totalRounds)})",
+                                    "Start Next Round (${formatNum(roundResult.roundNumber + 1)} of ${formatNum(totalRounds)})",
                                 ),
-                                contentPadding = PaddingValues(vertical = 14.dp),
+                                onClick = onNextRound,
+                                trailingIcon = Icons.AutoMirrored.Rounded.NavigateNext,
+                                topColor = EmeraldPlayTop,
+                                bottomColor = EmeraldPlay,
+                                lipColor = EmeraldPlayLip,
+                                shimmer = true,
+                                testTagName = "next_round_button",
                                 modifier = Modifier
                                     .widthIn(max = 720.dp)
-                                    .fillMaxWidth()
-                                    .bouncyPressScale(nextInteraction, pressedScale = 0.95f)
-                                    .testTag("next_round_button"),
-                            ) {
-                                Text(
-                                    text = tr(
-                                        "شروع دور بعدی (${formatNum(roundResult.roundNumber + 1)} از ${formatNum(totalRounds)})",
-                                        "Start Next Round (${formatNum(roundResult.roundNumber + 1)} of ${formatNum(totalRounds)})",
-                                    ),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Icon(Icons.AutoMirrored.Rounded.NavigateNext, contentDescription = null)
-                            }
+                                    .fillMaxWidth(),
+                            )
                         }
                     } else {
                         val homeInteraction = remember { MutableInteractionSource() }
-                        val againInteraction = remember { MutableInteractionSource() }
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .widthIn(max = 720.dp)
                                 .fillMaxWidth(),
@@ -249,8 +307,8 @@ fun RoundResultScreen(
                             OutlinedButton(
                                 onClick = onReturnHome,
                                 interactionSource = homeInteraction,
-                                shape = RoundedCornerShape(14.dp),
-                                contentPadding = PaddingValues(vertical = 14.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                contentPadding = PaddingValues(vertical = 15.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .bouncyPressScale(homeInteraction, pressedScale = 0.95f)
@@ -261,24 +319,21 @@ fun RoundResultScreen(
                                 Text(tr("صفحه اصلی", "Home"), fontWeight = FontWeight.Bold)
                             }
                             if (roundResult.gameMode == GameMode.AI || roundResult.isHost) {
-                                Button(
+                                Game3DButton(
+                                    text = if (roundResult.gameMode == GameMode.ONLINE) {
+                                        tr("بازگشت به لابی اتاق", "Back to Room Lobby")
+                                    } else {
+                                        tr("بازی دوباره", "Play Again")
+                                    },
                                     onClick = onPlayAgain,
-                                    interactionSource = againInteraction,
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = PersianTeal,
-                                        contentColor = Color.White,
-                                    ),
-                                    contentPadding = PaddingValues(vertical = 14.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .bouncyPressScale(againInteraction, pressedScale = 0.95f)
-                                        .testTag("play_again_button"),
-                                ) {
-                                    Icon(Icons.Rounded.Replay, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(tr("بازی دوباره", "Play Again"), fontWeight = FontWeight.Bold)
-                                }
+                                    icon = Icons.Rounded.Replay,
+                                    topColor = PersianTeal,
+                                    bottomColor = LapisBlue,
+                                    lipColor = LapisBlueLip,
+                                    shimmer = true,
+                                    testTagName = "play_again_button",
+                                    modifier = Modifier.weight(1.25f),
+                                )
                             }
                         }
                     }
@@ -287,198 +342,604 @@ fun RoundResultScreen(
         },
         modifier = modifier.fillMaxSize(),
     ) { innerPadding ->
-        Box(
-            contentAlignment = Alignment.TopCenter,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-        ) {
-            LazyColumn(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .widthIn(max = 720.dp)
-                    .fillMaxSize(),
+        PersianTileBackdrop(modifier = Modifier.padding(innerPadding)) {
+            Box(
+                contentAlignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxSize(),
             ) {
-                if (matchSummary != null) {
-                    item {
-                        AnimatedMatchSummaryCard(
-                            matchSummary = matchSummary,
-                            lang = lang,
-                        )
+                LazyColumn(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .widthIn(max = 720.dp)
+                        .fillMaxSize(),
+                ) {
+                    if (matchSummary != null) {
+                        item {
+                            AnimatedMatchSummaryCard(
+                                matchSummary = matchSummary,
+                                localPlayerId = roundResult.localPlayerId,
+                                lang = lang,
+                            )
+                        }
                     }
-                }
 
-                item {
-                    val animatedPlayerRoundScore by animateIntAsState(
-                        targetValue = roundResult.playerRoundScore,
-                        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
-                        label = "player_round_score_anim",
-                    )
-                    val animatedBotRoundScore by animateIntAsState(
-                        targetValue = roundResult.botRoundScore,
-                        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
-                        label = "bot_round_score_anim",
-                    )
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = tr("امتیاز شما در این دور", "Your Round Score"),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = formatNum(animatedPlayerRoundScore),
-                                    style = MaterialTheme.typography.headlineLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = PersianTeal,
-                                )
+                    // Multi-player Leaderboard Card OR 2-Player Quiz-of-Kings VS Round Scoreboard Card
+                    if (roundResult.participants.size > 1) {
+                        item {
+                            MultiPlayerRoundStandingsCard(
+                                participants = roundResult.participants,
+                                localPlayerId = roundResult.localPlayerId,
+                                refereeName = roundResult.refereeName,
+                            )
+                        }
+                    } else {
+                        item {
+                            val animatedPlayerRoundScore by animateIntAsState(
+                                targetValue = roundResult.playerRoundScore,
+                                animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+                                label = "player_round_score_anim",
+                            )
+                            val animatedBotRoundScore by animateIntAsState(
+                                targetValue = roundResult.botRoundScore,
+                                animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+                                label = "bot_round_score_anim",
+                            )
+                            val totalRoundPoints = (roundResult.playerRoundScore + roundResult.botRoundScore).coerceAtLeast(1)
+                            val playerShare by animateFloatAsState(
+                                targetValue = roundResult.playerRoundScore.toFloat() / totalRoundPoints.toFloat(),
+                                animationSpec = tween(durationMillis = 750, easing = FastOutSlowInEasing),
+                                label = "round_duel_share",
+                            )
+                            val playerAhead = roundResult.playerRoundScore >= roundResult.botRoundScore
+
+                            Game3DSurfaceCard(
+                                borderColor = RoyalGold.copy(alpha = 0.6f),
+                                lipColor = RoyalGoldLip.copy(alpha = 0.3f),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    // Player Score Side
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        PlayerAvatarBadge(
+                                            avatar = playerAvatar,
+                                            size = 44.dp,
+                                            photoBase64 = playerPhotoBase64,
+                                            photoUrl = playerPhotoUrl,
+                                        )
+                                    Text(
+                                        text = displayPlayer,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                    )
+                                    Text(
+                                        text = formatNum(animatedPlayerRoundScore),
+                                        style = MaterialTheme.typography.headlineLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = ScoreTenGreen,
+                                    )
+                                }
+
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    if (playerAhead && roundResult.playerRoundScore > roundResult.botRoundScore) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.WorkspacePremium,
+                                            contentDescription = null,
+                                            tint = RoyalGold,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = RoyalNavy,
+                                        border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.7f)),
+                                    ) {
+                                        Text(
+                                            text = "VS",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = RoyalGoldTop,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                }
+
+                                // Opponent Score Side
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    PlayerAvatarBadge(
+                                        avatar = PlayerAvatar.EXPLORER,
+                                        size = 44.dp,
+                                        useOpponentPalette = true,
+                                    )
+                                    Text(
+                                        text = displayOpponent,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                    )
+                                    Text(
+                                        text = formatNum(animatedBotRoundScore),
+                                        style = MaterialTheme.typography.headlineLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = SaffronGold,
+                                    )
+                                }
                             }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = tr("امتیاز $displayOpponent", "$displayOpponent Score"),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = formatNum(animatedBotRoundScore),
-                                    style = MaterialTheme.typography.headlineLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.secondary,
+
+                            // Duel tug-of-war bar
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(10.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(SaffronGold.copy(alpha = 0.35f)),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(playerShare.coerceIn(0.08f, 0.92f))
+                                        .height(10.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Brush.horizontalGradient(listOf(EmeraldPlayTop, ScoreTenGreen))),
                                 )
                             }
                         }
                     }
-                }
+                    }
 
-                items(
-                    items = roundResult.evaluations,
-                    key = { it.category.id },
-                ) { eval ->
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                    items(
+                        items = roundResult.evaluations,
+                        key = { it.category.id },
+                    ) { eval ->
+                        Card(
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Icon(
-                                        imageVector = categoryIcon(eval.category),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Text(
-                                        text = eval.category.title(lang),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                                ScorePill(score = eval.playerScore)
-                            }
-
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = tr("پاسخ شما:", "Your Answer:"),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(
-                                        text = eval.playerAnswer.ifBlank { tr("— (خالی)", "— (Empty)") },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = tr(
-                                            "پاسخ $displayOpponent (${formatNum(eval.botScore)} امتیاز):",
-                                            "$displayOpponent (${formatNum(eval.botScore)} pts):",
-                                        ),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(
-                                        text = eval.botAnswer.ifBlank { tr("— (خالی)", "— (Empty)") },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val statusText = when {
-                                    eval.playerAnswer.isBlank() -> tr("پاسخ داده نشده", "No answer")
-                                    !eval.startsWithCorrectLetter -> tr(
-                                        "با حرف «${roundResult.targetLetter}» شروع نشده",
-                                        "Must start with «${roundResult.targetLetter}»",
-                                    )
-                                    !eval.isPlayerValid -> tr("رد شده توسط داور", "Rejected by referee")
-                                    eval.isSharedAnswer -> tr("پاسخ مشترک با حریف", "Shared answer (5 pts)")
-                                    eval.isKnownInWordBank -> tr("تاییدشده در بانک کلمات", "Verified in word bank")
-                                    else -> tr("پذیرفته‌شده (کلمه آزاد)", "Accepted (custom word)")
-                                }
-                                Text(
-                                    text = statusText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (eval.isPlayerValid) ScoreTenGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-
-                                if (roundResult.gameMode == GameMode.AI && eval.playerAnswer.isNotBlank() && eval.startsWithCorrectLetter) {
-                                    TextButton(
-                                        onClick = { onToggleValidity(eval.category) },
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Gavel,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Surface(
+                                            shape = RoundedCornerShape(9.dp),
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            modifier = Modifier.size(30.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = categoryIcon(eval.category),
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                    modifier = Modifier.size(17.dp),
+                                                )
+                                            }
+                                        }
                                         Text(
-                                            text = if (eval.isPlayerValid) tr("رد داور", "Reject") else tr("تایید داور", "Accept"),
-                                            style = MaterialTheme.typography.labelMedium,
+                                            text = eval.category.title(lang),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.ExtraBold,
                                         )
+                                    }
+                                    ScorePill(score = eval.playerScore)
+                                }
+
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+                                if (eval.peerAnswers.size > 1) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        val sortedEntries = remember(eval.peerAnswers, roundResult.localPlayerId) {
+                                            eval.peerAnswers.sortedWith(
+                                                compareByDescending<com.example.model.PlayerCategoryAnswerEntry> {
+                                                    it.playerId == roundResult.localPlayerId
+                                                }.thenByDescending { it.score }
+                                            )
+                                        }
+                                        sortedEntries.forEach { entry ->
+                                            val isMe = entry.playerId == roundResult.localPlayerId
+                                            val entryStatus = when {
+                                                entry.answer.isBlank() -> tr("خالی", "Empty")
+                                                !entry.startsWithCorrectLetter -> tr("حرف نادرست", "Wrong start")
+                                                !entry.isValid -> tr("رد شده توسط داور", "Rejected by referee")
+                                                entry.isShared -> tr("پاسخ مشترک", "Shared")
+                                                else -> tr("قبول", "Accepted")
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = if (isMe) {
+                                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+                                                } else {
+                                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f)
+                                                },
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                            modifier = Modifier.weight(1f),
+                                                        ) {
+                                                            PlayerAvatarBadge(
+                                                                avatar = entry.avatar,
+                                                                size = 28.dp,
+                                                                useOpponentPalette = !isMe,
+                                                                photoBase64 = entry.photoBase64,
+                                                                photoUrl = entry.photoUrl,
+                                                            )
+                                                            Column {
+                                                                Text(
+                                                                    text = if (isMe) "${entry.playerName} (${tr("شما", "You")})" else entry.playerName,
+                                                                    style = MaterialTheme.typography.labelMedium,
+                                                                    fontWeight = FontWeight.Bold,
+                                                                )
+                                                                Text(
+                                                                    text = entry.answer.ifBlank { tr("— (خالی)", "— (Empty)") },
+                                                                    style = MaterialTheme.typography.bodyMedium,
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                )
+                                                                if (!entry.convertedAnswer.isNullOrBlank()) {
+                                                                    val convLabel = when (roundResult.gameVariant) {
+                                                                        GameVariant.FINGLISH -> tr("فارسی: ${entry.convertedAnswer}", "Persian: ${entry.convertedAnswer}")
+                                                                        GameVariant.REVERSE -> tr("اصل: ${entry.convertedAnswer}", "Forward: ${entry.convertedAnswer}")
+                                                                        else -> entry.convertedAnswer
+                                                                    }
+                                                                    Text(
+                                                                        text = convLabel,
+                                                                        style = MaterialTheme.typography.labelSmall,
+                                                                        color = PersianTeal,
+                                                                        fontWeight = FontWeight.Bold,
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                        ScorePill(score = entry.score)
+                                                    }
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        Text(
+                                                            text = entryStatus,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = if (entry.isValid) ScoreTenGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                        )
+                                                        if (roundResult.isLocalUserReferee && entry.answer.isNotBlank() && entry.startsWithCorrectLetter) {
+                                                            TextButton(
+                                                                onClick = { onToggleAnswerVerdict(entry.playerId, eval.category) },
+                                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                                modifier = Modifier.testTag("verdict_${eval.category.id}_${entry.playerId}"),
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = Icons.Rounded.Gavel,
+                                                                    contentDescription = null,
+                                                                    modifier = Modifier.size(15.dp),
+                                                                )
+                                                                Spacer(modifier = Modifier.width(4.dp))
+                                                                Text(
+                                                                    text = if (entry.isValid) tr("رد داور", "Reject") else tr("تایید داور", "Accept"),
+                                                                    style = MaterialTheme.typography.labelMedium,
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                                Text(
+                                                    text = tr("پاسخ شما:", "Your Answer:"),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                                Text(
+                                                    text = eval.playerAnswer.ifBlank { tr("— (خالی)", "— (Empty)") },
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                )
+                                                if (!eval.convertedPlayerAnswer.isNullOrBlank()) {
+                                                    val convLabel = when (roundResult.gameVariant) {
+                                                        GameVariant.FINGLISH -> tr(
+                                                            "فارسی: ${eval.convertedPlayerAnswer}",
+                                                            "Persian: ${eval.convertedPlayerAnswer}",
+                                                        )
+                                                        GameVariant.REVERSE -> tr(
+                                                            "اصل: ${eval.convertedPlayerAnswer}",
+                                                            "Forward: ${eval.convertedPlayerAnswer}",
+                                                        )
+                                                        else -> eval.convertedPlayerAnswer
+                                                    }
+                                                    Text(
+                                                        text = convLabel,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = PersianTeal,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                                Text(
+                                                    text = tr(
+                                                        "$displayOpponent (${formatNum(eval.botScore)} امتیاز):",
+                                                        "$displayOpponent (${formatNum(eval.botScore)} pts):",
+                                                    ),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                                Text(
+                                                    text = eval.botAnswer.ifBlank { tr("— (خالی)", "— (Empty)") },
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.Medium,
+                                                )
+                                                if (!eval.convertedBotAnswer.isNullOrBlank()) {
+                                                    val oppConvLabel = when (roundResult.gameVariant) {
+                                                        GameVariant.FINGLISH -> if (roundResult.gameMode == GameMode.AI) {
+                                                            tr(
+                                                                "فینگلیش: ${eval.convertedBotAnswer}",
+                                                                "Finglish: ${eval.convertedBotAnswer}",
+                                                            )
+                                                        } else {
+                                                            tr(
+                                                                "فارسی: ${eval.convertedBotAnswer}",
+                                                                "Persian: ${eval.convertedBotAnswer}",
+                                                            )
+                                                        }
+                                                        GameVariant.REVERSE -> tr(
+                                                            "اصل: ${eval.convertedBotAnswer}",
+                                                            "Forward: ${eval.convertedBotAnswer}",
+                                                        )
+                                                        else -> eval.convertedBotAnswer
+                                                    }
+                                                    Text(
+                                                        text = oppConvLabel,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        val statusText = when {
+                                            eval.playerAnswer.isBlank() -> tr("پاسخ داده نشده", "No answer")
+                                            !eval.startsWithCorrectLetter -> when (roundResult.gameVariant) {
+                                                GameVariant.HYBRID -> tr(
+                                                    "با «${roundResult.targetLetter}» یا «${roundResult.secondaryTargetLetter.orEmpty()}» شروع نشده",
+                                                    "Must start with «${roundResult.targetLetter}» or «${roundResult.secondaryTargetLetter.orEmpty()}»",
+                                                )
+                                                GameVariant.REVERSE -> tr(
+                                                    "برعکس‌شده باید با «${roundResult.targetLetter}» شروع شود",
+                                                    "Reversed word must start with «${roundResult.targetLetter}»",
+                                                )
+                                                GameVariant.FINGLISH -> tr(
+                                                    "با صدای «${roundResult.targetLetter}» به فینگلیش شروع نشده",
+                                                    "Finglish must match «${roundResult.targetLetter}»",
+                                                )
+                                                GameVariant.ENGLISH -> {
+                                                    val enL = VariantTextHelper.persianToEnglishLetter(roundResult.targetLetter)
+                                                    tr(
+                                                        "با حرف انگلیسی «$enL» شروع نشده",
+                                                        "Must start with English «$enL»",
+                                                    )
+                                                }
+                                                else -> tr(
+                                                    "با حرف «${roundResult.targetLetter}» شروع نشده",
+                                                    "Must start with «${roundResult.targetLetter}»",
+                                                )
+                                            }
+                                            !eval.isPlayerValid -> tr("رد شده توسط داور", "Rejected by referee")
+                                            eval.isSharedAnswer -> tr("پاسخ مشترک با حریف", "Shared answer (5 pts)")
+                                            eval.isKnownInWordBank -> tr("تاییدشده در بانک کلمات", "Verified in word bank")
+                                            else -> tr("پذیرفته‌شده (کلمه آزاد)", "Accepted (custom word)")
+                                        }
+                                        Text(
+                                            text = statusText,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (eval.isPlayerValid) ScoreTenGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+
+                                        if (roundResult.isLocalUserReferee && eval.playerAnswer.isNotBlank() && eval.startsWithCorrectLetter) {
+                                            TextButton(
+                                                onClick = { onToggleAnswerVerdict(roundResult.localPlayerId, eval.category) },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                modifier = Modifier.testTag("verdict_${eval.category.id}_${roundResult.localPlayerId}"),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Gavel,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text(
+                                                    text = if (eval.isPlayerValid) tr("رد داور", "Reject") else tr("تایید داور", "Accept"),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
+                    item { Spacer(modifier = Modifier.height(12.dp)) }
                 }
-                item { Spacer(modifier = Modifier.height(12.dp)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MultiPlayerRoundStandingsCard(
+    participants: List<com.example.model.MultiplayerParticipant>,
+    localPlayerId: String,
+    refereeName: String,
+) {
+    val sorted = remember(participants) {
+        participants.sortedByDescending { it.totalScore }
+    }
+    Game3DSurfaceCard(
+        borderColor = RoyalGold.copy(alpha = 0.6f),
+        lipColor = RoyalGoldLip.copy(alpha = 0.3f),
+        modifier = Modifier.testTag("multiplayer_round_standings"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = tr(
+                    "جدول امتیاز بازیکنان (${formatNum(sorted.size)} نفر)",
+                    "Player Standings (${formatNum(sorted.size)} Players)",
+                ),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            if (refereeName.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = RoyalGold.copy(alpha = 0.2f),
+                ) {
+                    Text(
+                        text = tr("داور: $refereeName", "Referee: $refereeName"),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            sorted.forEachIndexed { index, p ->
+                val isMe = p.id == localPlayerId
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isMe) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                    },
+                    border = if (index == 0) BorderStroke(1.2.dp, RoyalGold) else null,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = "${formatNum(index + 1)}.",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (index == 0) RoyalGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            PlayerAvatarBadge(
+                                avatar = p.avatar,
+                                size = 34.dp,
+                                useOpponentPalette = !isMe,
+                                photoBase64 = p.photoBase64,
+                                photoUrl = p.photoUrl,
+                            )
+                            Column {
+                                val tags = buildList {
+                                    if (isMe) add(tr("شما", "You"))
+                                    if (p.isHost) add(tr("میزبان", "Host"))
+                                    if (p.isReferee) add(tr("داور", "Referee"))
+                                }
+                                Text(
+                                    text = if (tags.isEmpty()) p.name else "${p.name} (${tags.joinToString(" • ")})",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = tr(
+                                        "این دور: ${formatNum(p.lastRoundScore)}",
+                                        "This round: ${formatNum(p.lastRoundScore)}",
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = ScoreTenGreenBg,
+                        ) {
+                            Text(
+                                text = tr("کل: ${formatNum(p.totalScore)}", "Total: ${formatNum(p.totalScore)}"),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = ScoreTenGreen,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -487,10 +948,27 @@ fun RoundResultScreen(
 @Composable
 private fun AnimatedMatchSummaryCard(
     matchSummary: MatchSummary,
+    localPlayerId: String,
     lang: com.example.model.AppLanguage,
 ) {
-    val playerWon = matchSummary.playerTotalScore > matchSummary.botTotalScore
-    val isTie = matchSummary.playerTotalScore == matchSummary.botTotalScore
+    val sortedStandings = remember(matchSummary.standings) {
+        matchSummary.standings.sortedByDescending { it.totalScore }
+    }
+    val hasMultiStandings = sortedStandings.size > 1
+    val topStandingScore = sortedStandings.firstOrNull()?.totalScore ?: 0
+    val topStandings = sortedStandings.filter { it.totalScore == topStandingScore }
+
+    val playerWon = if (hasMultiStandings) {
+        topStandingScore > 0 && topStandings.size == 1 && topStandings.first().id == localPlayerId
+    } else {
+        matchSummary.playerTotalScore > matchSummary.botTotalScore
+    }
+    val isTie = if (hasMultiStandings) {
+        topStandings.size > 1 && topStandings.any { it.id == localPlayerId }
+    } else {
+        matchSummary.playerTotalScore == matchSummary.botTotalScore
+    }
+    val winnerName = topStandings.firstOrNull()?.name ?: localizedOpponentName(matchSummary.opponentName, lang)
     val summaryOpponent = localizedOpponentName(matchSummary.opponentName, lang)
 
     val animatedPlayerTotal by animateIntAsState(
@@ -527,41 +1005,41 @@ private fun AnimatedMatchSummaryCard(
         }
     }
 
-    val ambientTransition = rememberInfiniteTransition(label = "result_ambient")
-    val particlePhase by ambientTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "particle_phase",
-    )
-    val iconFloat by ambientTransition.animateFloat(
-        initialValue = -4f,
-        targetValue = 4f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "icon_float",
-    )
+    val particlePhase = remember { Animatable(0f) }
+    val iconFloat = remember { Animatable(0f) }
+    LaunchedEffect(playerWon, isTie) {
+        if (playerWon || !isTie) {
+            particlePhase.snapTo(0f)
+            particlePhase.animateTo(
+                targetValue = 1.6f,
+                animationSpec = tween(durationMillis = 5200, easing = LinearEasing),
+            )
+        } else {
+            particlePhase.snapTo(0f)
+        }
+    }
+    LaunchedEffect(playerWon, isTie) {
+        val bobTargets = listOf(-6f, 4f, -4f, 0f)
+        bobTargets.forEach { target ->
+            iconFloat.animateTo(target, animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing))
+        }
+    }
 
     Card(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = when {
-                playerWon -> MaterialTheme.colorScheme.primaryContainer
+                playerWon -> RoyalNavy
                 isTie -> MaterialTheme.colorScheme.secondaryContainer
                 else -> MaterialTheme.colorScheme.surfaceVariant
             }
         ),
         border = BorderStroke(
-            width = 1.5.dp,
+            width = 2.dp,
             color = when {
-                playerWon -> SaffronGold.copy(alpha = 0.7f)
-                isTie -> PersianTeal.copy(alpha = 0.45f)
-                else -> TerracottaRose.copy(alpha = 0.45f)
+                playerWon -> RoyalGold
+                isTie -> PersianTeal.copy(alpha = 0.55f)
+                else -> TerracottaRose.copy(alpha = 0.55f)
             },
         ),
         modifier = Modifier
@@ -570,32 +1048,33 @@ private fun AnimatedMatchSummaryCard(
             .testTag("match_summary_card"),
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            // Animated Celebration / Defeat Particle Canvas
+            // Animated Celebration Confetti / Defeat Particle Canvas
             Canvas(modifier = Modifier.matchParentSize()) {
-                if (playerWon) {
-                    val colors = listOf(SaffronGold, PersianTeal, ScoreTenGreen, TerracottaRose)
-                    for (i in 0 until 22) {
+                val phase = particlePhase.value
+                if (playerWon && phase in 0.001f..1.599f) {
+                    val colors = listOf(RoyalGold, EmeraldPlayTop, TerracottaRose, Color.White)
+                    for (i in 0 until 28) {
                         val seedX = ((i * 73 + 19) % 100) / 100f
                         val speed = 0.6f + ((i % 4) * 0.25f)
-                        val progress = (particlePhase * speed + (i * 0.13f)) % 1f
-                        val x = size.width * seedX + sin(progress * 6.28f + i) * 14f
+                        val progress = (phase * speed + (i * 0.13f)) % 1f
+                        val x = size.width * seedX + sin(progress * 6.28f + i) * 16f
                         val y = size.height * progress
-                        val radius = 3.5f + (i % 3) * 2.2f
+                        val radius = 3.5f + (i % 3) * 2.4f
                         drawCircle(
-                            color = colors[i % colors.size].copy(alpha = (1f - progress) * 0.65f),
+                            color = colors[i % colors.size].copy(alpha = (1f - progress) * 0.72f),
                             radius = radius,
                             center = Offset(x, y),
                         )
                     }
-                } else if (!isTie) {
+                } else if (!isTie && phase in 0.001f..1.599f) {
                     for (i in 0 until 14) {
                         val seedX = ((i * 67 + 11) % 100) / 100f
-                        val progress = (particlePhase * 0.75f + (i * 0.17f)) % 1f
+                        val progress = (phase * 0.75f + (i * 0.17f)) % 1f
                         val x = size.width * seedX + cos(progress * 3.14f + i) * 6f
                         val y = size.height * progress
                         drawCircle(
-                            color = TerracottaRose.copy(alpha = (1f - progress) * 0.26f),
-                            radius = 3.2f,
+                            color = TerracottaRose.copy(alpha = (1f - progress) * 0.28f),
+                            radius = 3.4f,
                             center = Offset(x, y),
                         )
                     }
@@ -612,16 +1091,24 @@ private fun AnimatedMatchSummaryCard(
                 Surface(
                     shape = CircleShape,
                     color = when {
-                        playerWon -> SaffronGold.copy(alpha = 0.22f)
+                        playerWon -> RoyalGold.copy(alpha = 0.24f)
                         isTie -> PersianTeal.copy(alpha = 0.16f)
-                        else -> TerracottaRose.copy(alpha = 0.14f)
+                        else -> TerracottaRose.copy(alpha = 0.16f)
                     },
+                    border = BorderStroke(
+                        2.dp,
+                        when {
+                            playerWon -> RoyalGold
+                            isTie -> PersianTeal.copy(alpha = 0.5f)
+                            else -> TerracottaRose.copy(alpha = 0.5f)
+                        },
+                    ),
                     modifier = Modifier
-                        .size(66.dp)
+                        .size(72.dp)
                         .graphicsLayer {
                             scaleX = badgePop.value
                             scaleY = badgePop.value
-                            translationY = iconFloat
+                            translationY = iconFloat.value
                         },
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -633,23 +1120,25 @@ private fun AnimatedMatchSummaryCard(
                             },
                             contentDescription = null,
                             tint = when {
-                                playerWon -> SaffronGold
+                                playerWon -> RoyalGoldTop
                                 isTie -> PersianTeal
                                 else -> TerracottaRose
                             },
-                            modifier = Modifier.size(38.dp),
+                            modifier = Modifier.size(40.dp),
                         )
                     }
                 }
                 Text(
                     text = when {
-                        playerWon -> tr("تبریک! شما برنده مسابقه شدید", "Congratulations! You Won the Match")
+                        playerWon -> tr("تبریک! شما پادشاه این مسابقه شدید", "Victory! You Claimed the Crown")
                         isTie -> tr("مسابقه با نتیجه مساوی به پایان رسید!", "Match Ended in a Draw!")
+                        hasMultiStandings -> tr("$winnerName قهرمان این مسابقه شد!", "$winnerName Won This Match!")
                         else -> tr("$summaryOpponent این دست را برد!", "$summaryOpponent Won This Match!")
                     },
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center,
+                    color = if (playerWon) Color.White else MaterialTheme.colorScheme.onSurface,
                 )
                 if (!playerWon && !isTie) {
                     Text(
@@ -659,19 +1148,79 @@ private fun AnimatedMatchSummaryCard(
                         textAlign = TextAlign.Center,
                     )
                 }
-                Text(
-                    text = tr(
-                        "امتیاز کل شما: ${formatNum(animatedPlayerTotal)}  |  $summaryOpponent: ${formatNum(animatedBotTotal)}",
-                        "Your Total: ${formatNum(animatedPlayerTotal)}  |  $summaryOpponent: ${formatNum(animatedBotTotal)}",
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                if (hasMultiStandings) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        sortedStandings.forEachIndexed { idx, p ->
+                            val isMe = p.id == localPlayerId
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (playerWon) {
+                                    Color.White.copy(alpha = if (isMe) 0.22f else 0.12f)
+                                } else {
+                                    MaterialTheme.colorScheme.surface.copy(alpha = if (isMe) 0.92f else 0.65f)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            text = "${formatNum(idx + 1)}.",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (idx == 0) RoyalGoldTop else if (playerWon) Color.White else MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        PlayerAvatarBadge(
+                                            avatar = p.avatar,
+                                            size = 28.dp,
+                                            useOpponentPalette = !isMe,
+                                            photoBase64 = p.photoBase64,
+                                            photoUrl = p.photoUrl,
+                                        )
+                                        Text(
+                                            text = if (isMe) "${p.name} (${tr("شما", "You")})" else p.name,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (playerWon) Color.White else MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                    Text(
+                                        text = tr("${formatNum(p.totalScore)} امتیاز", "${formatNum(p.totalScore)} pts"),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (playerWon) RoyalGoldTop else PersianTeal,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = tr(
+                            "امتیاز کل شما: ${formatNum(animatedPlayerTotal)}  |  $summaryOpponent: ${formatNum(animatedBotTotal)}",
+                            "Your Total: ${formatNum(animatedPlayerTotal)}  |  $summaryOpponent: ${formatNum(animatedBotTotal)}",
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (playerWon) RoyalGoldTop else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
 
                 matchSummary.progressionDelta?.let { delta ->
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                     ) {
                         Text(
                             text = if (delta.winBonusPoints > 0) {
@@ -725,7 +1274,7 @@ private fun AnimatedMatchSummaryCard(
                         delta.newlyUnlockedBadges.forEach { badge ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = SaffronGold.copy(alpha = 0.2f),
+                                color = SaffronGold.copy(alpha = 0.24f),
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -735,7 +1284,7 @@ private fun AnimatedMatchSummaryCard(
                                     Icon(
                                         imageVector = badgeIcon(badge),
                                         contentDescription = null,
-                                        tint = SaffronGold,
+                                        tint = RoyalGoldTop,
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Text(
@@ -745,7 +1294,7 @@ private fun AnimatedMatchSummaryCard(
                                         ),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = if (playerWon) Color.White else MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                             }

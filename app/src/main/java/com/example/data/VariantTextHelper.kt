@@ -1,0 +1,560 @@
+package com.example.data
+
+import com.example.model.Category
+import com.example.model.PERSIAN_ALPHABET
+import com.example.model.PersianTextHelper
+
+/**
+ * Helper utilities for the 5 new gameplay variants:
+ * - ENGLISH: Persian alphabet -> English letter mapping + English word validation
+ * - FINGLISH: Phonetic start check + Finglish -> Persian conversion (WordBank phonetic match + rule-based fallback)
+ * - REVERSE: Input reversal utilities
+ */
+object VariantTextHelper {
+
+    private val persianToEnglishMap: Map<String, String> = mapOf(
+        "ا" to "A",
+        "آ" to "A",
+        "ب" to "B",
+        "پ" to "P",
+        "ت" to "T",
+        "ث" to "S",
+        "ج" to "J",
+        "چ" to "C",
+        "ح" to "H",
+        "خ" to "K",
+        "د" to "D",
+        "ذ" to "Z",
+        "ر" to "R",
+        "ز" to "Z",
+        "ژ" to "J",
+        "س" to "S",
+        "ش" to "S",
+        "ص" to "S",
+        "ض" to "Z",
+        "ط" to "T",
+        "ظ" to "Z",
+        "ع" to "A",
+        "غ" to "G",
+        "ف" to "F",
+        "ق" to "Q",
+        "ک" to "K",
+        "گ" to "G",
+        "ل" to "L",
+        "م" to "M",
+        "ن" to "N",
+        "و" to "V",
+        "ه" to "H",
+        "ی" to "Y",
+    )
+
+    private val persianLetterToFinglishInitials: Map<String, List<String>> = mapOf(
+        "ا" to listOf("a", "e", "o", "i", "u"),
+        "ب" to listOf("b"),
+        "پ" to listOf("p"),
+        "ت" to listOf("t"),
+        "ث" to listOf("s", "th"),
+        "ج" to listOf("j"),
+        "چ" to listOf("ch"),
+        "ح" to listOf("h"),
+        "خ" to listOf("kh", "x"),
+        "د" to listOf("d"),
+        "ذ" to listOf("z"),
+        "ر" to listOf("r"),
+        "ز" to listOf("z"),
+        "ژ" to listOf("zh", "j"),
+        "س" to listOf("s", "c"),
+        "ش" to listOf("sh"),
+        "ص" to listOf("s"),
+        "ض" to listOf("z", "d"),
+        "ط" to listOf("t"),
+        "ظ" to listOf("z"),
+        "ع" to listOf("a", "e", "o", "i", "u"),
+        "غ" to listOf("gh", "q", "g"),
+        "ف" to listOf("f", "ph"),
+        "ق" to listOf("gh", "q", "g"),
+        "ک" to listOf("k", "c"),
+        "گ" to listOf("g"),
+        "ل" to listOf("l"),
+        "م" to listOf("m"),
+        "ن" to listOf("n"),
+        "و" to listOf("v", "w", "o", "u"),
+        "ه" to listOf("h", "a", "e"),
+        "ی" to listOf("y", "i", "e"),
+    )
+
+    private val repeatedCharRegex = Regex("^(.)\\1+$")
+    private val latinLettersOnlyRegex = Regex("^[A-Za-z][A-Za-z0-9\\s'&.-]*$")
+    private val nonLatinAlnumRegex = Regex("[^a-z]")
+
+    fun persianToEnglishLetter(persianLetter: String): String {
+        val trimmed = persianLetter.trim()
+        persianToEnglishMap[trimmed]?.let { return it }
+        val norm = PersianTextHelper.normalize(trimmed)
+        val matched = PERSIAN_ALPHABET.firstOrNull { PersianTextHelper.normalize(it) == norm }
+        return if (matched != null) persianToEnglishMap[matched] ?: "A" else "A"
+    }
+
+    fun normalizeEnglish(input: String): String {
+        return input.trim()
+            .lowercase()
+            .replace(nonLatinAlnumRegex, "")
+    }
+
+    fun startsWithEnglishLetter(input: String, englishLetter: String): Boolean {
+        val cleaned = normalizeEnglish(input)
+        val target = englishLetter.trim().lowercase().take(1)
+        if (cleaned.isEmpty() || target.isEmpty()) return false
+        return cleaned.startsWith(target)
+    }
+
+    fun isPlausibleEnglishWord(input: String, englishLetter: String): Boolean {
+        val trimmed = input.trim()
+        if (!latinLettersOnlyRegex.matches(trimmed)) return false
+        val cleaned = normalizeEnglish(trimmed)
+        if (cleaned.length < 2) return false
+        if (!startsWithEnglishLetter(trimmed, englishLetter)) return false
+        if (repeatedCharRegex.matches(cleaned)) return false
+        return true
+    }
+
+    fun isFinglishInput(input: String): Boolean {
+        val trimmed = input.trim()
+        if (!latinLettersOnlyRegex.matches(trimmed)) return false
+        return normalizeEnglish(trimmed).length >= 2
+    }
+
+    fun finglishStartsWithPersianLetter(input: String, persianLetter: String): Boolean {
+        if (!isFinglishInput(input)) return false
+        val cleaned = normalizeEnglish(input)
+        if (cleaned.isEmpty()) return false
+        val normTarget = PersianTextHelper.normalize(persianLetter)
+        val canonical = PERSIAN_ALPHABET.firstOrNull { PersianTextHelper.normalize(it) == normTarget } ?: normTarget
+
+        // Prevent digraph collisions like "shiraz" matching "س" instead of "ش"
+        when (canonical) {
+            "س", "ص", "ث" -> if (cleaned.startsWith("sh")) return false
+            "ک" -> if (cleaned.startsWith("kh") || cleaned.startsWith("ch")) return false
+            "گ" -> if (cleaned.startsWith("gh")) return false
+            "ز", "ذ", "ض", "ظ" -> if (cleaned.startsWith("zh")) return false
+        }
+
+        val prefixes = persianLetterToFinglishInitials[canonical].orEmpty()
+        return prefixes.any { cleaned.startsWith(it) }
+    }
+
+    fun isPlausibleFinglishWord(input: String, persianLetter: String): Boolean {
+        if (!finglishStartsWithPersianLetter(input, persianLetter)) return false
+        val cleaned = normalizeEnglish(input)
+        if (cleaned.length < 2) return false
+        if (repeatedCharRegex.matches(cleaned)) return false
+        return true
+    }
+
+    /**
+     * Converts a Finglish answer into Persian script at round end.
+     * Step 1: Checks phonetic similarity against authentic WordBank entries for [targetLetter] (+ [category]).
+     * Step 2: Falls back to rule-based Finglish -> Persian transliteration preserving [targetLetter] at start.
+     */
+    fun finglishToPersian(
+        input: String,
+        targetLetter: String,
+        category: Category? = null,
+    ): String {
+        val trimmed = input.trim()
+        if (trimmed.isEmpty()) return ""
+        val cleanedLatin = normalizeEnglish(trimmed)
+        if (cleanedLatin.isEmpty()) return trimmed
+
+        // 1. Phonetic lookup against WordBank entries for this letter & category
+        val candidates = buildList {
+            if (category != null) {
+                addAll(WordBank.getEntries(targetLetter, category))
+            }
+            Category.entries.forEach { cat ->
+                if (cat != category) {
+                    addAll(WordBank.getEntries(targetLetter, cat))
+                }
+            }
+        }
+        if (candidates.isNotEmpty()) {
+            val inputSkel = finglishSkeleton(cleanedLatin)
+            val inputCons = stripSkeletonVowels(inputSkel)
+            var bestMatch: String? = null
+            var bestScore = Int.MAX_VALUE
+
+            for (word in candidates) {
+                val wordSkel = persianSkeleton(word)
+                val wordCons = stripSkeletonVowels(wordSkel)
+                if (wordSkel == inputSkel) {
+                    return word
+                }
+                if (wordCons.isNotEmpty() && wordCons == inputCons) {
+                    val dist = levenshtein(inputSkel, wordSkel)
+                    if (dist < bestScore) {
+                        bestScore = dist
+                        bestMatch = word
+                    }
+                } else {
+                    val maxLen = maxOf(inputCons.length, wordCons.length)
+                    if (maxLen >= 3) {
+                        val distCons = levenshtein(inputCons, wordCons)
+                        if (distCons <= 1) {
+                            val totalDist = distCons * 3 + levenshtein(inputSkel, wordSkel)
+                            if (totalDist < bestScore && totalDist <= 4) {
+                                bestScore = totalDist
+                                bestMatch = word
+                            }
+                        }
+                    }
+                }
+            }
+            if (bestMatch != null && bestScore <= 4) {
+                return bestMatch
+            }
+        }
+
+        // 2. Rule-based transliteration fallback
+        return transliterateFinglishRuleBased(trimmed, targetLetter)
+    }
+
+    /**
+     * Free-form Finglish -> Persian converter used in Guide converter & general words
+     * without requiring the user to pre-select a target Persian letter.
+     */
+    fun finglishToPersianAnyLetter(input: String): String {
+        val trimmed = input.trim()
+        if (trimmed.isEmpty()) return ""
+        val cleanedLatin = normalizeEnglish(trimmed)
+        if (cleanedLatin.isEmpty()) return trimmed
+
+        val matchingLetters = PERSIAN_ALPHABET.filter { letter ->
+            finglishStartsWithPersianLetter(trimmed, letter)
+        }
+        val inputSkel = finglishSkeleton(cleanedLatin)
+        val inputCons = stripSkeletonVowels(inputSkel)
+
+        var bestMatch: String? = null
+        var bestScore = Int.MAX_VALUE
+        for (letter in matchingLetters) {
+            for (cat in Category.entries) {
+                for (word in WordBank.getEntries(letter, cat)) {
+                    val wordSkel = persianSkeleton(word)
+                    if (wordSkel == inputSkel) return word
+                    val wordCons = stripSkeletonVowels(wordSkel)
+                    if (wordCons.isNotEmpty() && wordCons == inputCons) {
+                        val dist = levenshtein(inputSkel, wordSkel)
+                        if (dist < bestScore) {
+                            bestScore = dist
+                            bestMatch = word
+                        }
+                    }
+                }
+            }
+        }
+        if (bestMatch != null && bestScore <= 3) {
+            return bestMatch
+        }
+        val preferred = matchingLetters.firstOrNull() ?: ""
+        return transliterateFinglishRuleBased(trimmed, preferred)
+    }
+
+    fun reverseText(input: String): String = input.trim().reversed()
+
+    fun persianToFinglish(persian: String): String {
+        val trimmed = persian.trim()
+        if (trimmed.isEmpty()) return ""
+        val sb = StringBuilder()
+        for (i in trimmed.indices) {
+            val ch = trimmed[i]
+            val atStart = i == 0 || trimmed[i - 1] == ' ' || trimmed[i - 1] == '\u200C'
+            sb.append(
+                when (ch) {
+                    'آ' -> "a"
+                    'ا', 'أ', 'إ' -> if (atStart) "a" else "a"
+                    'ب' -> "b"
+                    'پ' -> "p"
+                    'ت', 'ط' -> "t"
+                    'ث', 'س', 'ص' -> "s"
+                    'ج' -> "j"
+                    'چ' -> "ch"
+                    'ح', 'ه', 'ة', 'ۀ' -> if (i == trimmed.lastIndex || trimmed.getOrNull(i + 1) == ' ') "eh" else "h"
+                    'خ' -> "kh"
+                    'د' -> "d"
+                    'ذ', 'ز', 'ض', 'ظ' -> "z"
+                    'ر' -> "r"
+                    'ژ' -> "zh"
+                    'ش' -> "sh"
+                    'ع' -> if (atStart) "a" else ""
+                    'غ', 'ق' -> "gh"
+                    'ف' -> "f"
+                    'ک', 'ك' -> "k"
+                    'گ' -> "g"
+                    'ل' -> "l"
+                    'م' -> "m"
+                    'ن' -> "n"
+                    'و' -> if (atStart) "v" else "o"
+                    'ی', 'ي', 'ى', 'ئ' -> if (atStart) "y" else "i"
+                    '\u200C', ' ' -> " "
+                    else -> if (ch in 'a'..'z' || ch in 'A'..'Z') ch.lowercase() else ""
+                }
+            )
+        }
+        return sb.toString().replace(Regex("\\s+"), " ").trim()
+    }
+
+    private fun transliterateFinglishRuleBased(raw: String, targetLetter: String): String {
+        val words = raw.trim().lowercase().split(Regex("[\\s-]+")).filter { it.isNotBlank() }
+        if (words.isEmpty()) return ""
+        val normTarget = PersianTextHelper.normalize(targetLetter)
+        val canonicalTarget = PERSIAN_ALPHABET.firstOrNull { PersianTextHelper.normalize(it) == normTarget } ?: targetLetter
+
+        return words.mapIndexed { wordIndex, word ->
+            transliterateSingleFinglishWord(
+                word = word,
+                preferredInitial = if (wordIndex == 0) canonicalTarget else null,
+            )
+        }.joinToString(" ")
+    }
+
+    private fun transliterateSingleFinglishWord(word: String, preferredInitial: String?): String {
+        val clean = word.replace(nonLatinAlnumRegex, "")
+        if (clean.isEmpty()) return ""
+        val out = StringBuilder()
+        var i = 0
+
+        // Respect target Persian letter on word 0 start when phonetically compatible
+        if (preferredInitial != null) {
+            val handledPrefixLen = when {
+                preferredInitial == "ع" && clean.first() in "aeoiu" -> {
+                    out.append("ع")
+                    1
+                }
+                preferredInitial == "ح" && clean.startsWith("h") -> {
+                    out.append("ح")
+                    1
+                }
+                preferredInitial == "ث" && (clean.startsWith("th") || clean.startsWith("s")) -> {
+                    out.append("ث")
+                    if (clean.startsWith("th")) 2 else 1
+                }
+                preferredInitial == "ص" && clean.startsWith("s") -> {
+                    out.append("ص")
+                    1
+                }
+                preferredInitial == "ط" && clean.startsWith("t") -> {
+                    out.append("ط")
+                    1
+                }
+                preferredInitial in listOf("ذ", "ض", "ظ") && clean.startsWith("z") -> {
+                    out.append(preferredInitial)
+                    1
+                }
+                preferredInitial == "ق" && (clean.startsWith("gh") || clean.startsWith("q")) -> {
+                    out.append("ق")
+                    if (clean.startsWith("gh")) 2 else 1
+                }
+                preferredInitial == "غ" && (clean.startsWith("gh") || clean.startsWith("q")) -> {
+                    out.append("غ")
+                    if (clean.startsWith("gh")) 2 else 1
+                }
+                preferredInitial == "ژ" && (clean.startsWith("zh") || clean.startsWith("j")) -> {
+                    out.append("ژ")
+                    if (clean.startsWith("zh")) 2 else 1
+                }
+                preferredInitial == "خ" && (clean.startsWith("kh") || clean.startsWith("x")) -> {
+                    out.append("خ")
+                    if (clean.startsWith("kh")) 2 else 1
+                }
+                preferredInitial == "چ" && clean.startsWith("ch") -> {
+                    out.append("چ")
+                    2
+                }
+                preferredInitial == "ش" && clean.startsWith("sh") -> {
+                    out.append("ش")
+                    2
+                }
+                preferredInitial == "و" && clean.startsWith("v") -> {
+                    out.append("و")
+                    1
+                }
+                else -> 0
+            }
+            i += handledPrefixLen
+        }
+
+        while (i < clean.length) {
+            val rest = clean.substring(i)
+            val atStart = i == 0
+            val atEnd = i == clean.lastIndex
+            when {
+                rest.startsWith("sh") -> { out.append('ش'); i += 2 }
+                rest.startsWith("ch") -> { out.append('چ'); i += 2 }
+                rest.startsWith("kh") -> { out.append('خ'); i += 2 }
+                rest.startsWith("gh") -> { out.append('غ'); i += 2 }
+                rest.startsWith("zh") -> { out.append('ژ'); i += 2 }
+                rest.startsWith("ph") -> { out.append('ف'); i += 2 }
+                rest.startsWith("th") -> { out.append('ث'); i += 2 }
+                rest.startsWith("aa") -> { out.append(if (atStart) 'آ' else 'ا'); i += 2 }
+                rest.startsWith("ee") || rest.startsWith("ei") || rest.startsWith("ey") -> { out.append('ی'); i += 2 }
+                rest.startsWith("oo") || rest.startsWith("ou") -> {
+                    if (atStart) out.append("او") else out.append('و')
+                    i += 2
+                }
+                rest.startsWith("eh") && i + 2 == clean.length -> { out.append('ه'); i += 2 }
+                else -> {
+                    val ch = clean[i]
+                    val mapped = when (ch) {
+                        'a' -> when {
+                            atStart -> "ا"
+                            atEnd -> "ا"
+                            else -> "ا"
+                        }
+                        'e' -> when {
+                            atStart -> "ا"
+                            atEnd -> "ه"
+                            else -> ""
+                        }
+                        'o' -> when {
+                            atStart -> "ا"
+                            atEnd -> "و"
+                            else -> ""
+                        }
+                        'u' -> if (atStart) "او" else "و"
+                        'i' -> if (atStart) "ای" else "ی"
+                        'y' -> "ی"
+                        'b' -> "ب"
+                        'p' -> "پ"
+                        't' -> "ت"
+                        'j' -> "ج"
+                        'd' -> "د"
+                        'r' -> "ر"
+                        'z' -> "ز"
+                        's' -> "س"
+                        'f' -> "ف"
+                        'q' -> "ق"
+                        'k' -> "ک"
+                        'c' -> if (clean.getOrNull(i + 1) in listOf('e', 'i', 'y')) "س" else "ک"
+                        'g' -> "گ"
+                        'l' -> "ل"
+                        'm' -> "م"
+                        'n' -> "ن"
+                        'v', 'w' -> "و"
+                        'h' -> "ه"
+                        'x' -> "خ"
+                        else -> ""
+                    }
+                    // Collapse accidental double identical Persian consonants from English doubled letters (e.g. "mm" -> "م")
+                    if (mapped.length == 1 && out.isNotEmpty() && out.last() == mapped[0] && ch !in "aeoiu") {
+                        // Skip duplicate consonant
+                    } else {
+                        out.append(mapped)
+                    }
+                    i += 1
+                }
+            }
+        }
+        return out.toString().ifEmpty { word }
+    }
+
+    private fun finglishSkeleton(latin: String): String {
+        val s = latin.lowercase().replace(nonLatinAlnumRegex, "")
+        val sb = StringBuilder()
+        var i = 0
+        while (i < s.length) {
+            val rest = s.substring(i)
+            when {
+                rest.startsWith("sh") -> { sb.append('$'); i += 2 }
+                rest.startsWith("ch") -> { sb.append('C'); i += 2 }
+                rest.startsWith("kh") -> { sb.append('X'); i += 2 }
+                rest.startsWith("gh") -> { sb.append('Q'); i += 2 }
+                rest.startsWith("zh") -> { sb.append('Z'); i += 2 }
+                rest.startsWith("ph") -> { sb.append('f'); i += 2 }
+                rest.startsWith("th") -> { sb.append('s'); i += 2 }
+                rest.startsWith("aa") -> { sb.append('A'); i += 2 }
+                rest.startsWith("oo") || rest.startsWith("ou") -> { sb.append('u'); i += 2 }
+                rest.startsWith("ee") || rest.startsWith("ei") || rest.startsWith("ey") -> { sb.append('i'); i += 2 }
+                rest.startsWith("eh") && i + 2 == s.length -> { sb.append('h'); i += 2 }
+                else -> {
+                    val ch = s[i]
+                    val tok = when (ch) {
+                        'a' -> if (i == 0 || i == s.lastIndex) 'A' else 'a'
+                        'e', 'o' -> 'o'
+                        'i', 'y' -> 'i'
+                        'u' -> 'u'
+                        'v', 'w' -> 'v'
+                        'q' -> 'Q'
+                        'c' -> 'k'
+                        'x' -> 'X'
+                        else -> ch
+                    }
+                    if (sb.isEmpty() || sb.last() != tok) sb.append(tok)
+                    i += 1
+                }
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun persianSkeleton(persian: String): String {
+        val norm = PersianTextHelper.normalize(persian)
+        val sb = StringBuilder()
+        for ((idx, ch) in norm.withIndex()) {
+            val tok = when (ch) {
+                'ا' -> 'A'
+                'ب' -> 'b'
+                'پ' -> 'p'
+                'ت', 'ط' -> 't'
+                'ث', 'س', 'ص' -> 's'
+                'ج' -> 'j'
+                'چ' -> 'C'
+                'ح', 'ه' -> 'h'
+                'خ' -> 'X'
+                'د' -> 'd'
+                'ذ', 'ز', 'ض', 'ظ' -> 'z'
+                'ر' -> 'r'
+                'ژ' -> 'Z'
+                'ش' -> '$'
+                'ع' -> if (idx == 0) 'A' else 'a'
+                'غ', 'ق' -> 'Q'
+                'ف' -> 'f'
+                'ک' -> 'k'
+                'گ' -> 'g'
+                'ل' -> 'l'
+                'م' -> 'm'
+                'ن' -> 'n'
+                'و' -> 'u'
+                'ی' -> 'i'
+                else -> ch
+            }
+            if (sb.isEmpty() || sb.last() != tok) sb.append(tok)
+        }
+        return sb.toString()
+    }
+
+    private fun stripSkeletonVowels(skel: String): String {
+        return skel.filterNot { it in charArrayOf('a', 'o', 'A') }
+            .replace('u', 'v')
+    }
+
+    private fun levenshtein(a: String, b: String): Int {
+        if (a == b) return 0
+        if (a.isEmpty()) return b.length
+        if (b.isEmpty()) return a.length
+        val prev = IntArray(b.length + 1) { it }
+        val curr = IntArray(b.length + 1)
+        for (i in 1..a.length) {
+            curr[0] = i
+            for (j in 1..b.length) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                curr[j] = minOf(
+                    curr[j - 1] + 1,
+                    prev[j] + 1,
+                    prev[j - 1] + cost,
+                )
+            }
+            for (j in 0..b.length) prev[j] = curr[j]
+        }
+        return prev[b.length]
+    }
+}

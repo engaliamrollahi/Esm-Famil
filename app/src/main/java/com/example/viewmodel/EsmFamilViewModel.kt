@@ -2,10 +2,13 @@ package com.example.viewmodel
 
 import android.app.Activity
 import android.app.Application
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.audio.SoundManager
+import com.example.data.ProfilePhotoHelper
 import com.example.data.RoundEvaluator
 import com.example.data.SettingsRepository
 import com.example.games.PlayGamesManager
@@ -22,23 +25,36 @@ import com.example.model.Category
 import com.example.model.DiscoveredPeer
 import com.example.model.GameMode
 import com.example.model.GameSettings
+import com.example.model.GameVariant
 import com.example.model.LetterPickMode
 import com.example.model.LocalConnectionStatus
 import com.example.model.LocalLobbyState
 import com.example.model.LocalRole
 import com.example.model.LocalTransportType
 import com.example.model.MatchSummary
+import com.example.model.MultiplayerParticipant
 import com.example.model.MusicTrack
+import com.example.model.OnlineLobbyState
+import com.example.model.OnlineRoomStatus
 import com.example.model.PERSIAN_ALPHABET
 import com.example.model.POPULAR_LETTERS
 import com.example.model.PersianTextHelper
 import com.example.model.PlayerAvatar
+import com.example.model.REFEREE_AUTO
+import com.example.model.REFEREE_SELF
 import com.example.model.RoundResult
 import com.example.model.SoundEffectPack
 import com.example.model.ThemeMode
+import com.example.network.LocalProfileSnapshot
 import com.example.network.LocalSyncManager
 import com.example.network.SyncMessage
+import com.example.online.FirebaseAuthHelper
+import com.example.online.GoogleSignInOutcome
+import com.example.online.OnlinePlayerEntryDoc
+import com.example.online.OnlineRoomDoc
+import com.example.online.OnlineRoomRepository
 import com.example.ui.localization.tr
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,15 +62,19 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class EsmFamilViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = SettingsRepository(application)
     val soundManager = SoundManager(application)
     private val playGamesManager = PlayGamesManager()
+    private val authHelper: FirebaseAuthHelper by lazy { FirebaseAuthHelper(getApplication()) }
+    private val onlineRepository: OnlineRoomRepository by lazy { OnlineRoomRepository(getApplication()) }
 
     val settings: StateFlow<GameSettings> = repository.settingsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, GameSettings())
@@ -83,11 +103,19 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         scope = viewModelScope,
         localProfileProvider = {
             val currentStats = stats.value
-            currentStats.playerName to currentStats.avatar
+            LocalProfileSnapshot(
+                playerName = currentStats.playerName,
+                avatar = currentStats.avatar,
+                photoBase64 = currentStats.customPhotoBase64,
+                photoUrl = currentStats.googlePhotoUrl,
+            )
         },
     )
 
     val localLobbyState: StateFlow<LocalLobbyState> = localSyncManager.lobbyState
+
+    private val _onlineLobbyState = MutableStateFlow(OnlineLobbyState())
+    val onlineLobbyState: StateFlow<OnlineLobbyState> = _onlineLobbyState.asStateFlow()
 
     private val _selectedGameMode = MutableStateFlow(GameMode.AI)
     val selectedGameMode: StateFlow<GameMode> = _selectedGameMode.asStateFlow()
@@ -108,17 +136,30 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     val syncNotice: StateFlow<String?> = _syncNotice.asStateFlow()
 
     private var timerJob: Job? = null
+    private var localGraceJob: Job? = null
+    private var onlineGraceJob: Job? = null
+    private var onlineObserverJob: Job? = null
+    private var lastObservedOnlineRoom: OnlineRoomDoc? = null
+
     private var matchStatsRecorded = false
     private var activeMatchTotalRounds = 3
 
     // Local multiplayer synchronization buffers keyed by round number
     private var pendingLocalRound: ActiveRoundState? = null
-    private val pendingRemoteAnswers = mutableMapOf<Int, Map<Category, String>>()
+    private val pendingLocalSubmissionsByRound = mutableMapOf<Int, MutableMap<String, Map<Category, String>>>()
+    private val completedLocalSubmissionsByRound = mutableMapOf<Int, Map<String, Map<Category, String>>>()
+    private val completedLocalParticipantsByRound = mutableMapOf<Int, List<MultiplayerParticipant>>()
+    private val localVerdictsByRound = mutableMapOf<Int, MutableMap<String, Boolean>>()
+    private var localLastStopNoticeRound = -1
+
+    // Online tracking buffers
+    private var onlineLastStopNoticeRound = -1
+    private var onlineTransitionedResultRound = -1
 
     init {
         viewModelScope.launch {
             settings.collect { current ->
-                soundManager.isSoundEnabled = current.soundEnabled
+                soundManager.setSoundEnabled(current.soundEnabled)
                 soundManager.setSoundEffectPack(current.soundEffectPack)
                 soundManager.setMusicTrack(current.musicTrack)
                 soundManager.setMusicEnabled(current.musicEnabled)
@@ -129,14 +170,258 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 handleIncomingSyncMessage(message)
             }
         }
+        viewModelScope.launch {
+            val savedStats = repository.statsFlow.first()
+            if (savedStats.googleUid.isNotBlank()) {
+                restoreFirebaseGoogleSession()
+            }
+        }
+    }
+
+    private suspend fun restoreFirebaseGoogleSession() {
+        val currentUser = authHelper.currentSignedInProfile()
+        if (currentUser != null) {
+            repository.updateGoogleAccount(
+                uid = currentUser.uid,
+                displayName = currentUser.displayName,
+                email = currentUser.email,
+                photoUrl = currentUser.photoUrl,
+            )
+            _onlineLobbyState.update {
+                it.copy(
+                    isSignedIn = true,
+                    uid = currentUser.uid,
+                    email = currentUser.email,
+                    displayName = currentUser.displayName,
+                    photoUrl = currentUser.photoUrl,
+                )
+            }
+            val currentStats = stats.value
+            onlineRepository.syncUserProfile(
+                uid = currentUser.uid,
+                displayName = currentStats.playerName.ifBlank { currentUser.displayName },
+                email = currentUser.email,
+                photoUrl = currentUser.photoUrl,
+                customPhotoBase64 = currentStats.customPhotoBase64,
+                avatar = currentStats.avatar,
+                totalWins = currentStats.totalWins,
+                totalCareerScore = currentStats.totalCareerScore,
+            )
+        }
     }
 
     fun clearSyncNotice() {
         _syncNotice.value = null
     }
 
-    fun checkPlayGamesAuth(activity: Activity) {
-        playGamesManager.checkSignInStatus(activity, settings.value.language)
+    // --- Google Sign-In & Profile Photo Management ---
+
+    fun signInWithGoogle(activityContext: Context, applyProfileFromGoogle: Boolean = false) {
+        soundManager.playTap()
+        _onlineLobbyState.update { it.copy(isAuthenticating = true, errorMessage = null) }
+        viewModelScope.launch {
+            when (val outcome = authHelper.signInWithGoogle(activityContext)) {
+                is GoogleSignInOutcome.Success -> {
+                    val p = outcome.profile
+                    if (applyProfileFromGoogle) {
+                        repository.applyGoogleProfileOverwrite(
+                            uid = p.uid,
+                            displayName = p.displayName,
+                            email = p.email,
+                            photoUrl = p.photoUrl,
+                        )
+                    } else {
+                        repository.updateGoogleAccount(
+                            uid = p.uid,
+                            displayName = p.displayName,
+                            email = p.email,
+                            photoUrl = p.photoUrl,
+                        )
+                    }
+                    _onlineLobbyState.update {
+                        it.copy(
+                            isSignedIn = true,
+                            isAuthenticating = false,
+                            uid = p.uid,
+                            email = p.email,
+                            displayName = p.displayName,
+                            photoUrl = p.photoUrl,
+                            errorMessage = null,
+                        )
+                    }
+                    val latestStats = stats.value
+                    onlineRepository.syncUserProfile(
+                        uid = p.uid,
+                        displayName = if (applyProfileFromGoogle && p.displayName.isNotBlank()) p.displayName else latestStats.playerName,
+                        email = p.email,
+                        photoUrl = p.photoUrl,
+                        customPhotoBase64 = latestStats.customPhotoBase64,
+                        avatar = latestStats.avatar,
+                        totalWins = latestStats.totalWins,
+                        totalCareerScore = latestStats.totalCareerScore,
+                    )
+                    localSyncManager.refreshLocalProfileInRoster()
+                    syncOnlineRoomEntryIfJoined()
+                    _syncNotice.value = tr(
+                        settings.value.language,
+                        "ورود با حساب گوگل با موفقیت انجام شد.",
+                        "Signed in with Google successfully.",
+                    )
+                }
+                is GoogleSignInOutcome.Cancelled -> {
+                    _onlineLobbyState.update { it.copy(isAuthenticating = false) }
+                }
+                is GoogleSignInOutcome.Error -> {
+                    _onlineLobbyState.update {
+                        it.copy(isAuthenticating = false, errorMessage = outcome.message)
+                    }
+                    _syncNotice.value = outcome.message
+                }
+            }
+        }
+    }
+
+    fun applyGoogleProfileDetails() {
+        soundManager.playTap()
+        val current = stats.value
+        val online = _onlineLobbyState.value
+        val firebaseUser = authHelper.currentSignedInProfile()
+        if (!current.isGoogleSignedIn && !online.isSignedIn && firebaseUser == null) return
+        viewModelScope.launch {
+            val uid = online.uid.ifBlank { current.googleUid.ifBlank { firebaseUser?.uid.orEmpty() } }
+            val name = online.displayName.ifBlank { firebaseUser?.displayName.orEmpty() }.ifBlank { current.playerName }
+            val email = online.email.ifBlank { current.googleEmail.ifBlank { firebaseUser?.email.orEmpty() } }
+            val photoUrl = firebaseUser?.photoUrl?.takeIf { it.isNotBlank() }
+                ?: online.photoUrl.ifBlank { current.googlePhotoUrl }
+            repository.applyGoogleProfileOverwrite(uid, name, email, photoUrl)
+            if (photoUrl.isNotBlank()) {
+                repository.updateCustomPhoto("")
+            }
+            val latest = stats.value
+            if (uid.isNotBlank()) {
+                onlineRepository.syncUserProfile(
+                    uid = uid,
+                    displayName = name,
+                    email = email,
+                    photoUrl = photoUrl,
+                    customPhotoBase64 = latest.customPhotoBase64,
+                    avatar = latest.avatar,
+                    totalWins = latest.totalWins,
+                    totalCareerScore = latest.totalCareerScore,
+                )
+            }
+            localSyncManager.refreshLocalProfileInRoster()
+            syncOnlineRoomEntryIfJoined()
+            _syncNotice.value = tr(
+                settings.value.language,
+                "نام و عکس حساب گوگل روی پروفایل اعمال شد.",
+                "Google name and photo applied to profile.",
+            )
+        }
+    }
+
+    fun signOutGoogle() {
+        soundManager.playTap()
+        viewModelScope.launch {
+            val roomCode = _onlineLobbyState.value.roomCode
+            val uid = _onlineLobbyState.value.uid
+            if (roomCode.isNotBlank() && uid.isNotBlank()) {
+                onlineObserverJob?.cancel()
+                onlineRepository.leaveRoom(roomCode, uid)
+            }
+            authHelper.signOut()
+            repository.clearGoogleAccount()
+            _onlineLobbyState.value = OnlineLobbyState()
+            if (_activeRound.value?.gameMode == GameMode.ONLINE || _currentRoundResult.value?.gameMode == GameMode.ONLINE) {
+                abandonActiveGame()
+            }
+            _syncNotice.value = tr(
+                settings.value.language,
+                "از حساب گوگل خارج شدید.",
+                "Signed out of Google.",
+            )
+        }
+    }
+
+    fun savePickedPhoto(uri: Uri) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            val encoded = withContext(Dispatchers.IO) {
+                ProfilePhotoHelper.encodePickedPhotoToBase64(getApplication(), uri)
+            }
+            if (encoded.isNullOrBlank()) {
+                _syncNotice.value = tr(
+                    settings.value.language,
+                    "خطا در پردازش تصویر انتخابی.",
+                    "Could not process selected photo.",
+                )
+                return@launch
+            }
+            repository.updateCustomPhoto(encoded)
+            val latest = stats.value
+            if (latest.isGoogleSignedIn) {
+                onlineRepository.syncUserProfile(
+                    uid = latest.googleUid,
+                    displayName = latest.playerName,
+                    email = latest.googleEmail,
+                    photoUrl = latest.googlePhotoUrl,
+                    customPhotoBase64 = encoded,
+                    avatar = latest.avatar,
+                    totalWins = latest.totalWins,
+                    totalCareerScore = latest.totalCareerScore,
+                )
+            }
+            localSyncManager.refreshLocalProfileInRoster()
+            syncOnlineRoomEntryIfJoined()
+            _syncNotice.value = tr(
+                settings.value.language,
+                "عکس پروفایل ذخیره شد و در بازی شبکه و آنلاین نمایش داده می‌شود.",
+                "Profile photo saved and synced to LAN & Online games.",
+            )
+        }
+    }
+
+    fun clearCustomPhoto() {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateCustomPhoto("")
+            val latest = stats.value
+            if (latest.isGoogleSignedIn) {
+                onlineRepository.syncUserProfile(
+                    uid = latest.googleUid,
+                    displayName = latest.playerName,
+                    email = latest.googleEmail,
+                    photoUrl = latest.googlePhotoUrl,
+                    customPhotoBase64 = "",
+                    avatar = latest.avatar,
+                    totalWins = latest.totalWins,
+                    totalCareerScore = latest.totalCareerScore,
+                )
+            }
+            localSyncManager.refreshLocalProfileInRoster()
+            syncOnlineRoomEntryIfJoined()
+        }
+    }
+
+    private suspend fun syncOnlineRoomEntryIfJoined() {
+        val online = _onlineLobbyState.value
+        val room = lastObservedOnlineRoom ?: return
+        if (online.roomCode.isBlank() || online.uid.isBlank() || room.status == "finished") return
+        val existingEntry = room.players[online.uid] ?: return
+        val latest = stats.value
+        val updated = existingEntry.copy(
+            name = latest.playerName.take(40).ifBlank { "بازیکن" },
+            avatarId = latest.avatar.name,
+            photoUrl = latest.googlePhotoUrl,
+            customPhotoBase64 = latest.customPhotoBase64,
+        )
+        onlineRepository.updateOwnPlayerProfile(online.roomCode, updated)
+    }
+
+    // --- Play Games ---
+
+    fun checkPlayGamesAuth(activity: Activity, force: Boolean = false) {
+        playGamesManager.checkSignInStatus(activity, settings.value.language, force = force)
     }
 
     fun signInPlayGames(activity: Activity) {
@@ -171,10 +456,79 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         playGamesManager.clearStatusMessage()
     }
 
+    // --- Mode, Variant & Referee Config ---
+
     fun setGameMode(mode: GameMode) {
         soundManager.playTap()
         _selectedGameMode.value = mode
     }
+
+    fun setGameVariant(variant: GameVariant) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(gameVariant = variant) }
+            syncOnlineConfigIfHost(variantOverride = variant)
+        }
+    }
+
+    fun setSoloRefereeChoice(choice: String) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(soloRefereeChoice = choice) }
+        }
+    }
+
+    fun setLocalReferee(playerId: String) {
+        soundManager.playTap()
+        localSyncManager.setSelectedReferee(playerId)
+    }
+
+    fun setOnlineReferee(playerId: String) {
+        soundManager.playTap()
+        val online = _onlineLobbyState.value
+        val room = lastObservedOnlineRoom ?: return
+        if (online.role != LocalRole.HOST || online.roomCode.isBlank()) return
+        val normalized = if (playerId == REFEREE_AUTO || playerId in room.memberUids) playerId else REFEREE_AUTO
+        val refereeName = if (normalized == REFEREE_AUTO) {
+            ""
+        } else {
+            room.players[normalized]?.name ?: ""
+        }
+        viewModelScope.launch {
+            onlineRepository.updateRoomConfig(
+                roomCode = online.roomCode,
+                variant = settings.value.gameVariant,
+                totalRounds = settings.value.roundsCount,
+                timerSeconds = effectiveDurationForVariant(settings.value, settings.value.gameVariant),
+                selectedRefereeId = normalized,
+                refereeName = refereeName,
+            )
+        }
+    }
+
+    private suspend fun syncOnlineConfigIfHost(
+        variantOverride: GameVariant? = null,
+        roundsOverride: Int? = null,
+        timerOverride: Int? = null,
+    ) {
+        val online = _onlineLobbyState.value
+        val room = lastObservedOnlineRoom ?: return
+        if (online.role != LocalRole.HOST || online.roomCode.isBlank() || room.status != "waiting") return
+        val s = settings.value
+        val variant = variantOverride ?: s.gameVariant
+        val rounds = roundsOverride ?: s.roundsCount
+        val timer = timerOverride ?: effectiveDurationForVariant(s, variant)
+        onlineRepository.updateRoomConfig(
+            roomCode = online.roomCode,
+            variant = variant,
+            totalRounds = rounds,
+            timerSeconds = timer,
+            selectedRefereeId = online.selectedRefereeId,
+            refereeName = online.refereeName,
+        )
+    }
+
+    // --- Local Network Lobby Actions ---
 
     fun setLocalTransport(transport: LocalTransportType) {
         soundManager.playTap()
@@ -211,9 +565,485 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         localSyncManager.disconnect()
     }
 
+    // --- Cloud Online Room Actions ---
+
+    fun createOnlineRoom() {
+        soundManager.playTap()
+        val auth = authHelper.currentSignedInProfile()
+        if (auth == null) {
+            _onlineLobbyState.update {
+                it.copy(errorMessage = "برای ساخت اتاق آنلاین ابتدا با گوگل وارد شوید.")
+            }
+            return
+        }
+        val currentStats = stats.value
+        val currentSettings = settings.value
+        val roomCode = OnlineRoomRepository.generateRoomCode()
+        val hostEntry = OnlinePlayerEntryDoc(
+            uid = auth.uid,
+            name = currentStats.playerName.ifBlank { auth.displayName.ifBlank { "بازیکن" } }.take(40),
+            avatarId = currentStats.avatar.name,
+            photoUrl = currentStats.googlePhotoUrl.ifBlank { auth.photoUrl },
+            customPhotoBase64 = currentStats.customPhotoBase64,
+        )
+        _onlineLobbyState.update {
+            it.copy(
+                isSignedIn = true,
+                uid = auth.uid,
+                email = auth.email,
+                displayName = auth.displayName,
+                photoUrl = auth.photoUrl,
+                roomCode = roomCode,
+                role = LocalRole.HOST,
+                status = OnlineRoomStatus.CREATING,
+                statusDetail = "در حال ساخت اتاق آنلاین...",
+                errorMessage = null,
+            )
+        }
+        viewModelScope.launch {
+            val res = onlineRepository.createRoom(
+                roomCode = roomCode,
+                hostEntry = hostEntry,
+                variant = currentSettings.gameVariant,
+                totalRounds = currentSettings.roundsCount,
+                timerSeconds = effectiveDurationForVariant(currentSettings, currentSettings.gameVariant),
+            )
+            res.onSuccess {
+                observeOnlineRoom(roomCode, LocalRole.HOST)
+            }.onFailure { err ->
+                _onlineLobbyState.update {
+                    it.copy(
+                        roomCode = "",
+                        role = null,
+                        status = OnlineRoomStatus.ERROR,
+                        statusDetail = err.message ?: "خطا در ساخت اتاق آنلاین",
+                        errorMessage = err.message ?: "خطا در ساخت اتاق آنلاین",
+                    )
+                }
+            }
+        }
+    }
+
+    fun joinOnlineRoom(rawCode: String) {
+        soundManager.playTap()
+        val auth = authHelper.currentSignedInProfile()
+        if (auth == null) {
+            _onlineLobbyState.update {
+                it.copy(errorMessage = "برای ورود به اتاق آنلاین ابتدا با گوگل وارد شوید.")
+            }
+            return
+        }
+        val code = OnlineRoomRepository.normalizeRoomCode(rawCode)
+        if (code.length != 6) {
+            _onlineLobbyState.update {
+                it.copy(errorMessage = "کد اتاق باید دقیقاً ۶ کاراکتر انگلیسی یا عدد باشد.")
+            }
+            return
+        }
+        val currentStats = stats.value
+        val guestEntry = OnlinePlayerEntryDoc(
+            uid = auth.uid,
+            name = currentStats.playerName.ifBlank { auth.displayName.ifBlank { "بازیکن" } }.take(40),
+            avatarId = currentStats.avatar.name,
+            photoUrl = currentStats.googlePhotoUrl.ifBlank { auth.photoUrl },
+            customPhotoBase64 = currentStats.customPhotoBase64,
+        )
+        _onlineLobbyState.update {
+            it.copy(
+                isSignedIn = true,
+                uid = auth.uid,
+                roomCode = code,
+                role = LocalRole.GUEST,
+                status = OnlineRoomStatus.JOINING,
+                statusDetail = "در حال پیوستن به اتاق $code...",
+                errorMessage = null,
+            )
+        }
+        viewModelScope.launch {
+            val res = onlineRepository.joinRoom(code, guestEntry)
+            res.onSuccess { joinedRoom ->
+                val actualRole = if (joinedRoom.hostUid == auth.uid) LocalRole.HOST else LocalRole.GUEST
+                observeOnlineRoom(code, actualRole)
+            }.onFailure { err ->
+                _onlineLobbyState.update {
+                    it.copy(
+                        roomCode = "",
+                        role = null,
+                        status = OnlineRoomStatus.ERROR,
+                        statusDetail = err.message ?: "خطا در پیوستن به اتاق",
+                        errorMessage = err.message ?: "خطا در پیوستن به اتاق",
+                    )
+                }
+            }
+        }
+    }
+
+    fun leaveOnlineRoom() {
+        soundManager.playTap()
+        val online = _onlineLobbyState.value
+        val code = online.roomCode
+        val uid = online.uid
+        onlineObserverJob?.cancel()
+        onlineObserverJob = null
+        onlineGraceJob?.cancel()
+        lastObservedOnlineRoom = null
+        _onlineLobbyState.update {
+            it.copy(
+                roomCode = "",
+                role = null,
+                status = OnlineRoomStatus.IDLE,
+                statusDetail = "",
+                participants = emptyList(),
+                selectedRefereeId = REFEREE_AUTO,
+                refereeName = "",
+                waitingForOthers = false,
+                errorMessage = null,
+            )
+        }
+        if (_activeRound.value?.gameMode == GameMode.ONLINE || _currentRoundResult.value?.gameMode == GameMode.ONLINE) {
+            timerJob?.cancel()
+            _activeRound.value = null
+            _currentRoundResult.value = null
+            _completedRounds.value = emptyList()
+            _matchSummary.value = null
+        }
+        if (code.isNotBlank() && uid.isNotBlank()) {
+            viewModelScope.launch {
+                onlineRepository.leaveRoom(code, uid)
+            }
+        }
+    }
+
+    fun clearOnlineError() {
+        _onlineLobbyState.update {
+            it.copy(
+                errorMessage = null,
+                status = if (it.roomCode.isBlank()) OnlineRoomStatus.IDLE else it.status,
+            )
+        }
+    }
+
+    fun resetOnlineRoomToWaiting() {
+        val room = lastObservedOnlineRoom ?: return
+        val online = _onlineLobbyState.value
+        if (online.role != LocalRole.HOST) return
+        viewModelScope.launch {
+            onlineRepository.resetRoomToWaiting(room.roomCode, room.players)
+        }
+    }
+
+    private fun observeOnlineRoom(roomCode: String, role: LocalRole) {
+        onlineObserverJob?.cancel()
+        onlineLastStopNoticeRound = -1
+        onlineTransitionedResultRound = -1
+        onlineObserverJob = viewModelScope.launch {
+            onlineRepository.observeRoom(roomCode).collect { result ->
+                result.onFailure { err ->
+                    _onlineLobbyState.update {
+                        it.copy(
+                            status = OnlineRoomStatus.ERROR,
+                            errorMessage = err.message ?: "خطا در دریافت اطلاعات اتاق",
+                        )
+                    }
+                }.onSuccess { room ->
+                    if (room == null) {
+                        lastObservedOnlineRoom = null
+                        val wasPlaying = _activeRound.value?.gameMode == GameMode.ONLINE ||
+                            (_currentRoundResult.value?.gameMode == GameMode.ONLINE && _matchSummary.value == null)
+                        _onlineLobbyState.update {
+                            it.copy(
+                                roomCode = "",
+                                role = null,
+                                status = OnlineRoomStatus.IDLE,
+                                statusDetail = "",
+                                participants = emptyList(),
+                                selectedRefereeId = REFEREE_AUTO,
+                                refereeName = "",
+                                waitingForOthers = false,
+                            )
+                        }
+                        if (wasPlaying) {
+                            timerJob?.cancel()
+                            _activeRound.value = null
+                            _currentRoundResult.value = null
+                            _completedRounds.value = emptyList()
+                            _matchSummary.value = null
+                            _syncNotice.value = tr(
+                                settings.value.language,
+                                "میزبان اتاق آنلاین را بست.",
+                                "Host closed the online room.",
+                            )
+                        }
+                        return@onSuccess
+                    }
+                    handleOnlineRoomSnapshot(room, role)
+                }
+            }
+        }
+    }
+
+    private fun handleOnlineRoomSnapshot(room: OnlineRoomDoc, roleHint: LocalRole) {
+        lastObservedOnlineRoom = room
+        val myUid = _onlineLobbyState.value.uid.ifBlank { authHelper.currentSignedInProfile()?.uid.orEmpty() }
+        val actualRole = if (room.hostUid == myUid) LocalRole.HOST else roleHint
+        val participants = room.orderedParticipants()
+        val parsedStatus = room.parsedStatus()
+        val variant = room.parsedVariant()
+
+        if (myUid.isNotBlank() && myUid !in room.memberUids) {
+            leaveOnlineRoom()
+            return
+        }
+
+        val mySubmittedThisRound = room.roundNumber > 0 &&
+            (room.players[myUid]?.submittedRound ?: 0) >= room.roundNumber
+        val waitingForPeers = parsedStatus == OnlineRoomStatus.PLAYING && mySubmittedThisRound
+
+        _onlineLobbyState.update {
+            it.copy(
+                roomCode = room.roomCode,
+                role = actualRole,
+                status = parsedStatus,
+                statusDetail = when (parsedStatus) {
+                    OnlineRoomStatus.WAITING -> "${PersianTextHelper.toPersianDigits(participants.size)} بازیکن در لابی آماده هستند"
+                    OnlineRoomStatus.PLAYING -> "در حال اجرای دور ${PersianTextHelper.toPersianDigits(room.roundNumber)}"
+                    OnlineRoomStatus.RESULTS -> "نتایج دور ${PersianTextHelper.toPersianDigits(room.roundNumber)}"
+                    OnlineRoomStatus.FINISHED -> "پایان مسابقه"
+                    else -> it.statusDetail
+                },
+                participants = participants,
+                selectedRefereeId = room.selectedRefereeId,
+                refereeName = room.refereeName,
+                gameVariant = variant,
+                totalRounds = room.totalRounds,
+                timerSeconds = room.timerSeconds,
+                waitingForOthers = waitingForPeers,
+                errorMessage = null,
+            )
+        }
+
+        when (parsedStatus) {
+            OnlineRoomStatus.WAITING -> {
+                // If host reset room to waiting while on MatchSummary or Result, exit cleanly to lobby
+                if (_activeRound.value?.gameMode == GameMode.ONLINE ||
+                    _currentRoundResult.value?.gameMode == GameMode.ONLINE ||
+                    _matchSummary.value?.gameMode == GameMode.ONLINE
+                ) {
+                    timerJob?.cancel()
+                    onlineGraceJob?.cancel()
+                    _activeRound.value = null
+                    _currentRoundResult.value = null
+                    _completedRounds.value = emptyList()
+                    _matchSummary.value = null
+                    onlineLastStopNoticeRound = -1
+                    onlineTransitionedResultRound = -1
+                }
+            }
+
+            OnlineRoomStatus.PLAYING -> {
+                _selectedGameMode.value = GameMode.ONLINE
+                activeMatchTotalRounds = room.totalRounds
+                val active = _activeRound.value
+                val needStartRound = active == null ||
+                    active.gameMode != GameMode.ONLINE ||
+                    active.roundNumber != room.roundNumber
+
+                if (needStartRound && room.targetLetter.isNotBlank()) {
+                    if (room.roundNumber == 1) {
+                        resetMatchBuffers(keepOnlineRoom = true)
+                    } else {
+                        _currentRoundResult.value = null
+                    }
+                    onlineTransitionedResultRound = -1
+                    val used = _completedRounds.value.flatMap { listOfNotNull(it.targetLetter, it.secondaryTargetLetter) } +
+                        listOfNotNull(room.targetLetter, room.secondaryTargetLetter.takeIf { it.isNotBlank() })
+                    val refereeDisplay = resolveRefereeName(room.selectedRefereeId, room.refereeName, participants)
+                    startRound(
+                        roundNumber = room.roundNumber,
+                        totalRounds = room.totalRounds,
+                        letter = room.targetLetter,
+                        durationSeconds = room.timerSeconds,
+                        usedLetters = used,
+                        gameMode = GameMode.ONLINE,
+                        opponentName = participants.firstOrNull { it.id != myUid }?.name ?: room.hostName,
+                        isHost = actualRole == LocalRole.HOST,
+                        secondaryTargetLetter = room.secondaryTargetLetter.takeIf { it.isNotBlank() },
+                        gameVariant = variant,
+                        participants = participants,
+                        selectedRefereeId = room.selectedRefereeId,
+                        refereeName = refereeDisplay,
+                        localPlayerId = myUid,
+                        onlineRoomCode = room.roomCode,
+                    )
+                } else if (active != null && active.gameMode == GameMode.ONLINE) {
+                    _activeRound.update { it?.copy(participants = participants) }
+                }
+
+                // Trigger STOP auto-submit for all members when someone presses STOP
+                if (room.stoppedByUid.isNotBlank() &&
+                    onlineLastStopNoticeRound != room.roundNumber &&
+                    !mySubmittedThisRound
+                ) {
+                    onlineLastStopNoticeRound = room.roundNumber
+                    if (room.stoppedByUid != myUid) {
+                        _syncNotice.value = tr(
+                            settings.value.language,
+                            "${room.stoppedByName.ifBlank { "یک بازیکن" }} دکمه «استپ!» را زد — پاسخ‌ها ثبت شد.",
+                            "${room.stoppedByName.ifBlank { "A player" }} pressed STOP! — Answers submitted.",
+                        )
+                    }
+                    submitCurrentRound(triggeredByPeerStop = room.stoppedByUid != myUid)
+                }
+
+                // Host orchestrates transition to RESULTS once all members submit (or 3s after STOP)
+                if (actualRole == LocalRole.HOST && onlineTransitionedResultRound != room.roundNumber) {
+                    val allSubmitted = room.memberUids.isNotEmpty() && room.memberUids.all { uid ->
+                        (room.players[uid]?.submittedRound ?: 0) >= room.roundNumber
+                    }
+                    if (allSubmitted) {
+                        onlineGraceJob?.cancel()
+                        onlineTransitionedResultRound = room.roundNumber
+                        viewModelScope.launch {
+                            hostFinalizeOnlineRoundToResults(room)
+                        }
+                    } else if (room.stoppedByUid.isNotBlank() && onlineGraceJob?.isActive != true) {
+                        val roundTarget = room.roundNumber
+                        onlineGraceJob = viewModelScope.launch {
+                            delay(3_000L)
+                            val latestRoom = lastObservedOnlineRoom ?: return@launch
+                            if (latestRoom.status == "playing" &&
+                                latestRoom.roundNumber == roundTarget &&
+                                onlineTransitionedResultRound != roundTarget
+                            ) {
+                                onlineTransitionedResultRound = roundTarget
+                                hostFinalizeOnlineRoundToResults(latestRoom)
+                            }
+                        }
+                    }
+                }
+            }
+
+            OnlineRoomStatus.RESULTS, OnlineRoomStatus.FINISHED -> {
+                onlineGraceJob?.cancel()
+                timerJob?.cancel()
+                val answersByPlayer = room.memberUids.associateWith { uid ->
+                    room.players[uid]?.toCategoryAnswersMap().orEmpty()
+                }
+                val evalOutput = RoundEvaluator.evaluateMultiPlayer(
+                    targetLetter = room.targetLetter,
+                    secondaryTargetLetter = room.secondaryTargetLetter.takeIf { it.isNotBlank() },
+                    gameVariant = variant,
+                    participants = participants,
+                    answersByPlayerId = answersByPlayer,
+                    localPlayerId = myUid,
+                    verdicts = room.verdicts,
+                )
+
+                val previousRoundsWithoutCurrent = _completedRounds.value.filter { it.roundNumber < room.roundNumber }
+                val updatedParticipantsWithTotals = participants.map { p ->
+                    val roundDelta = evalOutput.roundScoresByPlayerId[p.id] ?: 0
+                    val prevTotal = previousRoundsWithoutCurrent.sumOf { r ->
+                        r.participants.firstOrNull { it.id == p.id }?.lastRoundScore ?: 0
+                    }
+                    p.copy(
+                        lastRoundScore = roundDelta,
+                        totalScore = prevTotal + roundDelta,
+                        hasSubmittedRound = true,
+                        isReferee = p.id == room.selectedRefereeId,
+                    )
+                }
+
+                val myRoundScore = evalOutput.roundScoresByPlayerId[myUid] ?: 0
+                val topOtherScore = evalOutput.roundScoresByPlayerId
+                    .filterKeys { it != myUid }
+                    .values
+                    .maxOrNull() ?: 0
+                val refereeDisplay = resolveRefereeName(room.selectedRefereeId, room.refereeName, updatedParticipantsWithTotals)
+                val isReferee = room.selectedRefereeId == myUid
+
+                val roundResult = RoundResult(
+                    roundNumber = room.roundNumber,
+                    totalRounds = room.totalRounds,
+                    targetLetter = room.targetLetter,
+                    evaluations = evalOutput.evaluations,
+                    playerRoundScore = myRoundScore,
+                    botRoundScore = topOtherScore,
+                    gameMode = GameMode.ONLINE,
+                    opponentName = updatedParticipantsWithTotals.firstOrNull { it.id != myUid }?.name ?: room.hostName,
+                    isHost = actualRole == LocalRole.HOST,
+                    secondaryTargetLetter = room.secondaryTargetLetter.takeIf { it.isNotBlank() },
+                    gameVariant = variant,
+                    selectedRefereeId = room.selectedRefereeId,
+                    refereeName = refereeDisplay,
+                    isLocalUserReferee = isReferee,
+                    localPlayerId = myUid,
+                    participants = updatedParticipantsWithTotals,
+                    verdicts = room.verdicts,
+                )
+
+                val isFirstArrivalForRound = _completedRounds.value.none { it.roundNumber == room.roundNumber }
+                val activeSnap = _activeRound.value
+                _activeRound.value = null
+                _currentRoundResult.value = roundResult
+                _completedRounds.update { list ->
+                    if (list.any { it.roundNumber == roundResult.roundNumber }) {
+                        list.map { if (it.roundNumber == roundResult.roundNumber) roundResult else it }
+                    } else {
+                        list + roundResult
+                    }
+                }
+
+                if (isFirstArrivalForRound) {
+                    viewModelScope.launch {
+                        val newlyUnlocked = repository.recordRoundAchievements(
+                            roundResult = roundResult,
+                            remainingSecondsAtStop = activeSnap?.remainingSeconds ?: 0,
+                            triggeredByPeerStop = room.stoppedByUid.isNotBlank() && room.stoppedByUid != myUid,
+                        )
+                        announceUnlockedAchievements(newlyUnlocked)
+                    }
+                }
+
+                if (room.roundNumber >= room.totalRounds) {
+                    if (parsedStatus == OnlineRoomStatus.FINISHED || _matchSummary.value != null) {
+                        prepareMatchSummary(playChime = _matchSummary.value == null)
+                    }
+                }
+            }
+
+            else -> Unit
+        }
+    }
+
+    private suspend fun hostFinalizeOnlineRoundToResults(room: OnlineRoomDoc) {
+        val participants = room.orderedParticipants()
+        val answersByPlayer = room.memberUids.associateWith { uid ->
+            room.players[uid]?.toCategoryAnswersMap().orEmpty()
+        }
+        val evalOutput = RoundEvaluator.evaluateMultiPlayer(
+            targetLetter = room.targetLetter,
+            secondaryTargetLetter = room.secondaryTargetLetter.takeIf { it.isNotBlank() },
+            gameVariant = room.parsedVariant(),
+            participants = participants,
+            answersByPlayerId = answersByPlayer,
+            localPlayerId = room.hostUid,
+            verdicts = room.verdicts,
+        )
+        val updatedPlayers = room.players.mapValues { (uid, entry) ->
+            val roundScore = evalOutput.roundScoresByPlayerId[uid] ?: 0
+            entry.copy(
+                lastRoundScore = roundScore,
+                totalScore = entry.totalScore + roundScore,
+            )
+        }
+        onlineRepository.transitionToResults(room.roomCode, updatedPlayers)
+    }
+
+    // --- Sound, Music, Language, Settings ---
+
     fun toggleSound() {
         val next = !settings.value.soundEnabled
-        soundManager.isSoundEnabled = next
+        soundManager.setSoundEnabled(next)
         if (next) soundManager.playTap()
         viewModelScope.launch {
             repository.updateSettings { it.copy(soundEnabled = next) }
@@ -221,7 +1051,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setSoundEnabled(enabled: Boolean) {
-        soundManager.isSoundEnabled = enabled
+        soundManager.setSoundEnabled(enabled)
         if (enabled) soundManager.playTap()
         viewModelScope.launch {
             repository.updateSettings { it.copy(soundEnabled = enabled) }
@@ -329,13 +1159,16 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         soundManager.playTap()
         viewModelScope.launch {
             repository.updateSettings { it.copy(timerSeconds = seconds) }
+            syncOnlineConfigIfHost(timerOverride = seconds)
         }
     }
 
     fun setRoundsCount(rounds: Int) {
         soundManager.playTap()
+        val coerced = rounds.coerceIn(1, 5)
         viewModelScope.launch {
-            repository.updateSettings { it.copy(roundsCount = rounds.coerceIn(1, 5)) }
+            repository.updateSettings { it.copy(roundsCount = coerced) }
+            syncOnlineConfigIfHost(roundsOverride = coerced)
         }
     }
 
@@ -353,10 +1186,25 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun updateProfile(playerName: String, avatar: PlayerAvatar) {
+    fun updateProfile(playerName: String, avatar: PlayerAvatar, clearDisplayPhoto: Boolean = false) {
         soundManager.playTap()
         viewModelScope.launch {
-            repository.updateProfile(playerName, avatar)
+            repository.updateProfile(playerName, avatar, clearDisplayPhoto = clearDisplayPhoto)
+            val latest = stats.value
+            if (latest.isGoogleSignedIn) {
+                onlineRepository.syncUserProfile(
+                    uid = latest.googleUid,
+                    displayName = latest.playerName,
+                    email = latest.googleEmail,
+                    photoUrl = latest.googlePhotoUrl,
+                    customPhotoBase64 = latest.customPhotoBase64,
+                    avatar = latest.avatar,
+                    totalWins = latest.totalWins,
+                    totalCareerScore = latest.totalCareerScore,
+                )
+            }
+            localSyncManager.refreshLocalProfileInRoster()
+            syncOnlineRoomEntryIfJoined()
         }
     }
 
@@ -367,23 +1215,84 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    // --- Match Lifecycle ---
+
     fun startNewMatch() {
         val mode = _selectedGameMode.value
         val currentSettings = settings.value
-        val totalRounds = if (currentSettings.letterPickMode == LetterPickMode.MANUAL_CHOICE) {
+        val variant = currentSettings.gameVariant
+        val totalRounds = if (variant != GameVariant.TURBO && currentSettings.letterPickMode == LetterPickMode.MANUAL_CHOICE) {
             1
         } else {
             currentSettings.roundsCount
         }
-        val firstLetter = pickNextLetter(currentSettings, emptyList())
+        val effectiveDuration = effectiveDurationForVariant(currentSettings, variant)
+        val firstLetter = pickNextLetter(currentSettings, emptyList(), forceRandom = variant == GameVariant.TURBO)
+        val secondLetter = if (variant == GameVariant.HYBRID) {
+            pickSecondaryLetter(currentSettings, primaryLetter = firstLetter, usedLetters = emptyList())
+        } else {
+            null
+        }
+        val initialUsed = listOfNotNull(firstLetter, secondLetter)
+
+        if (mode == GameMode.ONLINE) {
+            val online = _onlineLobbyState.value
+            val room = lastObservedOnlineRoom
+            if (!online.isSignedIn || room == null) {
+                _syncNotice.value = tr(
+                    settings.value.language,
+                    "ابتدا وارد حساب گوگل شوید و یک اتاق بسازید یا با کد اتاق بپیوندید.",
+                    "Sign in with Google and create or join an online room first.",
+                )
+                return
+            }
+            if (online.role != LocalRole.HOST) {
+                _syncNotice.value = tr(
+                    settings.value.language,
+                    "فقط میزبان می‌تواند بازی آنلاین را شروع کند.",
+                    "Only the host can start the online match.",
+                )
+                return
+            }
+            if (room.memberUids.size < 2) {
+                _syncNotice.value = tr(
+                    settings.value.language,
+                    "حداقل ۲ بازیکن باید در اتاق آنلاین حضور داشته باشند.",
+                    "At least 2 players are needed in the online room.",
+                )
+                return
+            }
+            resetMatchBuffers(keepOnlineRoom = true)
+            activeMatchTotalRounds = totalRounds
+            val refereeId = online.selectedRefereeId
+            val refereeName = resolveRefereeName(refereeId, online.refereeName, room.orderedParticipants())
+            viewModelScope.launch {
+                val res = onlineRepository.startOnlineRound(
+                    roomCode = room.roomCode,
+                    roundNumber = 1,
+                    totalRounds = totalRounds,
+                    targetLetter = firstLetter,
+                    secondaryTargetLetter = secondLetter,
+                    timerSeconds = effectiveDuration,
+                    variant = variant,
+                    selectedRefereeId = refereeId,
+                    refereeName = refereeName,
+                    playersMap = room.players,
+                )
+                res.onFailure { err ->
+                    _syncNotice.value = err.message ?: "خطا در شروع بازی آنلاین"
+                }
+            }
+            return
+        }
 
         if (mode == GameMode.LOCAL_NETWORK) {
             val lobby = localLobbyState.value
-            if (lobby.status != LocalConnectionStatus.CONNECTED) {
+            if (lobby.status != LocalConnectionStatus.CONNECTED || lobby.participants.size < 2) {
                 _syncNotice.value = tr(
                     settings.value.language,
-                    "ابتدا از طریق وای‌فای یا بلوتوث به بازیکن مقابل متصل شوید.",
-                    "Connect to an opponent via Wi-Fi or Bluetooth first.",
+                    "ابتدا از طریق وای‌فای یا بلوتوث حداقل با یک بازیکن دیگر متصل شوید.",
+                    "Connect with at least one other player via Wi-Fi or Bluetooth first.",
                 )
                 return
             }
@@ -398,7 +1307,13 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
 
             resetMatchBuffers()
             activeMatchTotalRounds = totalRounds
-            val opponent = lobby.opponentName ?: "حریف شبکه محلی"
+            localSyncManager.stopAcceptingPeers()
+            val roster = lobby.participants.map {
+                it.copy(totalScore = 0, lastRoundScore = 0, hasSubmittedRound = false)
+            }
+            val refereeId = lobby.selectedRefereeId
+            val refereeName = resolveRefereeName(refereeId, "", roster)
+            val opponent = roster.firstOrNull { !it.isHost }?.name ?: (lobby.opponentName ?: "حریف شبکه محلی")
 
             viewModelScope.launch {
                 val sent = localSyncManager.sendMessage(
@@ -406,15 +1321,20 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                         roundNumber = 1,
                         totalRounds = totalRounds,
                         targetLetter = firstLetter,
-                        timerSeconds = currentSettings.timerSeconds,
+                        timerSeconds = effectiveDuration,
                         isNewMatch = true,
+                        secondaryTargetLetter = secondLetter,
+                        gameVariant = variant,
+                        selectedRefereeId = refereeId,
+                        refereeName = refereeName,
+                        participants = roster,
                     )
                 )
                 if (!sent) {
                     _syncNotice.value = tr(
                         settings.value.language,
-                        "ارسال پیام شروع به حریف ناموفق بود.",
-                        "Failed to send start signal to opponent.",
+                        "ارسال پیام شروع به بازیکنان ناموفق بود.",
+                        "Failed to send start signal to peers.",
                     )
                     return@launch
                 }
@@ -422,11 +1342,17 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     roundNumber = 1,
                     totalRounds = totalRounds,
                     letter = firstLetter,
-                    durationSeconds = currentSettings.timerSeconds,
-                    usedLetters = listOf(firstLetter),
+                    durationSeconds = effectiveDuration,
+                    usedLetters = initialUsed,
                     gameMode = GameMode.LOCAL_NETWORK,
                     opponentName = opponent,
                     isHost = true,
+                    secondaryTargetLetter = secondLetter,
+                    gameVariant = variant,
+                    participants = roster,
+                    selectedRefereeId = refereeId,
+                    refereeName = refereeName,
+                    localPlayerId = lobby.localPlayerId,
                 )
             }
             return
@@ -435,21 +1361,33 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         // AI Solo Mode
         resetMatchBuffers()
         activeMatchTotalRounds = totalRounds
+        val soloRefChoice = currentSettings.soloRefereeChoice
+        val refName = if (soloRefChoice == REFEREE_SELF) {
+            stats.value.playerName
+        } else {
+            tr(currentSettings.language, "داور هوشمند", "Auto Referee")
+        }
         startRound(
             roundNumber = 1,
             totalRounds = totalRounds,
             letter = firstLetter,
-            durationSeconds = currentSettings.timerSeconds,
-            usedLetters = listOf(firstLetter),
+            durationSeconds = effectiveDuration,
+            usedLetters = initialUsed,
             gameMode = GameMode.AI,
             opponentName = "حریف هوشمند",
             isHost = true,
+            secondaryTargetLetter = secondLetter,
+            gameVariant = variant,
+            selectedRefereeId = soloRefChoice,
+            refereeName = refName,
+            localPlayerId = "local",
         )
     }
 
     fun startNextRound() {
         val lastResult = _currentRoundResult.value
         val mode = lastResult?.gameMode ?: _selectedGameMode.value
+        val variant = lastResult?.gameVariant ?: settings.value.gameVariant
         val prevRounds = _completedRounds.value
 
         if (prevRounds.size >= activeMatchTotalRounds) {
@@ -457,9 +1395,45 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             return
         }
 
-        val used = prevRounds.map { it.targetLetter }
-        val nextLetter = pickNextLetter(settings.value, used)
+        val currentSettings = settings.value
+        val effectiveDuration = effectiveDurationForVariant(currentSettings, variant)
+        val used = prevRounds.flatMap { listOfNotNull(it.targetLetter, it.secondaryTargetLetter) }
+        val nextLetter = pickNextLetter(currentSettings, used, forceRandom = variant == GameVariant.TURBO)
+        val nextSecondLetter = if (variant == GameVariant.HYBRID) {
+            pickSecondaryLetter(currentSettings, primaryLetter = nextLetter, usedLetters = used)
+        } else {
+            null
+        }
+        val nextUsed = used + listOfNotNull(nextLetter, nextSecondLetter)
         val nextRoundNumber = prevRounds.size + 1
+
+        if (mode == GameMode.ONLINE) {
+            val online = _onlineLobbyState.value
+            val room = lastObservedOnlineRoom
+            if (online.role != LocalRole.HOST || room == null) {
+                _syncNotice.value = tr(
+                    settings.value.language,
+                    "منتظر شروع دور بعدی توسط میزبان بمانید.",
+                    "Wait for the host to start the next round.",
+                )
+                return
+            }
+            viewModelScope.launch {
+                onlineRepository.startOnlineRound(
+                    roomCode = room.roomCode,
+                    roundNumber = nextRoundNumber,
+                    totalRounds = activeMatchTotalRounds,
+                    targetLetter = nextLetter,
+                    secondaryTargetLetter = nextSecondLetter,
+                    timerSeconds = effectiveDuration,
+                    variant = variant,
+                    selectedRefereeId = room.selectedRefereeId,
+                    refereeName = room.refereeName,
+                    playersMap = room.players,
+                )
+            }
+            return
+        }
 
         if (mode == GameMode.LOCAL_NETWORK) {
             val lobby = localLobbyState.value
@@ -479,15 +1453,24 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 )
                 return
             }
-            val opponent = lobby.opponentName ?: "حریف شبکه محلی"
+            val latestRoster = (lastResult?.participants?.takeIf { it.isNotEmpty() } ?: lobby.participants)
+                .map { it.copy(hasSubmittedRound = false, lastRoundScore = 0) }
+            val refereeId = lastResult?.selectedRefereeId ?: lobby.selectedRefereeId
+            val refereeName = resolveRefereeName(refereeId, lastResult?.refereeName.orEmpty(), latestRoster)
+            val opponent = latestRoster.firstOrNull { !it.isHost }?.name ?: (lobby.opponentName ?: "حریف شبکه محلی")
             viewModelScope.launch {
                 val sent = localSyncManager.sendMessage(
                     SyncMessage.RoundStart(
                         roundNumber = nextRoundNumber,
                         totalRounds = activeMatchTotalRounds,
                         targetLetter = nextLetter,
-                        timerSeconds = settings.value.timerSeconds,
+                        timerSeconds = effectiveDuration,
                         isNewMatch = false,
+                        secondaryTargetLetter = nextSecondLetter,
+                        gameVariant = variant,
+                        selectedRefereeId = refereeId,
+                        refereeName = refereeName,
+                        participants = latestRoster,
                     )
                 )
                 if (!sent) {
@@ -503,47 +1486,110 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     roundNumber = nextRoundNumber,
                     totalRounds = activeMatchTotalRounds,
                     letter = nextLetter,
-                    durationSeconds = settings.value.timerSeconds,
-                    usedLetters = used + nextLetter,
+                    durationSeconds = effectiveDuration,
+                    usedLetters = nextUsed,
                     gameMode = GameMode.LOCAL_NETWORK,
                     opponentName = opponent,
                     isHost = true,
+                    secondaryTargetLetter = nextSecondLetter,
+                    gameVariant = variant,
+                    participants = latestRoster,
+                    selectedRefereeId = refereeId,
+                    refereeName = refereeName,
+                    localPlayerId = lobby.localPlayerId,
                 )
             }
             return
         }
 
         _currentRoundResult.value = null
+        val soloRefChoice = lastResult?.selectedRefereeId ?: currentSettings.soloRefereeChoice
+        val refName = if (soloRefChoice == REFEREE_SELF) {
+            stats.value.playerName
+        } else {
+            tr(currentSettings.language, "داور هوشمند", "Auto Referee")
+        }
         startRound(
             roundNumber = nextRoundNumber,
             totalRounds = activeMatchTotalRounds,
             letter = nextLetter,
-            durationSeconds = settings.value.timerSeconds,
-            usedLetters = used + nextLetter,
+            durationSeconds = effectiveDuration,
+            usedLetters = nextUsed,
             gameMode = GameMode.AI,
             opponentName = "حریف هوشمند",
             isHost = true,
+            secondaryTargetLetter = nextSecondLetter,
+            gameVariant = variant,
+            selectedRefereeId = soloRefChoice,
+            refereeName = refName,
+            localPlayerId = "local",
         )
     }
 
-    private fun resetMatchBuffers() {
+    private fun resolveRefereeName(
+        refereeId: String,
+        fallbackName: String,
+        participants: List<MultiplayerParticipant>,
+    ): String {
+        if (refereeId == REFEREE_AUTO || refereeId.isBlank()) {
+            return tr(settings.value.language, "داور هوشمند", "Auto Referee")
+        }
+        if (refereeId == REFEREE_SELF) {
+            return stats.value.playerName
+        }
+        return participants.firstOrNull { it.id == refereeId }?.name
+            ?: fallbackName.ifBlank { tr(settings.value.language, "داور انتخابی", "Selected Referee") }
+    }
+
+    private fun effectiveDurationForVariant(currentSettings: GameSettings, variant: GameVariant): Int {
+        return if (variant == GameVariant.TURBO) 60 else currentSettings.timerSeconds
+    }
+
+    private fun resetMatchBuffers(keepOnlineRoom: Boolean = false) {
         _completedRounds.value = emptyList()
         _currentRoundResult.value = null
         _matchSummary.value = null
         matchStatsRecorded = false
         pendingLocalRound = null
-        pendingRemoteAnswers.clear()
+        localGraceJob?.cancel()
+        pendingLocalSubmissionsByRound.clear()
+        completedLocalSubmissionsByRound.clear()
+        completedLocalParticipantsByRound.clear()
+        localVerdictsByRound.clear()
+        localLastStopNoticeRound = -1
         localSyncManager.setWaitingForOpponentAnswers(false)
+        if (!keepOnlineRoom) {
+            onlineGraceJob?.cancel()
+            onlineLastStopNoticeRound = -1
+            onlineTransitionedResultRound = -1
+        }
     }
 
-    private fun pickNextLetter(currentSettings: GameSettings, usedLetters: List<String>): String {
-        if (currentSettings.letterPickMode == LetterPickMode.MANUAL_CHOICE) {
+    private fun pickNextLetter(
+        currentSettings: GameSettings,
+        usedLetters: List<String>,
+        forceRandom: Boolean = false,
+    ): String {
+        if (!forceRandom && currentSettings.letterPickMode == LetterPickMode.MANUAL_CHOICE) {
             return currentSettings.manualLetter.takeIf { it in PERSIAN_ALPHABET } ?: "م"
         }
         val pool = currentSettings.selectedLetters.filter { it in PERSIAN_ALPHABET }
             .ifEmpty { PERSIAN_ALPHABET }
         val unusedPool = pool.filterNot { it in usedLetters }
         val candidates = unusedPool.ifEmpty { pool }
+        return candidates.random()
+    }
+
+    private fun pickSecondaryLetter(
+        currentSettings: GameSettings,
+        primaryLetter: String,
+        usedLetters: List<String>,
+    ): String {
+        val selectedPool = currentSettings.selectedLetters
+            .filter { it in PERSIAN_ALPHABET && it != primaryLetter }
+            .ifEmpty { PERSIAN_ALPHABET.filter { it != primaryLetter } }
+        val unused = selectedPool.filterNot { it in usedLetters }
+        val candidates = unused.ifEmpty { selectedPool }
         return candidates.random()
     }
 
@@ -556,6 +1602,13 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         gameMode: GameMode,
         opponentName: String,
         isHost: Boolean,
+        secondaryTargetLetter: String? = null,
+        gameVariant: GameVariant = GameVariant.CLASSIC,
+        participants: List<MultiplayerParticipant> = emptyList(),
+        selectedRefereeId: String = REFEREE_AUTO,
+        refereeName: String = "",
+        localPlayerId: String = "local",
+        onlineRoomCode: String = "",
     ) {
         timerJob?.cancel()
         pendingLocalRound = null
@@ -571,6 +1624,13 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             gameMode = gameMode,
             opponentName = opponentName,
             isHost = isHost,
+            secondaryTargetLetter = secondaryTargetLetter,
+            gameVariant = gameVariant,
+            participants = participants,
+            selectedRefereeId = selectedRefereeId,
+            refereeName = refereeName,
+            localPlayerId = localPlayerId,
+            onlineRoomCode = onlineRoomCode,
         )
         soundManager.playLetterStart()
 
@@ -606,6 +1666,29 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         timerJob?.cancel()
         val round = _activeRound.value ?: return
 
+        if (round.gameMode == GameMode.ONLINE) {
+            val room = lastObservedOnlineRoom ?: return
+            val myUid = round.localPlayerId.ifBlank { _onlineLobbyState.value.uid }
+            val myEntry = room.players[myUid] ?: return
+            if (myEntry.submittedRound >= round.roundNumber && _onlineLobbyState.value.waitingForOthers) {
+                return
+            }
+            soundManager.playRoundStop()
+            _onlineLobbyState.update { it.copy(waitingForOthers = true) }
+            viewModelScope.launch {
+                if (!triggeredByPeerStop && room.stoppedByUid.isBlank()) {
+                    onlineRepository.pressStop(room.roomCode, myUid, myEntry.name)
+                }
+                onlineRepository.submitPlayerAnswers(
+                    roomCode = room.roomCode,
+                    entry = myEntry,
+                    roundNumber = round.roundNumber,
+                    answers = round.answers,
+                )
+            }
+            return
+        }
+
         if (round.gameMode == GameMode.LOCAL_NETWORK) {
             if (pendingLocalRound?.roundNumber == round.roundNumber) {
                 return
@@ -613,18 +1696,35 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             soundManager.playRoundStop()
             pendingLocalRound = round
             localSyncManager.setWaitingForOpponentAnswers(true)
+            val myId = round.localPlayerId.ifBlank { localLobbyState.value.localPlayerId }
+            val myName = stats.value.playerName
 
             viewModelScope.launch {
-                if (!triggeredByPeerStop) {
-                    localSyncManager.sendMessage(SyncMessage.StopPressed(round.roundNumber))
-                }
-                localSyncManager.sendMessage(
-                    SyncMessage.RoundAnswers(
-                        roundNumber = round.roundNumber,
-                        answers = round.answers,
+                if (!triggeredByPeerStop && localLastStopNoticeRound != round.roundNumber) {
+                    localLastStopNoticeRound = round.roundNumber
+                    localSyncManager.sendMessage(
+                        SyncMessage.StopPressed(
+                            roundNumber = round.roundNumber,
+                            byPlayerId = myId,
+                            byPlayerName = myName,
+                        )
                     )
-                )
-                tryCompleteLocalSyncedRound(round.roundNumber)
+                }
+
+                if (round.isHost) {
+                    val mapForRound = pendingLocalSubmissionsByRound.getOrPut(round.roundNumber) { mutableMapOf() }
+                    mapForRound[myId] = round.answers
+                    checkHostCompleteLocalRound(round.roundNumber, scheduleGrace = true)
+                } else {
+                    localSyncManager.sendMessage(
+                        SyncMessage.RoundAnswers(
+                            roundNumber = round.roundNumber,
+                            playerId = myId,
+                            playerName = myName,
+                            answers = round.answers,
+                        )
+                    )
+                }
             }
             return
         }
@@ -636,7 +1736,10 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             targetLetter = round.targetLetter,
             playerAnswers = round.answers,
             difficulty = difficulty,
+            secondaryTargetLetter = round.secondaryTargetLetter,
+            gameVariant = round.gameVariant,
         )
+        val isSelfRef = round.selectedRefereeId == REFEREE_SELF
         val result = RoundResult(
             roundNumber = round.roundNumber,
             totalRounds = round.totalRounds,
@@ -647,6 +1750,12 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             gameMode = GameMode.AI,
             opponentName = "حریف هوشمند",
             isHost = true,
+            secondaryTargetLetter = round.secondaryTargetLetter,
+            gameVariant = round.gameVariant,
+            selectedRefereeId = round.selectedRefereeId,
+            refereeName = round.refereeName,
+            isLocalUserReferee = isSelfRef,
+            localPlayerId = "local",
         )
 
         _activeRound.value = null
@@ -667,34 +1776,135 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    private fun tryCompleteLocalSyncedRound(roundNumber: Int) {
+    private fun checkHostCompleteLocalRound(roundNumber: Int, scheduleGrace: Boolean) {
         val localRound = pendingLocalRound ?: return
-        if (localRound.roundNumber != roundNumber) return
-        val remoteAnswers = pendingRemoteAnswers.remove(roundNumber) ?: return
+        if (localRound.roundNumber != roundNumber || !localRound.isHost) return
+        val submissions = pendingLocalSubmissionsByRound[roundNumber] ?: return
+        val expectedRoster = if (localLobbyState.value.participants.isNotEmpty()) {
+            localLobbyState.value.participants
+        } else {
+            localRound.participants
+        }
+        val expectedIds = expectedRoster.map { it.id }.toSet()
+        if (expectedIds.isNotEmpty() && expectedIds.all { it in submissions.keys }) {
+            localGraceJob?.cancel()
+            finalizeHostLocalRound(localRound, expectedRoster, submissions)
+        } else if (scheduleGrace && localGraceJob?.isActive != true) {
+            localGraceJob = viewModelScope.launch {
+                delay(2_500L)
+                val stillPending = pendingLocalRound ?: return@launch
+                if (stillPending.roundNumber == roundNumber) {
+                    val latestRoster = if (localLobbyState.value.participants.isNotEmpty()) {
+                        localLobbyState.value.participants
+                    } else {
+                        stillPending.participants
+                    }
+                    val latestSubs = pendingLocalSubmissionsByRound[roundNumber] ?: mutableMapOf()
+                    finalizeHostLocalRound(stillPending, latestRoster, latestSubs)
+                }
+            }
+        }
+    }
 
+    private fun finalizeHostLocalRound(
+        localRound: ActiveRoundState,
+        roster: List<MultiplayerParticipant>,
+        submissions: MutableMap<String, Map<Category, String>>,
+    ) {
+        val frozenSubmissions = roster.associate { p ->
+            p.id to (submissions[p.id] ?: emptyMap())
+        }
+        pendingLocalSubmissionsByRound.remove(localRound.roundNumber)
+        viewModelScope.launch {
+            localSyncManager.sendMessage(
+                SyncMessage.AllRoundAnswers(
+                    roundNumber = localRound.roundNumber,
+                    submissions = frozenSubmissions,
+                    participants = roster,
+                )
+            )
+            applyLocalMultiPlayerEvaluations(
+                localRound = localRound,
+                roster = roster,
+                submissions = frozenSubmissions,
+            )
+        }
+    }
+
+    private fun applyLocalMultiPlayerEvaluations(
+        localRound: ActiveRoundState,
+        roster: List<MultiplayerParticipant>,
+        submissions: Map<String, Map<Category, String>>,
+        verdictOverrides: Map<String, Boolean>? = null,
+    ) {
         pendingLocalRound = null
         localSyncManager.setWaitingForOpponentAnswers(false)
+        completedLocalSubmissionsByRound[localRound.roundNumber] = submissions
+        completedLocalParticipantsByRound[localRound.roundNumber] = roster
 
-        val evaluations = RoundEvaluator.evaluateTwoPlayers(
+        val verdicts = verdictOverrides ?: localVerdictsByRound.getOrPut(localRound.roundNumber) { mutableMapOf() }
+        val myId = localRound.localPlayerId.ifBlank { localLobbyState.value.localPlayerId }
+
+        val evalOutput = RoundEvaluator.evaluateMultiPlayer(
             targetLetter = localRound.targetLetter,
-            localAnswers = localRound.answers,
-            opponentAnswers = remoteAnswers,
+            secondaryTargetLetter = localRound.secondaryTargetLetter,
+            gameVariant = localRound.gameVariant,
+            participants = roster,
+            answersByPlayerId = submissions,
+            localPlayerId = myId,
+            verdicts = verdicts,
         )
+
+        val previousRounds = _completedRounds.value.filter { it.roundNumber < localRound.roundNumber }
+        val updatedParticipants = roster.map { p ->
+            val delta = evalOutput.roundScoresByPlayerId[p.id] ?: 0
+            val prevTotal = previousRounds.sumOf { r ->
+                r.participants.firstOrNull { it.id == p.id }?.lastRoundScore ?: 0
+            }
+            p.copy(
+                lastRoundScore = delta,
+                totalScore = prevTotal + delta,
+                hasSubmittedRound = true,
+                isReferee = p.id == localRound.selectedRefereeId,
+            )
+        }
+
+        val myScore = evalOutput.roundScoresByPlayerId[myId] ?: 0
+        val topOtherScore = evalOutput.roundScoresByPlayerId
+            .filterKeys { it != myId }
+            .values
+            .maxOrNull() ?: 0
+        val isLocalRef = localRound.selectedRefereeId == myId
+
         val result = RoundResult(
             roundNumber = localRound.roundNumber,
             totalRounds = localRound.totalRounds,
             targetLetter = localRound.targetLetter,
-            evaluations = evaluations,
-            playerRoundScore = evaluations.sumOf { it.playerScore },
-            botRoundScore = evaluations.sumOf { it.botScore },
+            evaluations = evalOutput.evaluations,
+            playerRoundScore = myScore,
+            botRoundScore = topOtherScore,
             gameMode = GameMode.LOCAL_NETWORK,
-            opponentName = localRound.opponentName,
+            opponentName = updatedParticipants.firstOrNull { it.id != myId }?.name ?: localRound.opponentName,
             isHost = localRound.isHost,
+            secondaryTargetLetter = localRound.secondaryTargetLetter,
+            gameVariant = localRound.gameVariant,
+            selectedRefereeId = localRound.selectedRefereeId,
+            refereeName = localRound.refereeName,
+            isLocalUserReferee = isLocalRef,
+            localPlayerId = myId,
+            participants = updatedParticipants,
+            verdicts = verdicts.toMap(),
         )
 
         _activeRound.value = null
         _currentRoundResult.value = result
-        _completedRounds.update { it + result }
+        _completedRounds.update { list ->
+            if (list.any { it.roundNumber == result.roundNumber }) {
+                list.map { if (it.roundNumber == result.roundNumber) result else it }
+            } else {
+                list + result
+            }
+        }
 
         viewModelScope.launch {
             val newlyUnlocked = repository.recordRoundAchievements(
@@ -725,8 +1935,12 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 }
                 activeMatchTotalRounds = message.totalRounds
                 val lobby = localLobbyState.value
-                val opponent = lobby.opponentName ?: "میزبان"
-                val used = _completedRounds.value.map { it.targetLetter } + message.targetLetter
+                val roster = message.participants.ifEmpty { lobby.participants }
+                val myId = lobby.localPlayerId
+                val opponent = roster.firstOrNull { it.id != myId }?.name ?: (lobby.opponentName ?: "میزبان")
+                val refName = resolveRefereeName(message.selectedRefereeId, message.refereeName, roster)
+                val used = _completedRounds.value.flatMap { listOfNotNull(it.targetLetter, it.secondaryTargetLetter) } +
+                    listOfNotNull(message.targetLetter, message.secondaryTargetLetter)
                 _selectedGameMode.value = GameMode.LOCAL_NETWORK
                 startRound(
                     roundNumber = message.roundNumber,
@@ -737,88 +1951,209 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     gameMode = GameMode.LOCAL_NETWORK,
                     opponentName = opponent,
                     isHost = false,
+                    secondaryTargetLetter = message.secondaryTargetLetter,
+                    gameVariant = message.gameVariant,
+                    participants = roster,
+                    selectedRefereeId = message.selectedRefereeId,
+                    refereeName = refName,
+                    localPlayerId = myId,
                 )
             }
             is SyncMessage.StopPressed -> {
                 val active = _activeRound.value
                 if (active != null && active.gameMode == GameMode.LOCAL_NETWORK && active.roundNumber == message.roundNumber) {
-                    _syncNotice.value = tr(
-                        settings.value.language,
-                        "${active.opponentName} دکمه «استپ!» را زد — پاسخ‌ها ثبت شد.",
-                        "${active.opponentName} pressed STOP! — Answers submitted.",
-                    )
+                    if (localLastStopNoticeRound != message.roundNumber) {
+                        localLastStopNoticeRound = message.roundNumber
+                        val who = message.byPlayerName.ifBlank { active.opponentName }
+                        _syncNotice.value = tr(
+                            settings.value.language,
+                            "$who دکمه «استپ!» را زد — پاسخ‌ها ثبت شد.",
+                            "$who pressed STOP! — Answers submitted.",
+                        )
+                    }
                     submitCurrentRound(triggeredByPeerStop = true)
                 }
             }
             is SyncMessage.RoundAnswers -> {
-                pendingRemoteAnswers[message.roundNumber] = message.answers
-                tryCompleteLocalSyncedRound(message.roundNumber)
+                val localRound = pendingLocalRound
+                if (localRound != null && localRound.isHost && localRound.roundNumber == message.roundNumber) {
+                    val pid = message.playerId.ifBlank { "guest" }
+                    val mapForRound = pendingLocalSubmissionsByRound.getOrPut(message.roundNumber) { mutableMapOf() }
+                    mapForRound[pid] = message.answers
+                    checkHostCompleteLocalRound(message.roundNumber, scheduleGrace = true)
+                }
+            }
+            is SyncMessage.AllRoundAnswers -> {
+                val localRound = pendingLocalRound ?: _activeRound.value ?: return
+                if (localRound.gameMode == GameMode.LOCAL_NETWORK && localRound.roundNumber == message.roundNumber) {
+                    val roster = message.participants.ifEmpty { localLobbyState.value.participants }
+                    applyLocalMultiPlayerEvaluations(
+                        localRound = localRound,
+                        roster = roster,
+                        submissions = message.submissions,
+                    )
+                }
+            }
+            is SyncMessage.RefereeVerdicts -> {
+                recomputeLocalRoundWithVerdicts(message.roundNumber, message.verdicts)
             }
             is SyncMessage.LeaveMatch -> {
                 if (_activeRound.value?.gameMode == GameMode.LOCAL_NETWORK ||
                     (_currentRoundResult.value?.gameMode == GameMode.LOCAL_NETWORK && _matchSummary.value == null)
                 ) {
                     timerJob?.cancel()
+                    localGraceJob?.cancel()
                     pendingLocalRound = null
-                    pendingRemoteAnswers.clear()
+                    pendingLocalSubmissionsByRound.clear()
                     _activeRound.value = null
                     _currentRoundResult.value = null
                     _completedRounds.value = emptyList()
                     _matchSummary.value = null
                     _syncNotice.value = tr(
                         settings.value.language,
-                        "بازیکن مقابل از بازی خارج شد و مسابقه لغو گردید.",
-                        "The opponent left the match and the game was canceled.",
+                        "ارتباط مسابقه محلی قطع شد و بازی متوقف گردید.",
+                        "Local network match disconnected and was stopped.",
                     )
                 }
             }
+            else -> Unit
         }
     }
 
-    fun toggleCategoryValidity(category: Category) {
-        val currentResult = _currentRoundResult.value ?: return
-        if (currentResult.gameMode != GameMode.AI) {
-            // In synchronized multiplayer, scoring is deterministic on both devices.
-            return
-        }
-        soundManager.playTap()
-        val updatedEvaluations = currentResult.evaluations.map { eval ->
-            if (eval.category != category) {
-                eval
-            } else {
-                if (!eval.startsWithCorrectLetter || eval.playerAnswer.isBlank()) {
-                    eval
-                } else {
-                    val newValid = !eval.isPlayerValid
-                    val (pScore, bScore) = RoundEvaluator.computeScores(
-                        localValid = newValid,
-                        opponentValid = eval.botAnswer.isNotBlank(),
-                        isShared = eval.isSharedAnswer,
-                    )
-                    eval.copy(
-                        isPlayerValid = newValid,
-                        playerScore = pScore,
-                        botScore = bScore,
-                    )
-                }
-            }
-        }
+    private fun recomputeLocalRoundWithVerdicts(roundNumber: Int, verdicts: Map<String, Boolean>) {
+        val currentResult = _completedRounds.value.firstOrNull { it.roundNumber == roundNumber }
+            ?: _currentRoundResult.value?.takeIf { it.roundNumber == roundNumber }
+            ?: return
+        val submissions = completedLocalSubmissionsByRound[roundNumber] ?: return
+        val roster = completedLocalParticipantsByRound[roundNumber] ?: currentResult.participants
+        if (roster.isEmpty()) return
 
-        val updatedRound = currentResult.copy(
-            evaluations = updatedEvaluations,
-            playerRoundScore = updatedEvaluations.sumOf { it.playerScore },
-            botRoundScore = updatedEvaluations.sumOf { it.botScore },
+        localVerdictsByRound[roundNumber] = verdicts.toMutableMap()
+        val myId = currentResult.localPlayerId
+        val evalOutput = RoundEvaluator.evaluateMultiPlayer(
+            targetLetter = currentResult.targetLetter,
+            secondaryTargetLetter = currentResult.secondaryTargetLetter,
+            gameVariant = currentResult.gameVariant,
+            participants = roster,
+            answersByPlayerId = submissions,
+            localPlayerId = myId,
+            verdicts = verdicts,
         )
-        _currentRoundResult.value = updatedRound
+
+        val previousRounds = _completedRounds.value.filter { it.roundNumber < roundNumber }
+        val updatedParticipants = roster.map { p ->
+            val delta = evalOutput.roundScoresByPlayerId[p.id] ?: 0
+            val prevTotal = previousRounds.sumOf { r ->
+                r.participants.firstOrNull { it.id == p.id }?.lastRoundScore ?: 0
+            }
+            p.copy(lastRoundScore = delta, totalScore = prevTotal + delta, hasSubmittedRound = true)
+        }
+        val myScore = evalOutput.roundScoresByPlayerId[myId] ?: 0
+        val topOther = evalOutput.roundScoresByPlayerId.filterKeys { it != myId }.values.maxOrNull() ?: 0
+
+        val updatedResult = currentResult.copy(
+            evaluations = evalOutput.evaluations,
+            playerRoundScore = myScore,
+            botRoundScore = topOther,
+            participants = updatedParticipants,
+            verdicts = verdicts,
+        )
+
         _completedRounds.update { list ->
-            list.map { if (it.roundNumber == updatedRound.roundNumber) updatedRound else it }
+            list.map { if (it.roundNumber == roundNumber) updatedResult else it }
+        }
+        if (_currentRoundResult.value?.roundNumber == roundNumber) {
+            _currentRoundResult.value = updatedResult
         }
         if (_matchSummary.value != null) {
             prepareMatchSummary(playChime = false)
         }
     }
 
+    fun toggleCategoryValidity(category: Category) {
+        val currentResult = _currentRoundResult.value ?: return
+        if (!currentResult.isLocalUserReferee) return
+        toggleCategoryAnswerVerdict(currentResult.localPlayerId, category)
+    }
+
+    fun toggleCategoryAnswerVerdict(playerId: String, category: Category) {
+        val currentResult = _currentRoundResult.value ?: return
+        if (!currentResult.isLocalUserReferee) return
+
+        soundManager.playTap()
+        val key = RoundEvaluator.verdictKey(playerId, category)
+
+        if (currentResult.gameMode == GameMode.AI) {
+            val eval = currentResult.evaluations.firstOrNull { it.category == category } ?: return
+            if (eval.playerAnswer.isBlank()) return
+            val nextValid = !eval.isPlayerValid
+            val nextVerdicts = currentResult.verdicts.toMutableMap().apply {
+                this[key] = nextValid
+            }
+            val updatedEvaluations = RoundEvaluator.applyVerdictsToSoloEvaluations(
+                evaluations = currentResult.evaluations,
+                targetLetter = currentResult.targetLetter,
+                secondaryTargetLetter = currentResult.secondaryTargetLetter,
+                gameVariant = currentResult.gameVariant,
+                verdicts = nextVerdicts,
+                localPlayerId = currentResult.localPlayerId,
+            )
+            val updatedRound = currentResult.copy(
+                evaluations = updatedEvaluations,
+                playerRoundScore = updatedEvaluations.sumOf { it.playerScore },
+                botRoundScore = updatedEvaluations.sumOf { it.botScore },
+                verdicts = nextVerdicts,
+            )
+            _currentRoundResult.value = updatedRound
+            _completedRounds.update { list ->
+                list.map { if (it.roundNumber == updatedRound.roundNumber) updatedRound else it }
+            }
+            if (_matchSummary.value != null) {
+                prepareMatchSummary(playChime = false)
+            }
+            return
+        }
+
+        val currentValid = currentResult.evaluations
+            .firstOrNull { it.category == category }
+            ?.peerAnswers
+            ?.firstOrNull { it.playerId == playerId }
+            ?.let { if (it.answer.isBlank()) return else it.isValid }
+            ?: return
+
+        val nextVerdicts = currentResult.verdicts.toMutableMap().apply {
+            this[key] = !currentValid
+        }
+
+        if (currentResult.gameMode == GameMode.LOCAL_NETWORK) {
+            recomputeLocalRoundWithVerdicts(currentResult.roundNumber, nextVerdicts)
+            viewModelScope.launch {
+                localSyncManager.sendMessage(
+                    SyncMessage.RefereeVerdicts(
+                        roundNumber = currentResult.roundNumber,
+                        verdicts = nextVerdicts,
+                    )
+                )
+            }
+        } else if (currentResult.gameMode == GameMode.ONLINE) {
+            val room = lastObservedOnlineRoom ?: return
+            viewModelScope.launch {
+                val res = onlineRepository.updateVerdicts(room.roomCode, nextVerdicts)
+                res.onFailure { err ->
+                    _syncNotice.value = err.message ?: "خطا در ثبت رای داور"
+                }
+            }
+        }
+    }
+
     fun finalizeMatchSummary() {
+        val lastMode = _completedRounds.value.lastOrNull()?.gameMode ?: _selectedGameMode.value
+        val online = _onlineLobbyState.value
+        if (lastMode == GameMode.ONLINE && online.role == LocalRole.HOST && online.roomCode.isNotBlank()) {
+            viewModelScope.launch {
+                onlineRepository.finishRoom(online.roomCode)
+            }
+        }
         prepareMatchSummary(playChime = true)
     }
 
@@ -827,8 +2162,31 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         val playerTotal = rounds.sumOf { it.playerRoundScore }
         val botTotal = rounds.sumOf { it.botRoundScore }
         val mode = rounds.lastOrNull()?.gameMode ?: _selectedGameMode.value
+        val variant = rounds.lastOrNull()?.gameVariant ?: settings.value.gameVariant
         val opponentName = rounds.lastOrNull()?.opponentName ?: "حریف هوشمند"
         val existingDelta = _matchSummary.value?.progressionDelta
+
+        val latestParticipants = rounds.lastOrNull()?.participants.orEmpty()
+        val standings = if (latestParticipants.isNotEmpty()) {
+            latestParticipants.map { p ->
+                val sumScore = rounds.sumOf { r ->
+                    r.participants.firstOrNull { it.id == p.id }?.lastRoundScore ?: 0
+                }
+                p.copy(totalScore = sumScore)
+            }.sortedByDescending { it.totalScore }
+        } else {
+            emptyList()
+        }
+
+        val myId = rounds.lastOrNull()?.localPlayerId ?: "local"
+        val didWin = if (standings.size >= 2) {
+            val topScore = standings.first().totalScore
+            val myScore = standings.firstOrNull { it.id == myId }?.totalScore ?: playerTotal
+            myScore > 0 && myScore == topScore && standings.count { it.totalScore == topScore } == 1
+        } else {
+            playerTotal > botTotal
+        }
+
         _matchSummary.value = MatchSummary(
             rounds = rounds,
             playerTotalScore = playerTotal,
@@ -836,6 +2194,8 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             gameMode = mode,
             opponentName = opponentName,
             progressionDelta = existingDelta,
+            gameVariant = variant,
+            standings = standings,
         )
         if (!matchStatsRecorded && rounds.isNotEmpty()) {
             matchStatsRecorded = true
@@ -844,7 +2204,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             viewModelScope.launch {
                 val delta = repository.recordMatchResult(
                     playerScore = playerTotal,
-                    won = playerTotal > botTotal,
+                    won = didWin,
                     difficulty = currentDiff,
                     perfectRoundsEarned = perfectCount,
                     gameMode = mode,
@@ -857,13 +2217,26 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     gameMode = mode,
                 )
                 announceUnlockedAchievements(newlyUnlocked)
+                val updatedStats = stats.value
+                if (updatedStats.isGoogleSignedIn) {
+                    onlineRepository.syncUserProfile(
+                        uid = updatedStats.googleUid,
+                        displayName = updatedStats.playerName,
+                        email = updatedStats.googleEmail,
+                        photoUrl = updatedStats.googlePhotoUrl,
+                        customPhotoBase64 = updatedStats.customPhotoBase64,
+                        avatar = updatedStats.avatar,
+                        totalWins = updatedStats.totalWins,
+                        totalCareerScore = updatedStats.totalCareerScore,
+                    )
+                }
                 _matchSummary.update { current ->
                     current?.copy(progressionDelta = delta)
                 }
             }
         }
         if (playChime) {
-            if (playerTotal >= botTotal) {
+            if (didWin || playerTotal >= botTotal) {
                 soundManager.playVictoryChime()
             } else {
                 soundManager.playDefeatTone()
@@ -892,12 +2265,20 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun abandonActiveGame() {
-        val wasLocalActiveMidMatch = (_activeRound.value?.gameMode == GameMode.LOCAL_NETWORK) ||
-            (_currentRoundResult.value?.gameMode == GameMode.LOCAL_NETWORK && _matchSummary.value == null)
+        val activeMode = _activeRound.value?.gameMode
+        val resultMode = _currentRoundResult.value?.gameMode
+        val summaryMode = _matchSummary.value?.gameMode
+        val wasLocalActiveMidMatch = (activeMode == GameMode.LOCAL_NETWORK) ||
+            (resultMode == GameMode.LOCAL_NETWORK && _matchSummary.value == null)
+        val wasOnlineActive = (activeMode == GameMode.ONLINE) ||
+            (resultMode == GameMode.ONLINE && _matchSummary.value == null) ||
+            (summaryMode == GameMode.ONLINE)
 
         timerJob?.cancel()
+        localGraceJob?.cancel()
+        onlineGraceJob?.cancel()
         pendingLocalRound = null
-        pendingRemoteAnswers.clear()
+        pendingLocalSubmissionsByRound.clear()
         localSyncManager.setWaitingForOpponentAnswers(false)
         _activeRound.value = null
         _currentRoundResult.value = null
@@ -907,12 +2288,24 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         if (wasLocalActiveMidMatch) {
             localSyncManager.disconnect()
         }
+        if (wasOnlineActive) {
+            val online = _onlineLobbyState.value
+            if (online.role == LocalRole.HOST && online.roomCode.isNotBlank() && lastObservedOnlineRoom != null) {
+                viewModelScope.launch {
+                    onlineRepository.resetRoomToWaiting(online.roomCode, lastObservedOnlineRoom!!.players)
+                }
+            }
+        }
     }
 
     override fun onCleared() {
         super.onCleared()
         timerJob?.cancel()
+        localGraceJob?.cancel()
+        onlineGraceJob?.cancel()
+        onlineObserverJob?.cancel()
         localSyncManager.release()
+        playGamesManager.close()
         soundManager.release()
     }
 }

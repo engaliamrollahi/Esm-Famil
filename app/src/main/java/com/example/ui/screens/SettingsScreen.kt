@@ -72,6 +72,7 @@ import com.example.model.AppStats
 import com.example.model.BotDifficulty
 import com.example.model.GameSettings
 import com.example.model.LetterPickMode
+import com.example.model.MusicGenre
 import com.example.model.MusicTrack
 import com.example.model.PERSIAN_ALPHABET
 import com.example.model.SoundEffectPack
@@ -93,7 +94,9 @@ fun SettingsScreen(
     onSetSoundEnabled: (Boolean) -> Unit,
     onSetSoundEffectPack: (SoundEffectPack) -> Unit = {},
     onTestSoundTap: () -> Unit = {},
+    onTestSoundTick: () -> Unit = {},
     onTestSoundStart: () -> Unit = {},
+    onTestSoundStop: () -> Unit = {},
     onTestSoundVictory: () -> Unit = {},
     onTestSoundDefeat: () -> Unit = {},
     onSetMusicEnabled: (Boolean) -> Unit = {},
@@ -112,6 +115,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     var showResetDialog by remember { mutableStateOf(false) }
+    var selectedGenre by remember { mutableStateOf<MusicGenre?>(null) }
     val scrollState = rememberScrollState()
     val lang = currentAppLanguage()
 
@@ -257,26 +261,58 @@ fun SettingsScreen(
                     }
 
                     AnimatedVisibility(visible = settings.musicEnabled) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val visibleTracks = remember(selectedGenre) {
+                            if (selectedGenre == null) MusicTrack.entries
+                            else MusicTrack.entries.filter { it.genre == selectedGenre }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.LibraryMusic,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp),
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.LibraryMusic,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = tr(
+                                            "انتخاب آهنگ (${formatNum(MusicTrack.entries.size)} ترک بدون کپی‌رایت):",
+                                            "Select Music (${MusicTrack.entries.size} Royalty-Free Tracks):",
+                                        ),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                FilterChip(
+                                    selected = selectedGenre == null,
+                                    onClick = { selectedGenre = null },
+                                    label = { Text(tr("همه (${formatNum(MusicTrack.entries.size)})", "All (${MusicTrack.entries.size})")) },
+                                    modifier = Modifier.testTag("music_genre_all"),
                                 )
-                                Text(
-                                    text = tr("انتخاب آهنگ بازی:", "Select Music Track:"),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
+                                MusicGenre.entries.forEach { genre ->
+                                    FilterChip(
+                                        selected = selectedGenre == genre,
+                                        onClick = { selectedGenre = if (selectedGenre == genre) null else genre },
+                                        label = { Text(genre.title(lang)) },
+                                        modifier = Modifier.testTag("music_genre_${genre.name.lowercase()}"),
+                                    )
+                                }
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                MusicTrack.entries.forEach { track ->
+                                visibleTracks.forEach { track ->
                                     val selected = settings.musicTrack == track
                                     val trackInteraction = remember(track) { MutableInteractionSource() }
                                     val bgColor by animateColorAsState(
@@ -315,12 +351,31 @@ fun SettingsScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                         ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = track.title(lang),
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                                                )
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                ) {
+                                                    Text(
+                                                        text = track.title(lang),
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                                    )
+                                                    Surface(
+                                                        shape = RoundedCornerShape(999.dp),
+                                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.8f),
+                                                    ) {
+                                                        Text(
+                                                            text = track.genre.title(lang),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                                        )
+                                                    }
+                                                }
                                                 Text(
                                                     text = track.description(lang),
                                                     style = MaterialTheme.typography.bodySmall,
@@ -496,7 +551,9 @@ fun SettingsScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 SfxPreviewChip(label = tr("کلیک", "Tap"), onClick = onTestSoundTap)
+                                SfxPreviewChip(label = tr("تایمر", "Tick"), onClick = onTestSoundTick)
                                 SfxPreviewChip(label = tr("شروع دور", "Start"), onClick = onTestSoundStart)
+                                SfxPreviewChip(label = tr("پایان دور", "Stop"), onClick = onTestSoundStop)
                                 SfxPreviewChip(label = tr("پیروزی", "Win"), onClick = onTestSoundVictory)
                                 SfxPreviewChip(label = tr("باخت", "Lose"), onClick = onTestSoundDefeat)
                             }
@@ -873,24 +930,25 @@ private fun SettingsAlphabetCell(
 ) {
     val interaction = remember(letter) { MutableInteractionSource() }
     val scale by animateFloatAsState(
-        targetValue = if (selected) 1.04f else 1f,
+        targetValue = if (selected) 1.05f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "alpha_scale_$letter",
     )
     val bgColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+        targetValue = if (selected) com.example.ui.theme.AmirzaWoodTop else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
         animationSpec = tween(180),
         label = "alpha_bg_$letter",
     )
     Surface(
         onClick = onClick,
         interactionSource = interaction,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(11.dp),
         color = bgColor,
         border = BorderStroke(
-            width = 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+            width = if (selected) 1.8.dp else 1.dp,
+            color = if (selected) com.example.ui.theme.AmirzaWoodLip else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
         ),
+        shadowElevation = if (selected) 3.dp else 0.dp,
         modifier = modifier
             .height(44.dp)
             .graphicsLayer {
@@ -903,8 +961,8 @@ private fun SettingsAlphabetCell(
             Text(
                 text = letter,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (selected) com.example.ui.theme.AmirzaWoodInk else MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
         }

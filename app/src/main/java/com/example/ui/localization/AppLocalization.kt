@@ -7,9 +7,11 @@ import com.example.model.AppLanguage
 import com.example.model.BotDifficulty
 import com.example.model.Category
 import com.example.model.GameMode
+import com.example.model.GameVariant
 import com.example.model.HonorBadge
 import com.example.model.LetterPickMode
 import com.example.model.LocalTransportType
+import com.example.model.MusicGenre
 import com.example.model.MusicTrack
 import com.example.model.PersianTextHelper
 import com.example.model.PlayerAvatar
@@ -172,6 +174,14 @@ fun PlayerAvatar.title(language: AppLanguage): String {
         PlayerAvatar.EXPLORER -> "Explorer"
         PlayerAvatar.LION -> "Lionheart"
         PlayerAvatar.LIGHTNING -> "Quickmind"
+        PlayerAvatar.KID_BOY -> "Boy (Kid)"
+        PlayerAvatar.KID_GIRL -> "Girl (Kid)"
+        PlayerAvatar.TEEN_BOY -> "Teen Boy"
+        PlayerAvatar.TEEN_GIRL -> "Teen Girl"
+        PlayerAvatar.ADULT_MAN -> "Adult Man"
+        PlayerAvatar.ADULT_WOMAN -> "Adult Woman"
+        PlayerAvatar.ELDER_MAN -> "Elder Man"
+        PlayerAvatar.ELDER_WOMAN -> "Elder Woman"
     }
 }
 
@@ -245,8 +255,14 @@ fun localizedOpponentName(name: String, language: AppLanguage): String {
     }
 }
 
+fun MusicGenre.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
+
 fun MusicTrack.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
 fun MusicTrack.description(language: AppLanguage): String = tr(language, descFa, descEn)
 
 fun SoundEffectPack.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
 fun SoundEffectPack.description(language: AppLanguage): String = tr(language, descFa, descEn)
+
+fun GameVariant.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
+fun GameVariant.subtitle(language: AppLanguage): String = tr(language, subtitleFa, subtitleEn)
+fun GameVariant.badge(language: AppLanguage): String = tr(language, badgeFa, badgeEn)

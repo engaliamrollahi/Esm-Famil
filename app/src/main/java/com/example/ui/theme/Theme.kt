@@ -19,15 +19,15 @@ import com.example.ui.localization.LocalAppLanguage
 private val DarkColorScheme = darkColorScheme(
     primary = SoftTealDark,
     onPrimary = PersianTealDark,
-    primaryContainer = PersianTeal,
+    primaryContainer = RoyalNavy,
     onPrimaryContainer = PersianTealContainer,
     secondary = SoftSaffronDark,
     onSecondary = OnSaffronContainer,
-    secondaryContainer = Color(0xFF5A3300),
+    secondaryContainer = Color(0xFF563504),
     onSecondaryContainer = SaffronContainer,
     tertiary = SoftRoseDark,
     onTertiary = OnTerracottaContainer,
-    tertiaryContainer = Color(0xFF6B1D28),
+    tertiaryContainer = Color(0xFF691A27),
     onTertiaryContainer = TerracottaContainer,
     background = DeepInkBg,
     onBackground = CreamTextDark,
@@ -65,10 +65,10 @@ private val LightColorScheme = lightColorScheme(
 )
 
 val AppShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp),
 )
 
 @Composable

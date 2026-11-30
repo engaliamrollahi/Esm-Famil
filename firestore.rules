@@ -1,0 +1,189 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidUserProfile(data, expectedUid) {
+      return data.keys().hasOnly([
+          'userId', 'displayName', 'email', 'photoUrl', 'customPhotoBase64',
+          'avatarId', 'totalWins', 'totalCareerScore', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == expectedUid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+        && data.email is string && data.email.size() <= 160
+        && data.photoUrl is string && data.photoUrl.size() <= 512
+        && data.customPhotoBase64 is string && data.customPhotoBase64.size() <= 24000
+        && data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 32
+        && data.totalWins is int && data.totalWins >= 0 && data.totalWins <= 1000000
+        && data.totalCareerScore is int && data.totalCareerScore >= 0 && data.totalCareerScore <= 100000000
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPlayerEntry(entry, expectedUid) {
+      return entry is map
+        && entry.keys().hasOnly([
+          'uid', 'name', 'avatarId', 'photoUrl', 'customPhotoBase64',
+          'totalScore', 'lastRoundScore', 'submittedRound', 'answers'
+        ])
+        && entry.uid == expectedUid
+        && entry.name is string && entry.name.size() >= 1 && entry.name.size() <= 40
+        && entry.avatarId is string && entry.avatarId.size() >= 1 && entry.avatarId.size() <= 32
+        && entry.photoUrl is string && entry.photoUrl.size() <= 512
+        && entry.customPhotoBase64 is string && entry.customPhotoBase64.size() <= 24000
+        && entry.totalScore is int && entry.totalScore >= 0 && entry.totalScore <= 1000000
+        && entry.lastRoundScore is int && entry.lastRoundScore >= 0 && entry.lastRoundScore <= 10000
+        && entry.submittedRound is int && entry.submittedRound >= 0 && entry.submittedRound <= 20
+        && entry.answers is map && entry.answers.size() <= 24;
+    }
+
+    function isValidRoomCore(data, roomCode) {
+      return data.keys().hasOnly([
+          'roomCode', 'hostUid', 'hostName', 'status', 'gameVariant',
+          'roundNumber', 'totalRounds', 'timerSeconds', 'targetLetter',
+          'secondaryTargetLetter', 'selectedRefereeId', 'refereeName',
+          'stoppedByUid', 'stoppedByName', 'memberUids', 'players',
+          'verdicts', 'createdAt', 'updatedAt'
+        ])
+        && data.roomCode == roomCode
+        && data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128
+        && data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 40
+        && data.status in ['waiting', 'playing', 'results', 'finished']
+        && data.gameVariant in ['CLASSIC', 'HYBRID', 'TURBO', 'REVERSE', 'FINGLISH', 'ENGLISH']
+        && data.roundNumber is int && data.roundNumber >= 0 && data.roundNumber <= 20
+        && data.totalRounds is int && data.totalRounds >= 1 && data.totalRounds <= 10
+        && data.timerSeconds is int && data.timerSeconds >= 0 && data.timerSeconds <= 600
+        && data.targetLetter is string && data.targetLetter.size() <= 16
+        && data.secondaryTargetLetter is string && data.secondaryTargetLetter.size() <= 16
+        && data.selectedRefereeId is string && data.selectedRefereeId.size() >= 1 && data.selectedRefereeId.size() <= 128
+        && data.refereeName is string && data.refereeName.size() <= 40
+        && data.stoppedByUid is string && data.stoppedByUid.size() <= 128
+        && data.stoppedByName is string && data.stoppedByName.size() <= 40
+        && data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 12
+        && data.players is map && data.players.size() >= 1 && data.players.size() <= 12
+        && data.verdicts is map && data.verdicts.size() <= 300
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function canJoinRoom(uid, ex, inc, changed) {
+      return ex.status == 'waiting'
+        && !(uid in ex.memberUids)
+        && inc.memberUids.size() == ex.memberUids.size() + 1
+        && inc.memberUids.hasAll(ex.memberUids)
+        && uid in inc.memberUids
+        && changed.hasOnly(['memberUids', 'players', 'updatedAt'])
+        && inc.players.diff(ex.players).affectedKeys().hasOnly([uid])
+        && isValidPlayerEntry(inc.players[uid], uid);
+    }
+
+    function canLeaveRoom(uid, ex, inc, changed) {
+      return uid in ex.memberUids
+        && ex.hostUid != uid
+        && !(uid in inc.memberUids)
+        && ex.memberUids.hasAll(inc.memberUids)
+        && inc.memberUids.size() == ex.memberUids.size() - 1
+        && changed.hasOnly(['memberUids', 'players', 'updatedAt'])
+        && inc.players.diff(ex.players).affectedKeys().hasOnly([uid])
+        && !(uid in inc.players.keys());
+    }
+
+    function canUpdateOwnPlayer(uid, ex, inc, changed) {
+      return uid in ex.memberUids
+        && ex.status != 'finished'
+        && changed.hasOnly(['players', 'updatedAt'])
+        && inc.players.diff(ex.players).affectedKeys().hasOnly([uid])
+        && isValidPlayerEntry(inc.players[uid], uid);
+    }
+
+    function canPressStop(uid, ex, inc, changed) {
+      return uid in ex.memberUids
+        && ex.status == 'playing'
+        && ex.stoppedByUid == ''
+        && inc.stoppedByUid == uid
+        && changed.hasOnly(['stoppedByUid', 'stoppedByName', 'updatedAt']);
+    }
+
+    function canRefereeSetVerdicts(uid, ex, changed) {
+      return uid in ex.memberUids
+        && ex.status == 'results'
+        && (ex.selectedRefereeId == uid || (ex.selectedRefereeId == 'AUTO' && ex.hostUid == uid))
+        && changed.hasOnly(['verdicts', 'updatedAt']);
+    }
+
+    function canHostOrchestrate(uid, ex, inc, changed) {
+      return ex.hostUid == uid
+        && changed.hasOnly([
+          'hostName', 'status', 'gameVariant', 'roundNumber', 'totalRounds',
+          'timerSeconds', 'targetLetter', 'secondaryTargetLetter',
+          'selectedRefereeId', 'refereeName', 'stoppedByUid', 'stoppedByName',
+          'players', 'verdicts', 'updatedAt'
+        ])
+        && !('verdicts' in changed && ex.status == 'results')
+        && (ex.status != 'finished' || inc.status == 'waiting');
+    }
+
+    function canUpdateOnlineRoom(roomCode) {
+      let uid = request.auth.uid;
+      let ex = resource.data;
+      let inc = request.resource.data;
+      let changed = inc.diff(ex).affectedKeys();
+      return isValidRoomCore(inc, roomCode)
+        && inc.hostUid == ex.hostUid
+        && inc.createdAt == ex.createdAt
+        && (
+          canJoinRoom(uid, ex, inc, changed)
+          || canLeaveRoom(uid, ex, inc, changed)
+          || canUpdateOwnPlayer(uid, ex, inc, changed)
+          || canPressStop(uid, ex, inc, changed)
+          || canRefereeSetVerdicts(uid, ex, changed)
+          || canHostOrchestrate(uid, ex, inc, changed)
+        );
+    }
+
+    // 1. Private User Profile (PII isolated strictly to owner)
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && isValidUserProfile(request.resource.data, userId);
+      allow update: if isSignedIn()
+        && request.auth.uid == userId
+        && isValidUserProfile(request.resource.data, userId)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // 2. Shared Online Multiplayer Rooms (up to 12 players, no PII)
+    match /online_rooms/{roomCode} {
+      allow get: if isSignedIn() && isValidRoomCode(roomCode);
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn()
+        && isValidRoomCode(roomCode)
+        && isValidRoomCore(request.resource.data, roomCode)
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.memberUids.size() == 1
+        && request.resource.data.memberUids[0] == request.auth.uid
+        && request.resource.data.players.keys().hasOnly([request.auth.uid])
+        && isValidPlayerEntry(request.resource.data.players[request.auth.uid], request.auth.uid);
+
+      allow update: if isSignedIn() && canUpdateOnlineRoom(roomCode);
+
+      allow delete: if isSignedIn() && resource.data.hostUid == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

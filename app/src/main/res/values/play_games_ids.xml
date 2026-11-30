@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Replace with your Google Play Console Play Games Services Project ID if publishing under a different project -->
-    <string name="game_services_project_id" translatable="false">292994848396</string>
-</resources>

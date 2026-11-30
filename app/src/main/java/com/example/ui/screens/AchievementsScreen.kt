@@ -206,13 +206,14 @@ fun AchievementsScreen(
                 Card(
                     shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    border = BorderStroke(1.5.dp, com.example.ui.theme.RoyalGold.copy(alpha = 0.72f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Brush.linearGradient(listOf(PersianTeal, PersianTealDark)))
+                            .background(Brush.linearGradient(listOf(com.example.ui.theme.RoyalNavy, PersianTealDark)))
                             .padding(16.dp),
                     ) {
                         Row(
@@ -329,6 +330,18 @@ fun AchievementsScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                                if (!playGamesState.isSignedIn && playGamesState.configuredProjectId.isNotBlank()) {
+                                    Text(
+                                        text = tr(
+                                            "شناسه بازی: ${playGamesState.configuredProjectId}  •  پکیج: ${playGamesState.packageName}",
+                                            "Project ID: ${playGamesState.configuredProjectId}  •  Package: ${playGamesState.packageName}",
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
 

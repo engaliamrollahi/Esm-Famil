@@ -16,9 +16,11 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import com.example.model.DiscoveredPeer
 import com.example.model.LocalTransportType
+import com.example.model.MAX_MULTIPLAYER_PLAYERS
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -29,31 +31,47 @@ import java.io.BufferedWriter
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 class BluetoothSyncTransport(
     context: Context,
     private val scope: CoroutineScope,
-    private val onConnected: (peerLabel: String) -> Unit,
-    private val onMessage: (SyncMessage) -> Unit,
+    private val onClientConnected: (clientId: String, peerLabel: String) -> Unit,
+    private val onMessage: (senderClientId: String, SyncMessage) -> Unit,
     private val onPeersUpdated: (List<DiscoveredPeer>) -> Unit,
     private val onError: (String) -> Unit,
-    private val onDisconnected: (String) -> Unit,
+    private val onClientDisconnected: (clientId: String, reason: String) -> Unit,
 ) {
+    private data class BtClientConnection(
+        val id: String,
+        val socket: BluetoothSocket,
+        val writer: BufferedWriter,
+        val writeMutex: Mutex = Mutex(),
+    )
+
     private val appContext = context.applicationContext
-    private val bluetoothManager = appContext.getSystemService(BluetoothManager::class.java)
+    private val bluetoothManager: BluetoothManager? by lazy {
+        appContext.getSystemService(BluetoothManager::class.java)
+    }
     private val adapter: BluetoothAdapter? get() = bluetoothManager?.adapter
 
     private var serverSocket: BluetoothServerSocket? = null
-    private var clientSocket: BluetoothSocket? = null
-    private var writer: BufferedWriter? = null
+    private val connections = ConcurrentHashMap<String, BtClientConnection>()
+    private val clientCounter = AtomicInteger(0)
     private var discoveryReceiver: BroadcastReceiver? = null
     private var ioJob: Job? = null
 
-    private val writeMutex = Mutex()
     private val discoveredMap = LinkedHashMap<String, DiscoveredPeer>()
 
     @Volatile
     private var isClosed = false
+
+    @Volatile
+    private var acceptingNewClients = false
+
+    @Volatile
+    private var isHostRole = false
 
     fun isSupported(): Boolean = adapter != null
 
@@ -86,9 +104,15 @@ class BluetoothSyncTransport(
     }
 
     @SuppressLint("MissingPermission")
-    fun startHosting(onReady: (deviceName: String) -> Unit) {
+    fun startHosting(
+        maxGuests: Int = MAX_MULTIPLAYER_PLAYERS - 1,
+        onReady: (deviceName: String) -> Unit,
+    ) {
         close()
         isClosed = false
+        isHostRole = true
+        acceptingNewClients = true
+        clientCounter.set(0)
 
         val btAdapter = adapter
         if (btAdapter == null) {
@@ -114,18 +138,29 @@ class BluetoothSyncTransport(
                     onReady(deviceLabel)
                 }
 
-                val socket = server.accept()
-                if (isClosed) {
-                    runCatching { socket.close() }
-                    return@launch
-                }
-                runCatching { server.close() }
-                serverSocket = null
+                while (!isClosed && acceptingNewClients && scope.isActive) {
+                    if (connections.size >= maxGuests) {
+                        delay(400)
+                        continue
+                    }
+                    val socket = try {
+                        server.accept()
+                    } catch (_: Exception) {
+                        break
+                    }
+                    if (isClosed || !acceptingNewClients || connections.size >= maxGuests) {
+                        runCatching { socket.close() }
+                        continue
+                    }
 
-                val remoteName = runCatching { socket.remoteDevice?.name }.getOrNull()
-                    .orEmpty()
-                    .ifBlank { socket.remoteDevice?.address ?: "بازیکن بلوتوث" }
-                attachSocket(socket, remoteName)
+                    val clientId = "b_${clientCounter.incrementAndGet()}"
+                    val remoteName = runCatching { socket.remoteDevice?.name }.getOrNull()
+                        .orEmpty()
+                        .ifBlank { socket.remoteDevice?.address ?: "بازیکن بلوتوث" }
+                    scope.launch(Dispatchers.IO) {
+                        attachSocket(clientId, socket, remoteName)
+                    }
+                }
             } catch (sec: SecurityException) {
                 if (!isClosed) {
                     withContext(Dispatchers.Main) {
@@ -140,6 +175,12 @@ class BluetoothSyncTransport(
                 }
             }
         }
+    }
+
+    fun stopAcceptingPeers() {
+        acceptingNewClients = false
+        runCatching { serverSocket?.close() }
+        serverSocket = null
     }
 
     @SuppressLint("MissingPermission")
@@ -220,6 +261,7 @@ class BluetoothSyncTransport(
     fun connectToPeer(address: String, displayName: String) {
         close()
         isClosed = false
+        isHostRole = false
 
         val btAdapter = adapter
         if (btAdapter == null) {
@@ -243,7 +285,7 @@ class BluetoothSyncTransport(
                     runCatching { socket.close() }
                     return@launch
                 }
-                attachSocket(socket, displayName.ifBlank { address })
+                attachSocket(HOST_CLIENT_ID, socket, displayName.ifBlank { address })
             } catch (e: Exception) {
                 if (!isClosed) {
                     withContext(Dispatchers.Main) {
@@ -254,14 +296,14 @@ class BluetoothSyncTransport(
         }
     }
 
-    private suspend fun attachSocket(socket: BluetoothSocket, peerLabel: String) {
-        clientSocket = socket
+    private suspend fun attachSocket(clientId: String, socket: BluetoothSocket, peerLabel: String) {
         val out = BufferedWriter(OutputStreamWriter(socket.outputStream, Charsets.UTF_8))
         val input = BufferedReader(InputStreamReader(socket.inputStream, Charsets.UTF_8))
-        writer = out
+        val conn = BtClientConnection(id = clientId, socket = socket, writer = out)
+        connections[clientId] = conn
 
         withContext(Dispatchers.Main) {
-            onConnected(peerLabel)
+            onClientConnected(clientId, peerLabel)
         }
 
         try {
@@ -270,33 +312,56 @@ class BluetoothSyncTransport(
                 val msg = SyncProtocol.decode(line)
                 if (msg != null) {
                     withContext(Dispatchers.Main) {
-                        onMessage(msg)
+                        onMessage(clientId, msg)
                     }
                 }
             }
         } catch (_: Exception) {
             // Connection closed
         } finally {
+            connections.remove(clientId)
+            runCatching { out.close() }
+            runCatching { socket.close() }
             if (!isClosed) {
                 withContext(Dispatchers.Main) {
-                    onDisconnected("ارتباط بلوتوث قطع شد.")
+                    onClientDisconnected(clientId, "ارتباط بلوتوث با $peerLabel قطع شد.")
                 }
             }
         }
     }
 
-    suspend fun send(message: SyncMessage): Boolean {
-        val currentWriter = writer ?: return false
+    suspend fun sendTo(clientId: String, message: SyncMessage): Boolean {
+        val conn = connections[clientId] ?: return false
         val payload = SyncProtocol.encode(message)
         return withContext(Dispatchers.IO) {
-            writeMutex.withLock {
+            conn.writeMutex.withLock {
                 runCatching {
-                    currentWriter.write(payload)
-                    currentWriter.newLine()
-                    currentWriter.flush()
+                    conn.writer.write(payload)
+                    conn.writer.newLine()
+                    conn.writer.flush()
                     true
                 }.getOrDefault(false)
             }
+        }
+    }
+
+    suspend fun broadcast(message: SyncMessage): Boolean {
+        val targets = connections.keys.toList()
+        if (targets.isEmpty()) return false
+        var anyOk = false
+        for (clientId in targets) {
+            if (sendTo(clientId, message)) {
+                anyOk = true
+            }
+        }
+        return anyOk
+    }
+
+    suspend fun send(message: SyncMessage): Boolean {
+        return if (isHostRole) {
+            broadcast(message)
+        } else {
+            sendTo(HOST_CLIENT_ID, message)
         }
     }
 
@@ -315,18 +380,21 @@ class BluetoothSyncTransport(
 
     fun close() {
         isClosed = true
+        acceptingNewClients = false
         stopDiscoveryOnly()
         ioJob?.cancel()
         ioJob = null
-        runCatching { writer?.close() }
-        writer = null
-        runCatching { clientSocket?.close() }
-        clientSocket = null
+        connections.values.forEach { conn ->
+            runCatching { conn.writer.close() }
+            runCatching { conn.socket.close() }
+        }
+        connections.clear()
         runCatching { serverSocket?.close() }
         serverSocket = null
     }
 
     companion object {
+        const val HOST_CLIENT_ID = "host"
         private const val SERVICE_NAME = "EsmFamilBluetooth"
         private val APP_UUID: UUID = UUID.fromString("8f9d1d78-9d8a-4e82-9a5f-4b5a7c1d8801")
     }
