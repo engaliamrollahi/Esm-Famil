@@ -527,6 +527,11 @@ private fun MainHubScaffold(
                                     onSelectAllLetters = viewModel::selectAllLetters,
                                     onSelectPopularLetters = viewModel::selectPopularLetters,
                                     onResetStats = viewModel::resetStats,
+                                    onShowMessage = { msg ->
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar(msg)
+                                        }
+                                    },
                                 )
                             }
                             composable(MainTab.ABOUT.route) {
