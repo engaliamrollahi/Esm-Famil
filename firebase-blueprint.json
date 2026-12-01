@@ -93,6 +93,45 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "DailyLeaderboardEntry": {
+      "title": "DailyLeaderboardEntry",
+      "description": "Publicly readable (to signed-in players) non-PII daily challenge score entry for global ranking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching the document ID." },
+        "dateKey": { "type": "string", "description": "UTC date key in yyyy-MM-dd format." },
+        "displayName": { "type": "string", "description": "Player display name." },
+        "avatarId": { "type": "string", "description": "Selected preset PlayerAvatar enum name." },
+        "photoUrl": { "type": "string", "description": "Optional public profile photo URL." },
+        "customPhotoBase64": { "type": "string", "description": "Compact JPEG Base64 string of custom avatar." },
+        "targetLetter": { "type": "string", "description": "Daily assigned target letter." },
+        "categoryIds": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Exactly 5 assigned category IDs for that UTC day."
+        },
+        "score": { "type": "integer", "description": "Daily challenge round score (0..500)." },
+        "validCount": { "type": "integer", "description": "Valid category count out of 5." },
+        "elapsedSeconds": { "type": "integer", "description": "Completion elapsed seconds (0..600)." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "dateKey",
+        "displayName",
+        "avatarId",
+        "photoUrl",
+        "customPhotoBase64",
+        "targetLetter",
+        "categoryIds",
+        "score",
+        "validCount",
+        "elapsedSeconds",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -103,6 +142,10 @@
     "/online_rooms/{roomCode}": {
       "schema": { "$ref": "#/entities/OnlineRoom" },
       "description": "Shared online multiplayer rooms for up to 12 players."
+    },
+    "/daily_leaderboard/{dateKey}/entries/{userId}": {
+      "schema": { "$ref": "#/entities/DailyLeaderboardEntry" },
+      "description": "Per-day global leaderboard entries for the 5-category daily challenge."
     }
   }
 }

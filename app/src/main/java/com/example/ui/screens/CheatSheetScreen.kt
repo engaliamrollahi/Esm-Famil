@@ -52,12 +52,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.ai.GeminiWordFinderUiState
 import com.example.data.EnglishWordBank
 import com.example.data.VariantTextHelper
 import com.example.data.WordBank
 import com.example.model.Category
 import com.example.model.PERSIAN_ALPHABET
 import com.example.model.PersianTextHelper
+import com.example.ui.components.GeminiWordFinderCard
 import com.example.ui.components.LetterTileBadge
 import com.example.ui.components.categoryIcon
 import com.example.ui.localization.currentAppLanguage
@@ -92,6 +94,10 @@ private data class LibraryWordEntry(
 fun CheatSheetScreen(
     onShowMessage: (String) -> Unit,
     onPlayTapSound: () -> Unit,
+    geminiWordFinderState: GeminiWordFinderUiState = GeminiWordFinderUiState.Idle,
+    onAskGeminiWords: (targetLetter: String, scriptModeLabel: String, categoryFilter: Category?) -> Unit = { _, _, _ -> },
+    onStreamGeminiTips: (targetLetter: String, scriptModeLabel: String, categoryFilter: Category?) -> Unit = { _, _, _ -> },
+    onClearGeminiWords: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var selectedLetter by rememberSaveable { mutableStateOf("ا") }
@@ -349,20 +355,52 @@ fun CheatSheetScreen(
             }
 
             if (filteredCategories.isEmpty()) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(32.dp),
+                LazyColumn(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxSize(),
                 ) {
-                    Text(
-                        text = tr(
-                            "موردی با این جستجو برای حرف «$selectedLetter» پیدا نشد.",
-                            "No matches found for letter «$selectedLetter».",
-                        ),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    item(key = "gemini_word_finder_empty") {
+                        GeminiWordFinderCard(
+                            selectedLetter = selectedLetter,
+                            scriptLabel = tr(scriptMode.titleFa, scriptMode.titleEn),
+                            selectedCategory = selectedCategoryFilter,
+                            state = geminiWordFinderState,
+                            onSuggestWords = {
+                                onAskGeminiWords(selectedLetter, scriptMode.name, selectedCategoryFilter)
+                            },
+                            onStreamTips = {
+                                onStreamGeminiTips(selectedLetter, scriptMode.name, selectedCategoryFilter)
+                            },
+                            onCopyWord = { word ->
+                                onPlayTapSound()
+                                clipboardManager.setText(AnnotatedString(word))
+                                scope.launch {
+                                    onShowMessage(
+                                        tr(lang, "کلمه «$word» کپی شد.", "Copied «$word» to clipboard.")
+                                    )
+                                }
+                            },
+                            onClear = onClearGeminiWords,
+                        )
+                    }
+                    item {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                        ) {
+                            Text(
+                                text = tr(
+                                    "موردی با این جستجو برای حرف «$selectedLetter» پیدا نشد.",
+                                    "No matches found for letter «$selectedLetter».",
+                                ),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             } else {
                 LazyColumn(
@@ -370,6 +408,30 @@ fun CheatSheetScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
+                    item(key = "gemini_word_finder") {
+                        GeminiWordFinderCard(
+                            selectedLetter = selectedLetter,
+                            scriptLabel = tr(scriptMode.titleFa, scriptMode.titleEn),
+                            selectedCategory = selectedCategoryFilter,
+                            state = geminiWordFinderState,
+                            onSuggestWords = {
+                                onAskGeminiWords(selectedLetter, scriptMode.name, selectedCategoryFilter)
+                            },
+                            onStreamTips = {
+                                onStreamGeminiTips(selectedLetter, scriptMode.name, selectedCategoryFilter)
+                            },
+                            onCopyWord = { word ->
+                                onPlayTapSound()
+                                clipboardManager.setText(AnnotatedString(word))
+                                scope.launch {
+                                    onShowMessage(
+                                        tr(lang, "کلمه «$word» کپی شد.", "Copied «$word» to clipboard.")
+                                    )
+                                }
+                            },
+                            onClear = onClearGeminiWords,
+                        )
+                    }
                     items(
                         items = filteredCategories,
                         key = { (cat, _) -> "${scriptMode.name}_${selectedLetter}_${cat.id}" },

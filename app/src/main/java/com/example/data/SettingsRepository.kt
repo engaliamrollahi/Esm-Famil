@@ -6,30 +6,41 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AchievementDefinition
 import com.example.model.AchievementTrackerState
 import com.example.model.AchievementsCatalog
+import com.example.model.ActiveRoundState
 import com.example.model.AppLanguage
 import com.example.model.AppStats
 import com.example.model.BotDifficulty
+import com.example.model.CachedCategoryDescriptor
+import com.example.model.Category
 import com.example.model.CategoryEvaluation
+import com.example.model.DailyChallengeSubmission
+import com.example.model.DailyLeaderboardEntry
 import com.example.model.GameMode
 import com.example.model.GameSettings
 import com.example.model.GameVariant
 import com.example.model.HonorBadge
 import com.example.model.LetterPickMode
+import com.example.model.LocalCacheStatus
 import com.example.model.MatchProgressionDelta
 import com.example.model.MusicTrack
 import com.example.model.PERSIAN_ALPHABET
 import com.example.model.PlayerAvatar
+import com.example.model.REFEREE_AUTO
 import com.example.model.RoundResult
 import com.example.model.SoundEffectPack
 import com.example.model.ThemeMode
+import com.example.ui.localization.title
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "esm_famil_prefs")
 
@@ -84,6 +95,17 @@ class SettingsRepository(private val context: Context) {
         val ACH_LOCAL_WINS = intPreferencesKey("ach_local_wins")
         val ACH_BEST_ROUND = intPreferencesKey("ach_best_round")
         val ACH_BEST_MATCH = intPreferencesKey("ach_best_match")
+
+        // Local-first DataStore cache & offline queue keys
+        val CACHED_CATEGORIES_JSON = stringPreferencesKey("cached_categories_json")
+        val CATEGORIES_CACHE_VERSION = intPreferencesKey("categories_cache_version")
+        val CATEGORIES_UPDATED_AT_MS = longPreferencesKey("categories_updated_at_ms")
+        val PROGRESS_PENDING_SYNC = booleanPreferencesKey("progress_pending_sync")
+        val LAST_CLOUD_SYNC_AT_MS = longPreferencesKey("last_cloud_sync_at_ms")
+        val CACHED_ACTIVE_ROUND_JSON = stringPreferencesKey("cached_active_round_json")
+        val DAILY_COMPLETIONS_JSON = stringPreferencesKey("daily_completions_json")
+        val CACHED_DAILY_LEADERBOARD_JSON = stringPreferencesKey("cached_daily_leaderboard_json")
+        val CACHED_DAILY_DATE_KEY = stringPreferencesKey("cached_daily_date_key")
     }
 
     val settingsFlow: Flow<GameSettings> = context.dataStore.data.map { prefs ->
@@ -132,6 +154,34 @@ class SettingsRepository(private val context: Context) {
 
     val achievementTrackerFlow: Flow<AchievementTrackerState> = context.dataStore.data.map { prefs ->
         readTrackerFromPrefs(prefs)
+    }
+
+    val cachedCategoriesFlow: Flow<List<CachedCategoryDescriptor>> = context.dataStore.data.map { prefs ->
+        decodeCachedCategories(prefs[Keys.CACHED_CATEGORIES_JSON])
+    }
+
+    val dailyCompletionsFlow: Flow<Map<String, DailyChallengeSubmission>> = context.dataStore.data.map { prefs ->
+        decodeDailyCompletions(prefs[Keys.DAILY_COMPLETIONS_JSON])
+    }
+
+    val cachedDailyLeaderboardFlow: Flow<Pair<String, List<DailyLeaderboardEntry>>> = context.dataStore.data.map { prefs ->
+        val dateKey = prefs[Keys.CACHED_DAILY_DATE_KEY].orEmpty()
+        val entries = decodeLeaderboardEntries(prefs[Keys.CACHED_DAILY_LEADERBOARD_JSON])
+        dateKey to entries
+    }
+
+    val localCacheStatusFlow: Flow<LocalCacheStatus> = context.dataStore.data.map { prefs ->
+        val cachedCats = decodeCachedCategories(prefs[Keys.CACHED_CATEGORIES_JSON])
+        val dailyMap = decodeDailyCompletions(prefs[Keys.DAILY_COMPLETIONS_JSON])
+        LocalCacheStatus(
+            categoriesCachedCount = cachedCats.size,
+            categoriesCacheVersion = prefs[Keys.CATEGORIES_CACHE_VERSION] ?: CURRENT_CATEGORIES_CACHE_VERSION,
+            lastCategoriesCachedAtMs = prefs[Keys.CATEGORIES_UPDATED_AT_MS] ?: 0L,
+            hasPendingProgressSync = prefs[Keys.PROGRESS_PENDING_SYNC] ?: false,
+            pendingDailySyncCount = dailyMap.values.count { !it.syncedToCloud },
+            lastCloudSyncAtMs = prefs[Keys.LAST_CLOUD_SYNC_AT_MS] ?: 0L,
+            hasCachedDraftRound = !prefs[Keys.CACHED_ACTIVE_ROUND_JSON].isNullOrBlank(),
+        )
     }
 
     private fun readTrackerFromPrefs(prefs: Preferences): AchievementTrackerState {
@@ -335,6 +385,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.BEST_WIN_STREAK] = nextBestStreak
             prefs[Keys.HARD_WINS] = nextHardWins
             prefs[Keys.PERFECT_ROUNDS] = nextPerfectRounds
+            prefs[Keys.PROGRESS_PENDING_SYNC] = true
 
             val newStats = oldStats.copy(
                 totalGamesPlayed = oldStats.totalGamesPlayed + 1,
@@ -379,7 +430,7 @@ class SettingsRepository(private val context: Context) {
 
             val evals: List<CategoryEvaluation> = roundResult.evaluations
             val validCount = evals.count { it.isPlayerValid }
-            val allValid = evals.isNotEmpty() && validCount == evals.size
+            val allValid = evals.size == Category.entries.size && validCount == evals.size
             val nonBlankInvalidCount = evals.count { it.playerAnswer.isNotBlank() && !it.isPlayerValid }
             val noMistake = validCount >= 10 && nonBlankInvalidCount == 0
             val verifiedWords = evals.count { it.isPlayerValid && it.isKnownInWordBank }
@@ -424,6 +475,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.ACH_FAST_STOP_60] = newTracker.fastStopWins60s
             prefs[Keys.ACH_NO_MISTAKE_ROUNDS] = newTracker.noMistakeRounds
             prefs[Keys.ACH_BEST_ROUND] = newTracker.bestRoundScore
+            prefs[Keys.PROGRESS_PENDING_SYNC] = true
 
             newlyUnlocked = AchievementsCatalog.evaluateProgress(stats, newTracker)
                 .filter { it.isUnlocked && it.definition.id !in oldUnlocked }
@@ -514,6 +566,286 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.ACH_LOCAL_WINS] = 0
             prefs[Keys.ACH_BEST_ROUND] = 0
             prefs[Keys.ACH_BEST_MATCH] = 0
+            prefs[Keys.PROGRESS_PENDING_SYNC] = false
+        }
+    }
+
+    suspend fun ensureCategoriesCached() {
+        val now = System.currentTimeMillis()
+        context.dataStore.edit { prefs ->
+            val currentVersion = prefs[Keys.CATEGORIES_CACHE_VERSION] ?: 0
+            val existingRaw = prefs[Keys.CACHED_CATEGORIES_JSON]
+            if (currentVersion < CURRENT_CATEGORIES_CACHE_VERSION || existingRaw.isNullOrBlank()) {
+                val descriptors = buildDefaultCategoryDescriptors()
+                prefs[Keys.CACHED_CATEGORIES_JSON] = encodeCachedCategories(descriptors)
+                prefs[Keys.CATEGORIES_CACHE_VERSION] = CURRENT_CATEGORIES_CACHE_VERSION
+                prefs[Keys.CATEGORIES_UPDATED_AT_MS] = now
+            }
+        }
+    }
+
+    suspend fun saveActiveRoundDraft(round: ActiveRoundState?) {
+        context.dataStore.edit { prefs ->
+            if (round == null || round.gameMode != GameMode.AI) {
+                prefs[Keys.CACHED_ACTIVE_ROUND_JSON] = ""
+            } else {
+                prefs[Keys.CACHED_ACTIVE_ROUND_JSON] = encodeActiveRoundDraft(round)
+            }
+        }
+    }
+
+    suspend fun saveDailyChallengeCompletion(submission: DailyChallengeSubmission) {
+        context.dataStore.edit { prefs ->
+            val map = decodeDailyCompletions(prefs[Keys.DAILY_COMPLETIONS_JSON]).toMutableMap()
+            val previous = map[submission.dateKey]
+            val merged = if (previous == null) {
+                submission
+            } else {
+                val keepNew = submission.score > previous.score ||
+                    (submission.score == previous.score && submission.elapsedSeconds < previous.elapsedSeconds)
+                if (keepNew) {
+                    submission
+                } else {
+                    previous.copy(syncedToCloud = previous.syncedToCloud || submission.syncedToCloud)
+                }
+            }
+            map[submission.dateKey] = merged
+            prefs[Keys.DAILY_COMPLETIONS_JSON] = encodeDailyCompletions(map)
+            if (!merged.syncedToCloud) {
+                prefs[Keys.PROGRESS_PENDING_SYNC] = true
+            }
+        }
+    }
+
+    suspend fun markDailyChallengeSynced(dateKey: String, syncedAtMs: Long = System.currentTimeMillis()) {
+        context.dataStore.edit { prefs ->
+            val map = decodeDailyCompletions(prefs[Keys.DAILY_COMPLETIONS_JSON]).toMutableMap()
+            val existing = map[dateKey] ?: return@edit
+            map[dateKey] = existing.copy(syncedToCloud = true)
+            prefs[Keys.DAILY_COMPLETIONS_JSON] = encodeDailyCompletions(map)
+            prefs[Keys.LAST_CLOUD_SYNC_AT_MS] = syncedAtMs
+        }
+    }
+
+    suspend fun saveCachedDailyLeaderboard(dateKey: String, entries: List<DailyLeaderboardEntry>) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.CACHED_DAILY_DATE_KEY] = dateKey
+            prefs[Keys.CACHED_DAILY_LEADERBOARD_JSON] = encodeLeaderboardEntries(entries.take(100))
+        }
+    }
+
+    suspend fun markCloudProgressSynced(syncedAtMs: Long = System.currentTimeMillis()) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.PROGRESS_PENDING_SYNC] = false
+            prefs[Keys.LAST_CLOUD_SYNC_AT_MS] = syncedAtMs
+        }
+    }
+
+    suspend fun mergeRemoteProfileProgress(remoteWins: Int, remoteCareerScore: Int) {
+        context.dataStore.edit { prefs ->
+            val localWins = prefs[Keys.TOTAL_WINS] ?: 0
+            val localCareer = prefs[Keys.TOTAL_CAREER_SCORE] ?: 0
+            val mergedWins = maxOf(localWins, remoteWins.coerceAtLeast(0))
+            val mergedCareer = maxOf(localCareer, remoteCareerScore.coerceAtLeast(0))
+            if (mergedWins != localWins) prefs[Keys.TOTAL_WINS] = mergedWins
+            if (mergedCareer != localCareer) prefs[Keys.TOTAL_CAREER_SCORE] = mergedCareer
+        }
+    }
+
+    companion object {
+        const val CURRENT_CATEGORIES_CACHE_VERSION = 2
+
+        fun buildDefaultCategoryDescriptors(): List<CachedCategoryDescriptor> {
+            return Category.entries.mapIndexed { index, cat ->
+                val faCount = PERSIAN_ALPHABET.sumOf { letter -> WordBank.getEntries(letter, cat).size }
+                val enCount = ('A'..'Z').sumOf { ch -> EnglishWordBank.getEntries(ch.toString(), cat).size }
+                CachedCategoryDescriptor(
+                    id = cat.id,
+                    titleFa = cat.titleFa,
+                    titleEn = cat.title(AppLanguage.ENGLISH),
+                    placeholderHint = cat.placeholderHint,
+                    persianWordCount = faCount,
+                    englishWordCount = enCount,
+                    orderIndex = index,
+                )
+            }
+        }
+
+        private fun encodeCachedCategories(list: List<CachedCategoryDescriptor>): String {
+            val arr = JSONArray()
+            list.forEach { item ->
+                arr.put(
+                    JSONObject().apply {
+                        put("id", item.id)
+                        put("titleFa", item.titleFa)
+                        put("titleEn", item.titleEn)
+                        put("placeholderHint", item.placeholderHint)
+                        put("persianWordCount", item.persianWordCount)
+                        put("englishWordCount", item.englishWordCount)
+                        put("orderIndex", item.orderIndex)
+                    }
+                )
+            }
+            return arr.toString()
+        }
+
+        private fun decodeCachedCategories(raw: String?): List<CachedCategoryDescriptor> {
+            if (raw.isNullOrBlank()) return buildDefaultCategoryDescriptors()
+            return runCatching {
+                val arr = JSONArray(raw)
+                val parsed = buildList {
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.getJSONObject(i)
+                        add(
+                            CachedCategoryDescriptor(
+                                id = obj.optString("id"),
+                                titleFa = obj.optString("titleFa"),
+                                titleEn = obj.optString("titleEn"),
+                                placeholderHint = obj.optString("placeholderHint"),
+                                persianWordCount = obj.optInt("persianWordCount"),
+                                englishWordCount = obj.optInt("englishWordCount"),
+                                orderIndex = obj.optInt("orderIndex", i),
+                            )
+                        )
+                    }
+                }
+                if (parsed.size == Category.entries.size) parsed else buildDefaultCategoryDescriptors()
+            }.getOrElse { buildDefaultCategoryDescriptors() }
+        }
+
+        private fun encodeActiveRoundDraft(round: ActiveRoundState): String {
+            val answersObj = JSONObject()
+            round.answers.forEach { (cat, value) ->
+                if (value.isNotBlank()) answersObj.put(cat.id, value)
+            }
+            val catsArr = JSONArray()
+            round.activeCategories.forEach { catsArr.put(it.id) }
+            return JSONObject().apply {
+                put("roundNumber", round.roundNumber)
+                put("totalRounds", round.totalRounds)
+                put("targetLetter", round.targetLetter)
+                put("secondaryTargetLetter", round.secondaryTargetLetter.orEmpty())
+                put("totalDurationSeconds", round.totalDurationSeconds)
+                put("remainingSeconds", round.remainingSeconds)
+                put("gameVariant", round.gameVariant.name)
+                put("selectedRefereeId", round.selectedRefereeId)
+                put("isDailyChallenge", round.isDailyChallenge)
+                put("dailyDateKey", round.dailyDateKey)
+                put("activeCategories", catsArr)
+                put("answers", answersObj)
+            }.toString()
+        }
+
+        private fun encodeDailyCompletions(map: Map<String, DailyChallengeSubmission>): String {
+            val root = JSONObject()
+            // Retain last 30 days cleanly to keep DataStore compact
+            map.entries.sortedByDescending { it.key }.take(30).forEach { (dateKey, item) ->
+                val catArr = JSONArray()
+                item.categoryIds.forEach { catArr.put(it) }
+                root.put(
+                    dateKey,
+                    JSONObject().apply {
+                        put("dateKey", item.dateKey)
+                        put("targetLetter", item.targetLetter)
+                        put("categoryIds", catArr)
+                        put("score", item.score)
+                        put("validCount", item.validCount)
+                        put("elapsedSeconds", item.elapsedSeconds)
+                        put("completedAtMs", item.completedAtMs)
+                        put("syncedToCloud", item.syncedToCloud)
+                    }
+                )
+            }
+            return root.toString()
+        }
+
+        private fun decodeDailyCompletions(raw: String?): Map<String, DailyChallengeSubmission> {
+            if (raw.isNullOrBlank()) return emptyMap()
+            return runCatching {
+                val root = JSONObject(raw)
+                buildMap {
+                    val keys = root.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        val obj = root.getJSONObject(key)
+                        val catsArr = obj.optJSONArray("categoryIds")
+                        val catIds = buildList {
+                            if (catsArr != null) {
+                                for (i in 0 until catsArr.length()) {
+                                    add(catsArr.optString(i))
+                                }
+                            }
+                        }
+                        put(
+                            key,
+                            DailyChallengeSubmission(
+                                dateKey = obj.optString("dateKey", key),
+                                targetLetter = obj.optString("targetLetter"),
+                                categoryIds = catIds,
+                                score = obj.optInt("score"),
+                                validCount = obj.optInt("validCount"),
+                                elapsedSeconds = obj.optInt("elapsedSeconds"),
+                                completedAtMs = obj.optLong("completedAtMs"),
+                                syncedToCloud = obj.optBoolean("syncedToCloud", false),
+                            )
+                        )
+                    }
+                }
+            }.getOrDefault(emptyMap())
+        }
+
+        private fun encodeLeaderboardEntries(entries: List<DailyLeaderboardEntry>): String {
+            val arr = JSONArray()
+            entries.forEach { entry ->
+                arr.put(
+                    JSONObject().apply {
+                        put("userId", entry.userId)
+                        put("displayName", entry.displayName)
+                        put("avatarId", entry.avatar.name)
+                        put("photoUrl", entry.photoUrl)
+                        put("dateKey", entry.dateKey)
+                        put("targetLetter", entry.targetLetter)
+                        put("score", entry.score)
+                        put("validCount", entry.validCount)
+                        put("elapsedSeconds", entry.elapsedSeconds)
+                        put("rank", entry.rank)
+                        put("updatedAtMs", entry.updatedAtMs)
+                        put("isLocalPending", entry.isLocalPending)
+                    }
+                )
+            }
+            return arr.toString()
+        }
+
+        private fun decodeLeaderboardEntries(raw: String?): List<DailyLeaderboardEntry> {
+            if (raw.isNullOrBlank()) return emptyList()
+            return runCatching {
+                val arr = JSONArray(raw)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.getJSONObject(i)
+                        val avatar = runCatching {
+                            PlayerAvatar.valueOf(obj.optString("avatarId", PlayerAvatar.PEN_MASTER.name))
+                        }.getOrDefault(PlayerAvatar.PEN_MASTER)
+                        add(
+                            DailyLeaderboardEntry(
+                                userId = obj.optString("userId"),
+                                displayName = obj.optString("displayName"),
+                                avatar = avatar,
+                                photoUrl = obj.optString("photoUrl"),
+                                dateKey = obj.optString("dateKey"),
+                                targetLetter = obj.optString("targetLetter"),
+                                score = obj.optInt("score"),
+                                validCount = obj.optInt("validCount"),
+                                elapsedSeconds = obj.optInt("elapsedSeconds"),
+                                rank = obj.optInt("rank"),
+                                updatedAtMs = obj.optLong("updatedAtMs"),
+                                isLocalPending = obj.optBoolean("isLocalPending", false),
+                            )
+                        )
+                    }
+                }
+            }.getOrDefault(emptyList())
         }
     }
 }

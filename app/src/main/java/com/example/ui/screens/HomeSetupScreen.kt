@@ -82,12 +82,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.DailyChallengeEngine
 import com.example.model.AppStats
+import com.example.model.DailyChallengeUiState
 import com.example.model.DiscoveredPeer
 import com.example.model.GameMode
 import com.example.model.GameSettings
 import com.example.model.GameVariant
 import com.example.model.LetterPickMode
+import com.example.model.LocalCacheStatus
 import com.example.model.LocalConnectionStatus
 import com.example.model.LocalLobbyState
 import com.example.model.LocalRole
@@ -96,10 +99,12 @@ import com.example.model.OnlineLobbyState
 import com.example.model.OnlineRoomStatus
 import com.example.model.REFEREE_AUTO
 import com.example.model.REFEREE_SELF
+import com.example.ui.components.DailyChallengeHomeCard
 import com.example.ui.components.Game3DButton
 import com.example.ui.components.Game3DSurfaceCard
 import com.example.ui.components.LetterTileBadge
 import com.example.ui.components.LocalNetworkLobbyCard
+import com.example.ui.components.OfflineCacheStatusPill
 import com.example.ui.components.OnlineLobbyCard
 import com.example.ui.components.PlayerAvatarBadge
 import com.example.ui.components.QuizHudTopBar
@@ -163,6 +168,11 @@ fun HomeSetupScreen(
     achievementsTotalCount: Int = 100,
     isPlayGamesConnected: Boolean = false,
     onOpenAchievements: () -> Unit = {},
+    dailyChallengeState: DailyChallengeUiState = DailyChallengeUiState(spec = DailyChallengeEngine.generateForDate()),
+    localCacheStatus: LocalCacheStatus = LocalCacheStatus(),
+    onStartDailyChallenge: () -> Unit = {},
+    onOpenDailyLeaderboard: () -> Unit = {},
+    onSyncOfflineProgress: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
@@ -456,6 +466,17 @@ fun HomeSetupScreen(
                     modifier = Modifier.weight(1f),
                 )
             }
+
+            OfflineCacheStatusPill(
+                cacheStatus = localCacheStatus,
+                onSyncNow = onSyncOfflineProgress,
+            )
+
+            DailyChallengeHomeCard(
+                dailyState = dailyChallengeState,
+                onStartDailyChallenge = onStartDailyChallenge,
+                onOpenLeaderboard = onOpenDailyLeaderboard,
+            )
 
             // 100 Achievements & Google Play Games Showcase Entry Card
             Game3DSurfaceCard(

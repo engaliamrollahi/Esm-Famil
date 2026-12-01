@@ -37,20 +37,28 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.RateReview
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Spellcheck
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -98,6 +106,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
+import com.example.ui.components.Game3DButton
 import com.example.ui.components.Game3DSurfaceCard
 import com.example.ui.components.SectionCrownHeader
 import com.example.ui.components.bouncyPressScale
@@ -150,6 +159,11 @@ private val APP_CHANGELOG: List<VersionChangeEntry> = listOf(
     VersionChangeEntry(18, "طراحی کوییز آو کینگز و آمیرزا", "Quiz of Kings & Amirza Redesign", "بازطراحی کامل ظاهر برنامه با الهام از کوییز آو کینگز و آمیرزا، دکمه‌های سه‌بعدی، کاشی‌های چوبی حروف، گردونه حرف، لامپ نکته آمیرزا و نوار دوئل زنده.", "Full visual & animation overhaul inspired by Quiz of Kings and Amirza: 3D beveled buttons, carved wood letter tiles, spinning letter wheel, Amirza hints & live VS duel arena."),
     VersionChangeEntry(19, "حالت‌های جدید هیبرید، توربو، وارانه، فینگلیش و انگلیسی", "5 New Game Variants", "افزودن ۵ سبک بازی جدید: هیبرید (دو حرف همزمان)، توربو (۱ دقیقه‌ای رندوم)، وارانه (نوشتن برعکس)، فینگلیش (تبدیل خودکار به فارسی) و انگلیسی (تبدیل الفبای فارسی به حروف انگلیسی).", "Added 5 new gameplay variants: Hybrid (2 simultaneous letters), Turbo (60s random), Reverse (backwards words), Finglish (auto-converted to Persian), and English letter mapping."),
     VersionChangeEntry(20, "آنلاین ابری، ۱۲ نفره شبکه محلی، گوگل پروفایل و بازطراحی درباره", "Cloud Online, 12P LAN, Google Profile & About Redesign", "راه‌اندازی بازی آنلاین ابری، ارتقای شبکه محلی تا ۱۲ بازیکن، انتخاب داور، ورود با گوگل، آپلود عکس و آواتارهای آماده، منوهای کشویی ویژگی‌ها و تغییرات در درباره به همراه تلگرام، گوگل‌پلی و گیت‌هاب.", "Launched Cloud Online rooms, 12-player LAN, pre-match Referee selection, Google profile photo/avatars, plus accordion Highlights & Changelog in About with Telegram, Google Play & GitHub links."),
+    VersionChangeEntry(21, "اشتراک‌گذاری برنامه و خروجی فایل APK / XAPK / AAB", "App Sharing & APK/XAPK/AAB Export", "افزودن گزینه اشتراک‌گذاری برنامه در تنظیمات با ارسال مستقیم (شیر ایت، کویک‌شیر و...)، ذخیره خودکار فایل نصبی در سه فرمت APK، XAPK و AAB داخل پوشه دانلود و بهینه‌سازی حافظه و بایندر.", "Added Share App in Settings with direct sharing (Quick Share/nearby apps), automatic saving to Downloads in APK, XAPK, and AAB formats, and binder/storage stability fixes."),
+    VersionChangeEntry(22, "حافظه آفلاین DataStore، جشن ۲۰/۲۰ و چالش روزانه جهانی", "Offline-First Cache, 20/20 Confetti & Daily Challenge", "افزودن کش محلی DataStore برای بازی بدون اینترنت و همگام‌سازی خودکار پیشرفت‌ها، افکت جشن کاغذرنگی هنگام تکمیل تمام ۲۰ دسته‌بندی، و بخش چالش روزانه با حرف یکتا، ۵ دسته‌بندی اختصاصی و جدول رده‌بندی جهانی.", "Added local-first DataStore caching for offline play & auto-sync, celebratory confetti animation on completing all 20 categories, and Daily Challenge (unique daily letter + 5 categories + Global Leaderboard rank)."),
+    VersionChangeEntry(23, "هوش مصنوعی Gemini (داور هوشمند و کلمه‌ساز)", "Gemini AI Judge & Smart Word Finder", "اتصال رسمی به Gemini API از طریق Firebase AI Logic و App Check؛ افزودن داور هوشمند Gemini در صفحه نتایج دور برای بررسی و تایید کلمات غیرمتعارف و دستیار کلمه‌ساز + ترفندهای زنده در بخش تقلب.", "Integrated Gemini API via Firebase AI Logic and App Check: added Gemini AI Referee in round results to judge uncommon words and Gemini Word Finder + live letter coaching tips in the Word Bank."),
+    VersionChangeEntry(24, "بازطراحی چراغ راهنمای هوشمند و تقلب ۵ ثانیه‌ای", "2-Stage Hint & Red Cheat Lightbulb", "نمایش چراغ راهنما فقط در حالت هوش مصنوعی؛ با لمس چراغ سبز ابتدا راهنمای کوتاه (مثلاً مس...) برای ۵ ثانیه نمایش داده شده سپس محو می‌شود و چراغ به حالت قرمز «تقلب» تبدیل می‌گردد تا در صورت نیاز کلمه دقیق را نمایش دهد.", "Restricted the hint lightbulb to AI mode only; tapping the green bulb shows a partial clue for 5 seconds before fading out and turning into a red Cheat bulb that reveals the exact word."),
+    VersionChangeEntry(25, "بخش دسترسی‌ها و ثبت نظر مستقیم گوگل‌پلی در درباره", "Transparent Permissions & Google Play Review", "افزودن منوی «دسترسی‌ها» در بخش درباره با توضیح شفاف دلیل نیاز به اینترنت، وای‌فای، بلوتوث، مکان اندروید قدیمی، حافظه داخلی و انتخاب‌گر تصویر؛ به‌همراه بخش ثبت امتیاز و نظر مستقیم در گوگل‌پلی.", "Added a transparent Permissions breakdown in About covering internet, Wi-Fi, Bluetooth, legacy location, storage backup, and Photo Picker, plus a direct Google Play Rate & Review shortcut."),
 )
 
 @Composable
@@ -166,6 +180,7 @@ fun AboutScreen(
     val versionDisplay = formatDigits(BuildConfig.VERSION_NAME, lang)
     var featuresExpanded by rememberSaveable { mutableStateOf(false) }
     var changelogExpanded by rememberSaveable { mutableStateOf(false) }
+    var permissionsExpanded by rememberSaveable { mutableStateOf(false) }
     var newestFirst by rememberSaveable { mutableStateOf(true) }
 
     val orderedChangelog = remember(newestFirst) {
@@ -174,6 +189,9 @@ fun AboutScreen(
 
     val googlePlayUrl = remember {
         "https://play.google.com/store/apps/details?id=${BuildConfig.APPLICATION_ID}"
+    }
+    val googlePlayReviewWebUrl = remember {
+        "https://play.google.com/store/apps/details?id=${BuildConfig.APPLICATION_ID}&showAllReviews=true"
     }
 
     fun openExternalLink(url: String, fallbackMarketUri: String? = null) {
@@ -202,6 +220,47 @@ fun AboutScreen(
                     "Link copied to clipboard: $url",
                 ),
             )
+        }
+    }
+
+    fun openGooglePlayReview() {
+        val playStoreReviewIntent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("market://details?id=${BuildConfig.APPLICATION_ID}&showAllReviews=true"),
+        ).apply {
+            setPackage("com.android.vending")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val openedPlayStore = runCatching {
+            context.startActivity(playStoreReviewIntent)
+            true
+        }.getOrElse {
+            val genericMarketIntent = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("market://details?id=${BuildConfig.APPLICATION_ID}"),
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching {
+                context.startActivity(genericMarketIntent)
+                true
+            }.getOrDefault(false)
+        }
+        if (!openedPlayStore) {
+            val openedWeb = runCatching {
+                uriHandler.openUri(googlePlayReviewWebUrl)
+                true
+            }.getOrDefault(false)
+            if (!openedWeb) {
+                clipboard.setText(AnnotatedString(googlePlayReviewWebUrl))
+                onShowMessage(
+                    tr(
+                        lang,
+                        "لینک ثبت نظر گوگل‌پلی کپی شد: $googlePlayReviewWebUrl",
+                        "Google Play review link copied: $googlePlayReviewWebUrl",
+                    ),
+                )
+            }
         }
     }
 
@@ -466,9 +525,9 @@ fun AboutScreen(
                 subtitle = if (featuresExpanded) {
                     tr("برای بستن لمس کنید", "Tap to collapse")
                 } else {
-                    tr("برای مشاهده قابلیت‌ها لمس کنید • ۶ ویژگی شاخص", "Tap to expand • 6 key highlights")
+                    tr("برای مشاهده قابلیت‌ها لمس کنید • ۷ ویژگی شاخص", "Tap to expand • 7 key highlights")
                 },
-                badgeText = formatNum(6),
+                badgeText = formatNum(7),
                 icon = Icons.Rounded.AutoAwesome,
                 accentColor = PersianTeal,
                 expanded = featuresExpanded,
@@ -532,6 +591,15 @@ fun AboutScreen(
                         subtitle = tr(
                             "موسیقی‌های بدون کپی‌رایت در سبک‌های سنتی، پیانو، جاز، لو-فای و هیجانی به همراه افکت‌های برد و باخت.",
                             "20 royalty-free tracks across Persian lute, piano, lo-fi, jazz & arcade styles plus 8 selectable SFX packs.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.Public,
+                        accent = EmeraldPlay,
+                        title = tr("چالش روزانه جهانی، حافظه آفلاین و خروجی نصبی", "Daily Global Challenge, Offline Cache & Export"),
+                        subtitle = tr(
+                            "چالش روزانه ۵ دسته‌بندی با رتبه‌بندی جهانی، بازی کامل بدون اینترنت با DataStore، جشن تکمیل ۲۰/۲۰ و ذخیره APK/XAPK/AAB.",
+                            "Daily 5-category challenge with Global Rank, offline DataStore play & auto-sync, 20/20 confetti, and APK/XAPK/AAB export.",
                         ),
                     )
                 }
@@ -646,6 +714,160 @@ fun AboutScreen(
                             }
                         }
                     }
+                }
+            }
+
+            // Accordion 3: App Permissions & Transparent Usage Breakdown
+            ExpandableSectionCard(
+                title = tr("دسترسی‌ها و حریم خصوصی", "Permissions & Privacy"),
+                subtitle = if (permissionsExpanded) {
+                    tr("توضیح شفاف دسترسی‌های برنامه • برای بستن لمس کنید", "Transparent permission guide • Tap to collapse")
+                } else {
+                    tr("مشاهده فهرست دسترسی‌های گوشی و دلیل نیاز به هر کدام", "Tap to view all device permissions and why each is used")
+                },
+                badgeText = formatNum(6),
+                icon = Icons.Rounded.Security,
+                accentColor = LapisBlue,
+                expanded = permissionsExpanded,
+                onToggle = { permissionsExpanded = !permissionsExpanded },
+                toggleTestTag = "about_permissions_toggle",
+                cardTestTag = "about_permissions_card",
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(top = 6.dp),
+                ) {
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.Folder,
+                        accent = RoyalGold,
+                        title = tr("حافظه داخلی (پوشه دانلود)", "Internal Storage (Downloads)"),
+                        subtitle = tr(
+                            "برای ذخیره فایل بک‌آپ و خروجی نصبی برنامه (APK / XAPK / AAB) در پوشه دانلود و نگهداری آفلاین پیشرفت بازی.",
+                            "Used to save app backup & export packages (APK / XAPK / AAB) in Downloads and keep offline progress.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.Public,
+                        accent = PersianTeal,
+                        title = tr("اینترنت و وضعیت شبکه", "Internet & Network State"),
+                        subtitle = tr(
+                            "برای بازی آنلاین ابری با دوستان، چالش روزانه جهانی، رده‌بندی، ورود با گوگل و هوش مصنوعی Gemini.",
+                            "Needed for Cloud Online rooms, Daily Global Leaderboard, Google Sign-In, and Gemini AI features.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.Wifi,
+                        accent = LapisBlue,
+                        title = tr("وای‌فای و شبکه محلی (NSD)", "Wi-Fi & Local Network Discovery"),
+                        subtitle = tr(
+                            "برای پیدا کردن و اتصال مستقیم تا ۱۲ بازیکن روی یک وای‌فای یا هات‌اسپات مشترک بدون اینترنت.",
+                            "Discovers and connects up to 12 players over the same Wi-Fi or hotspot without internet.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.Bluetooth,
+                        accent = EmeraldPlay,
+                        title = tr("بلوتوث (اتصال نزدیک)", "Bluetooth (Scan, Advertise & Connect)"),
+                        subtitle = tr(
+                            "برای میزبانی و پیوستن به بازی شبکه محلی از طریق بلوتوث بین گوشی‌های نزدیک.",
+                            "Enables hosting and joining nearby Local Network games directly over Bluetooth.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.LocationOn,
+                        accent = SaffronGold,
+                        title = tr("موقعیت مکانی (فقط اندروید ۱۱ و پایین‌تر)", "Location (Android 11 & Below Only)"),
+                        subtitle = tr(
+                            "الزام سیستمی اندروید قدیمی صرفاً برای اسکن بلوتوث؛ هیچ موقعیت مکانی ذخیره یا ارسال نمی‌شود.",
+                            "Required by older Android versions strictly to scan Bluetooth peers; no location data is stored or shared.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.PhotoLibrary,
+                        accent = TerracottaRose,
+                        title = tr("انتخاب‌گر امن تصویر (بدون دسترسی کامل گالری)", "Photo Picker (Profile Photo Only)"),
+                        subtitle = tr(
+                            "فقط برای انتخاب یک عکس دلخواه برای تصویر پروفایل شما در لابی، بدون دسترسی به سایر فایل‌های گالری.",
+                            "Lets you choose a single avatar photo for multiplayer lobbies without broad gallery storage access.",
+                        ),
+                    )
+                }
+            }
+
+            // Rate & Review on Google Play Section
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionCrownHeader(
+                    title = tr("ثبت امتیاز و نظر در گوگل‌پلی", "Rate & Review on Google Play"),
+                    icon = Icons.Rounded.RateReview,
+                    accentColor = Color(0xFF1A9E5B),
+                )
+                Game3DSurfaceCard(
+                    borderColor = Color(0xFF1A9E5B).copy(alpha = 0.6f),
+                    lipColor = Color(0xFF1A9E5B).copy(alpha = 0.25f),
+                    modifier = Modifier.testTag("about_rate_review_card"),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        GooglePlayLogoBadge(size = 48.dp)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = tr("از بازی اسم فامیل لذت می‌برید؟", "Enjoying Esm Famil?"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            Text(
+                                text = tr(
+                                    "با ثبت ۵ ستاره و نوشتن نظر خود در گوگل‌پلی از به‌روزرسانی‌های بعدی حمایت کنید.",
+                                    "Tap below to open Google Play directly and leave your rating and review.",
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        repeat(5) { starIdx ->
+                            IconButton(
+                                onClick = { openGooglePlayReview() },
+                                modifier = Modifier.minimumInteractiveComponentSize(),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Star,
+                                    contentDescription = tr(
+                                        "ثبت ${formatNum(starIdx + 1)} ستاره در گوگل‌پلی",
+                                        "Rate ${starIdx + 1} stars on Google Play",
+                                    ),
+                                    tint = RoyalGoldTop,
+                                    modifier = Modifier.size(30.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    Game3DButton(
+                        text = tr("ثبت نظر و امتیاز در گوگل‌پلی", "Rate & Write Review on Google Play"),
+                        onClick = { openGooglePlayReview() },
+                        icon = Icons.Rounded.RateReview,
+                        topColor = Color(0xFF22B56B),
+                        bottomColor = Color(0xFF158A4E),
+                        lipColor = Color(0xFF0E6136),
+                        shimmer = true,
+                        testTagName = "about_rate_review_button",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
 

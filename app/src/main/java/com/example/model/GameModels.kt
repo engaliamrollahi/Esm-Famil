@@ -451,6 +451,72 @@ data class OnlineLobbyState(
     val errorMessage: String? = null,
 )
 
+data class CachedCategoryDescriptor(
+    val id: String,
+    val titleFa: String,
+    val titleEn: String,
+    val placeholderHint: String,
+    val persianWordCount: Int,
+    val englishWordCount: Int,
+    val orderIndex: Int,
+)
+
+data class LocalCacheStatus(
+    val categoriesCachedCount: Int = Category.entries.size,
+    val categoriesCacheVersion: Int = 1,
+    val lastCategoriesCachedAtMs: Long = 0L,
+    val hasPendingProgressSync: Boolean = false,
+    val pendingDailySyncCount: Int = 0,
+    val lastCloudSyncAtMs: Long = 0L,
+    val hasCachedDraftRound: Boolean = false,
+)
+
+data class DailyChallengeSpec(
+    val dateKey: String,
+    val targetLetter: String,
+    val categories: List<Category>,
+    val timerSeconds: Int = 90,
+)
+
+data class DailyChallengeSubmission(
+    val dateKey: String,
+    val targetLetter: String,
+    val categoryIds: List<String>,
+    val score: Int,
+    val validCount: Int,
+    val elapsedSeconds: Int,
+    val completedAtMs: Long,
+    val syncedToCloud: Boolean = false,
+)
+
+data class DailyLeaderboardEntry(
+    val userId: String,
+    val displayName: String,
+    val avatar: PlayerAvatar = PlayerAvatar.PEN_MASTER,
+    val photoUrl: String = "",
+    val customPhotoBase64: String = "",
+    val dateKey: String = "",
+    val targetLetter: String = "",
+    val score: Int = 0,
+    val validCount: Int = 0,
+    val elapsedSeconds: Int = 0,
+    val rank: Int = 0,
+    val updatedAtMs: Long = 0L,
+    val isLocalPending: Boolean = false,
+)
+
+data class DailyChallengeUiState(
+    val spec: DailyChallengeSpec,
+    val localSubmission: DailyChallengeSubmission? = null,
+    val leaderboard: List<DailyLeaderboardEntry> = emptyList(),
+    val globalRank: Int? = null,
+    val totalParticipants: Int = 0,
+    val isLoadingLeaderboard: Boolean = false,
+    val isSubmittingScore: Boolean = false,
+    val isOfflineFallback: Boolean = false,
+    val leaderboardError: String? = null,
+)
+
 data class ActiveRoundState(
     val roundNumber: Int,
     val totalRounds: Int,
@@ -469,6 +535,9 @@ data class ActiveRoundState(
     val refereeName: String = "",
     val localPlayerId: String = "local",
     val onlineRoomCode: String = "",
+    val activeCategories: List<Category> = Category.entries,
+    val isDailyChallenge: Boolean = false,
+    val dailyDateKey: String = "",
 )
 
 data class PlayerCategoryAnswerEntry(
@@ -520,6 +589,9 @@ data class RoundResult(
     val localPlayerId: String = "local",
     val participants: List<MultiplayerParticipant> = emptyList(),
     val verdicts: Map<String, Boolean> = emptyMap(),
+    val isDailyChallenge: Boolean = false,
+    val dailyDateKey: String = "",
+    val elapsedSeconds: Int = 0,
 )
 
 data class MatchSummary(

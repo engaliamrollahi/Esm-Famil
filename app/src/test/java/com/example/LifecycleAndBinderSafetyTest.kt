@@ -97,9 +97,22 @@ class LifecycleAndBinderSafetyTest {
         // Expand Changelog dropdown
         composeRule.onNodeWithTag("about_changelog_toggle").performScrollTo().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("changelog_v25").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("changelog_v24").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("changelog_v23").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("changelog_v22").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("changelog_v21").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("changelog_v20").performScrollTo().assertIsDisplayed()
 
-        // Bottom Google Play & GitHub links
+        // Expand Permissions dropdown
+        composeRule.onNodeWithTag("about_permissions_toggle").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("حافظه داخلی (پوشه دانلود)", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        // Google Play Rate & Review Card + Bottom Official Links
+        composeRule.onNodeWithTag("about_rate_review_button").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("about_google_play_link").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("about_github_link").performScrollTo().assertIsDisplayed()
     }

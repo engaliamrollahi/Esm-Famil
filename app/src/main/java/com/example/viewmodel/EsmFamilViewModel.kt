@@ -7,7 +7,11 @@ import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.ai.GeminiAiRepository
+import com.example.ai.GeminiJudgeUiState
+import com.example.ai.GeminiWordFinderUiState
 import com.example.audio.SoundManager
+import com.example.data.DailyChallengeEngine
 import com.example.data.ProfilePhotoHelper
 import com.example.data.RoundEvaluator
 import com.example.data.SettingsRepository
@@ -21,12 +25,17 @@ import com.example.model.ActiveRoundState
 import com.example.model.AppLanguage
 import com.example.model.AppStats
 import com.example.model.BotDifficulty
+import com.example.model.CachedCategoryDescriptor
 import com.example.model.Category
+import com.example.model.DailyChallengeSubmission
+import com.example.model.DailyChallengeUiState
+import com.example.model.DailyLeaderboardEntry
 import com.example.model.DiscoveredPeer
 import com.example.model.GameMode
 import com.example.model.GameSettings
 import com.example.model.GameVariant
 import com.example.model.LetterPickMode
+import com.example.model.LocalCacheStatus
 import com.example.model.LocalConnectionStatus
 import com.example.model.LocalLobbyState
 import com.example.model.LocalRole
@@ -48,14 +57,17 @@ import com.example.model.ThemeMode
 import com.example.network.LocalProfileSnapshot
 import com.example.network.LocalSyncManager
 import com.example.network.SyncMessage
+import com.example.online.DailyChallengeRepository
 import com.example.online.FirebaseAuthHelper
 import com.example.online.GoogleSignInOutcome
 import com.example.online.OnlinePlayerEntryDoc
 import com.example.online.OnlineRoomDoc
 import com.example.online.OnlineRoomRepository
 import com.example.ui.localization.tr
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -75,12 +87,20 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     private val playGamesManager = PlayGamesManager()
     private val authHelper: FirebaseAuthHelper by lazy { FirebaseAuthHelper(getApplication()) }
     private val onlineRepository: OnlineRoomRepository by lazy { OnlineRoomRepository(getApplication()) }
+    private val dailyRepository: DailyChallengeRepository by lazy { DailyChallengeRepository(getApplication()) }
+    private val geminiRepository by lazy { GeminiAiRepository() }
 
     val settings: StateFlow<GameSettings> = repository.settingsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, GameSettings())
 
     val stats: StateFlow<AppStats> = repository.statsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppStats())
+
+    val cachedCategories: StateFlow<List<CachedCategoryDescriptor>> = repository.cachedCategoriesFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.buildDefaultCategoryDescriptors())
+
+    val localCacheStatus: StateFlow<LocalCacheStatus> = repository.localCacheStatusFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, LocalCacheStatus())
 
     val achievementTracker: StateFlow<AchievementTrackerState> = repository.achievementTrackerFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, AchievementTrackerState())
@@ -117,6 +137,78 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     private val _onlineLobbyState = MutableStateFlow(OnlineLobbyState())
     val onlineLobbyState: StateFlow<OnlineLobbyState> = _onlineLobbyState.asStateFlow()
 
+    private val _dailyRemoteEntries = MutableStateFlow<List<DailyLeaderboardEntry>>(emptyList())
+    private val _isLoadingDailyLeaderboard = MutableStateFlow(false)
+
+    private val _geminiWordFinderState = MutableStateFlow<GeminiWordFinderUiState>(GeminiWordFinderUiState.Idle)
+    val geminiWordFinderState: StateFlow<GeminiWordFinderUiState> = _geminiWordFinderState.asStateFlow()
+
+    private val _geminiJudgeState = MutableStateFlow<GeminiJudgeUiState>(GeminiJudgeUiState.Idle)
+    val geminiJudgeState: StateFlow<GeminiJudgeUiState> = _geminiJudgeState.asStateFlow()
+
+    private var geminiWordJob: Job? = null
+    private var geminiJudgeJob: Job? = null
+    private val _isSubmittingDailyScore = MutableStateFlow(false)
+    private val _isDailyOfflineFallback = MutableStateFlow(false)
+    private val _dailyLeaderboardError = MutableStateFlow<String?>(null)
+
+    private data class DailyRemoteSyncState(
+        val entries: List<DailyLeaderboardEntry>,
+        val isLoading: Boolean,
+        val isSubmitting: Boolean,
+        val isOfflineFallback: Boolean,
+        val error: String?,
+    )
+
+    private val dailyRemoteStateFlow = combine(
+        _dailyRemoteEntries,
+        _isLoadingDailyLeaderboard,
+        _isSubmittingDailyScore,
+        _isDailyOfflineFallback,
+        _dailyLeaderboardError,
+    ) { entries, loading, submitting, offlineFallback, error ->
+        DailyRemoteSyncState(entries, loading, submitting, offlineFallback, error)
+    }
+
+    val dailyChallengeState: StateFlow<DailyChallengeUiState> = combine(
+        repository.dailyCompletionsFlow,
+        repository.cachedDailyLeaderboardFlow,
+        stats,
+        _onlineLobbyState,
+        dailyRemoteStateFlow,
+    ) { completions, cachedTuple, currentStats, onlineState, remote ->
+        val todayKey = DailyChallengeEngine.todayUtcDateKey()
+        val spec = DailyChallengeEngine.generateForDate(todayKey)
+        val localSub = completions[todayKey]
+        val effectiveEntries = if (remote.entries.isNotEmpty()) {
+            remote.entries
+        } else {
+            cachedTuple.second.takeIf { cachedTuple.first == todayKey }.orEmpty()
+        }
+        val localUid = onlineState.uid.ifBlank { currentStats.googleUid }
+        val (merged, rank) = DailyChallengeEngine.mergeAndRankLeaderboard(
+            remoteOrCachedEntries = effectiveEntries,
+            localSubmission = localSub,
+            localUserId = localUid,
+            localStats = currentStats,
+        )
+        DailyChallengeUiState(
+            spec = spec,
+            localSubmission = localSub,
+            leaderboard = merged,
+            globalRank = rank,
+            totalParticipants = merged.size,
+            isLoadingLeaderboard = remote.isLoading,
+            isSubmittingScore = remote.isSubmitting,
+            isOfflineFallback = remote.isOfflineFallback,
+            leaderboardError = remote.error,
+        )
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        DailyChallengeUiState(spec = DailyChallengeEngine.generateForDate()),
+    )
+
     private val _selectedGameMode = MutableStateFlow(GameMode.AI)
     val selectedGameMode: StateFlow<GameMode> = _selectedGameMode.asStateFlow()
 
@@ -136,6 +228,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     val syncNotice: StateFlow<String?> = _syncNotice.asStateFlow()
 
     private var timerJob: Job? = null
+    private var draftSaveJob: Job? = null
     private var localGraceJob: Job? = null
     private var onlineGraceJob: Job? = null
     private var onlineObserverJob: Job? = null
@@ -158,6 +251,9 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
 
     init {
         viewModelScope.launch {
+            repository.ensureCategoriesCached()
+        }
+        viewModelScope.launch {
             settings.collect { current ->
                 soundManager.setSoundEnabled(current.soundEnabled)
                 soundManager.setSoundEffectPack(current.soundEffectPack)
@@ -174,6 +270,8 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             val savedStats = repository.statsFlow.first()
             if (savedStats.googleUid.isNotBlank()) {
                 restoreFirebaseGoogleSession()
+            } else {
+                refreshDailyLeaderboard(showLoading = false)
             }
         }
     }
@@ -196,17 +294,16 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     photoUrl = currentUser.photoUrl,
                 )
             }
-            val currentStats = stats.value
-            onlineRepository.syncUserProfile(
-                uid = currentUser.uid,
-                displayName = currentStats.playerName.ifBlank { currentUser.displayName },
-                email = currentUser.email,
-                photoUrl = currentUser.photoUrl,
-                customPhotoBase64 = currentStats.customPhotoBase64,
-                avatar = currentStats.avatar,
-                totalWins = currentStats.totalWins,
-                totalCareerScore = currentStats.totalCareerScore,
-            )
+            onlineRepository.fetchUserProfile(currentUser.uid).onSuccess { remoteProfile ->
+                if (remoteProfile != null) {
+                    repository.mergeRemoteProfileProgress(
+                        remoteWins = remoteProfile.totalWins,
+                        remoteCareerScore = remoteProfile.totalCareerScore,
+                    )
+                }
+            }
+            syncPendingOfflineProgressInternal(showNotice = false)
+            refreshDailyLeaderboard(showLoading = false)
         }
     }
 
@@ -249,23 +346,22 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                             errorMessage = null,
                         )
                     }
-                    val latestStats = stats.value
-                    onlineRepository.syncUserProfile(
-                        uid = p.uid,
-                        displayName = if (applyProfileFromGoogle && p.displayName.isNotBlank()) p.displayName else latestStats.playerName,
-                        email = p.email,
-                        photoUrl = p.photoUrl,
-                        customPhotoBase64 = latestStats.customPhotoBase64,
-                        avatar = latestStats.avatar,
-                        totalWins = latestStats.totalWins,
-                        totalCareerScore = latestStats.totalCareerScore,
-                    )
+                    onlineRepository.fetchUserProfile(p.uid).onSuccess { remoteProfile ->
+                        if (remoteProfile != null) {
+                            repository.mergeRemoteProfileProgress(
+                                remoteWins = remoteProfile.totalWins,
+                                remoteCareerScore = remoteProfile.totalCareerScore,
+                            )
+                        }
+                    }
+                    syncPendingOfflineProgressInternal(showNotice = false)
+                    refreshDailyLeaderboard(showLoading = false)
                     localSyncManager.refreshLocalProfileInRoster()
                     syncOnlineRoomEntryIfJoined()
                     _syncNotice.value = tr(
                         settings.value.language,
-                        "ورود با حساب گوگل با موفقیت انجام شد.",
-                        "Signed in with Google successfully.",
+                        "ورود با حساب گوگل و همگام‌سازی پیشرفت انجام شد.",
+                        "Signed in with Google and synced progress.",
                     )
                 }
                 is GoogleSignInOutcome.Cancelled -> {
@@ -1384,6 +1480,148 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
+    // --- Daily Challenge, Global Leaderboard & Offline-First Sync ---
+
+    fun startDailyChallenge() {
+        soundManager.playTap()
+        val todayKey = DailyChallengeEngine.todayUtcDateKey()
+        val spec = DailyChallengeEngine.generateForDate(todayKey)
+        resetMatchBuffers()
+        activeMatchTotalRounds = 1
+        _selectedGameMode.value = GameMode.AI
+
+        val currentSettings = settings.value
+        val soloRefChoice = currentSettings.soloRefereeChoice
+        val refName = if (soloRefChoice == REFEREE_SELF) {
+            stats.value.playerName
+        } else {
+            tr(currentSettings.language, "داور هوشمند", "Auto Referee")
+        }
+        startRound(
+            roundNumber = 1,
+            totalRounds = 1,
+            letter = spec.targetLetter,
+            durationSeconds = spec.timerSeconds,
+            usedLetters = listOf(spec.targetLetter),
+            gameMode = GameMode.AI,
+            opponentName = "حریف هوشمند",
+            isHost = true,
+            secondaryTargetLetter = null,
+            gameVariant = GameVariant.CLASSIC,
+            selectedRefereeId = soloRefChoice,
+            refereeName = refName,
+            localPlayerId = "local",
+            activeCategories = spec.categories,
+            isDailyChallenge = true,
+            dailyDateKey = spec.dateKey,
+        )
+    }
+
+    fun refreshDailyLeaderboard(showLoading: Boolean = true) {
+        viewModelScope.launch {
+            val todayKey = DailyChallengeEngine.todayUtcDateKey()
+            val user = authHelper.currentSignedInProfile()
+            if (user == null) {
+                _isDailyOfflineFallback.value = true
+                _isLoadingDailyLeaderboard.value = false
+                _dailyLeaderboardError.value = null
+                return@launch
+            }
+            if (showLoading) {
+                _isLoadingDailyLeaderboard.value = true
+            }
+            _dailyLeaderboardError.value = null
+            dailyRepository.fetchDailyLeaderboard(todayKey)
+                .onSuccess { entries ->
+                    _dailyRemoteEntries.value = entries
+                    _isDailyOfflineFallback.value = false
+                    _dailyLeaderboardError.value = null
+                    repository.saveCachedDailyLeaderboard(todayKey, entries)
+                }
+                .onFailure { err ->
+                    _isDailyOfflineFallback.value = true
+                    _dailyLeaderboardError.value = err.message
+                }
+            _isLoadingDailyLeaderboard.value = false
+        }
+    }
+
+    fun syncPendingOfflineProgress() {
+        soundManager.playTap()
+        viewModelScope.launch {
+            syncPendingOfflineProgressInternal(showNotice = true)
+            refreshDailyLeaderboard(showLoading = true)
+        }
+    }
+
+    private suspend fun syncPendingOfflineProgressInternal(showNotice: Boolean) {
+        val currentUser = authHelper.currentSignedInProfile()
+        if (currentUser == null) {
+            if (showNotice) {
+                _syncNotice.value = tr(
+                    settings.value.language,
+                    "داده در حافظه محلی ذخیره است؛ برای همگام‌سازی با کلود وارد حساب گوگل شوید.",
+                    "Progress is cached locally; sign in with Google to sync to the cloud.",
+                )
+            }
+            return
+        }
+
+        val currentStats = stats.value
+        var allSynced = true
+        val profileRes = onlineRepository.syncUserProfile(
+            uid = currentUser.uid,
+            displayName = currentStats.playerName.ifBlank { currentUser.displayName },
+            email = currentUser.email,
+            photoUrl = currentUser.photoUrl,
+            customPhotoBase64 = currentStats.customPhotoBase64,
+            avatar = currentStats.avatar,
+            totalWins = currentStats.totalWins,
+            totalCareerScore = currentStats.totalCareerScore,
+        )
+        if (profileRes.isFailure) {
+            allSynced = false
+        }
+
+        val completions = repository.dailyCompletionsFlow.first()
+        completions.values.filter { !it.syncedToCloud }.forEach { pending ->
+            val dailyRes = dailyRepository.submitDailyEntry(
+                uid = currentUser.uid,
+                displayName = currentStats.playerName.ifBlank { currentUser.displayName },
+                avatar = currentStats.avatar,
+                photoUrl = currentStats.googlePhotoUrl.ifBlank { currentUser.photoUrl },
+                customPhotoBase64 = currentStats.customPhotoBase64,
+                submission = pending,
+            )
+            if (dailyRes.isSuccess) {
+                repository.markDailyChallengeSynced(pending.dateKey)
+            } else {
+                allSynced = false
+            }
+        }
+
+        if (allSynced) {
+            repository.markCloudProgressSynced()
+            if (showNotice) {
+                _syncNotice.value = tr(
+                    settings.value.language,
+                    "تمام پیشرفت‌ها و امتیاز چالش روزانه با ابر همگام شد.",
+                    "All offline progress and daily scores synced to cloud.",
+                )
+            }
+        } else if (showNotice) {
+            _syncNotice.value = tr(
+                settings.value.language,
+                "اتصال برقرار نشد؛ پیشرفت شما در حافظه محلی ایمن باقی ماند.",
+                "Offline right now — your progress remains safely cached locally.",
+            )
+        }
+    }
+
+    fun onAllCategoriesCompletedInRound() {
+        soundManager.playAchievementUnlock()
+    }
+
     fun startNextRound() {
         val lastResult = _currentRoundResult.value
         val mode = lastResult?.gameMode ?: _selectedGameMode.value
@@ -1609,17 +1847,24 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         refereeName: String = "",
         localPlayerId: String = "local",
         onlineRoomCode: String = "",
+        activeCategories: List<Category> = Category.entries,
+        isDailyChallenge: Boolean = false,
+        dailyDateKey: String = "",
     ) {
         timerJob?.cancel()
+        draftSaveJob?.cancel()
+        geminiJudgeJob?.cancel()
+        _geminiJudgeState.value = GeminiJudgeUiState.Idle
         pendingLocalRound = null
         localSyncManager.setWaitingForOpponentAnswers(false)
 
-        _activeRound.value = ActiveRoundState(
+        val initialRound = ActiveRoundState(
             roundNumber = roundNumber,
             totalRounds = totalRounds,
             targetLetter = letter,
             totalDurationSeconds = durationSeconds,
             remainingSeconds = durationSeconds,
+            answers = activeCategories.associateWith { "" },
             usedLetters = usedLetters,
             gameMode = gameMode,
             opponentName = opponentName,
@@ -1631,7 +1876,14 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             refereeName = refereeName,
             localPlayerId = localPlayerId,
             onlineRoomCode = onlineRoomCode,
+            activeCategories = activeCategories,
+            isDailyChallenge = isDailyChallenge,
+            dailyDateKey = dailyDateKey,
         )
+        _activeRound.value = initialRound
+        if (gameMode == GameMode.AI) {
+            viewModelScope.launch { repository.saveActiveRoundDraft(initialRound) }
+        }
         soundManager.playLetterStart()
 
         if (durationSeconds > 0) {
@@ -1659,6 +1911,14 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     this[category] = value
                 }
             )
+        }
+        val current = _activeRound.value
+        if (current != null && current.gameMode == GameMode.AI) {
+            draftSaveJob?.cancel()
+            draftSaveJob = viewModelScope.launch {
+                delay(450L)
+                repository.saveActiveRoundDraft(_activeRound.value)
+            }
         }
     }
 
@@ -1729,8 +1989,9 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             return
         }
 
-        // AI Solo Mode
+        // AI Solo Mode (including Daily Challenge)
         soundManager.playRoundStop()
+        draftSaveJob?.cancel()
         val difficulty = settings.value.botDifficulty
         val evaluations = RoundEvaluator.evaluateAgainstBot(
             targetLetter = round.targetLetter,
@@ -1738,7 +1999,13 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             difficulty = difficulty,
             secondaryTargetLetter = round.secondaryTargetLetter,
             gameVariant = round.gameVariant,
+            categories = round.activeCategories,
         )
+        val elapsedSeconds = if (round.totalDurationSeconds > 0) {
+            (round.totalDurationSeconds - round.remainingSeconds).coerceAtLeast(1)
+        } else {
+            0
+        }
         val isSelfRef = round.selectedRefereeId == REFEREE_SELF
         val result = RoundResult(
             roundNumber = round.roundNumber,
@@ -1756,6 +2023,9 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             refereeName = round.refereeName,
             isLocalUserReferee = isSelfRef,
             localPlayerId = "local",
+            isDailyChallenge = round.isDailyChallenge,
+            dailyDateKey = round.dailyDateKey,
+            elapsedSeconds = elapsedSeconds,
         )
 
         _activeRound.value = null
@@ -1763,12 +2033,48 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         _completedRounds.update { it + result }
 
         viewModelScope.launch {
+            repository.saveActiveRoundDraft(null)
             val newlyUnlocked = repository.recordRoundAchievements(
                 roundResult = result,
                 remainingSecondsAtStop = round.remainingSeconds,
                 triggeredByPeerStop = triggeredByPeerStop,
             )
             announceUnlockedAchievements(newlyUnlocked)
+            if (round.isDailyChallenge && round.dailyDateKey.isNotBlank()) {
+                val submission = DailyChallengeSubmission(
+                    dateKey = round.dailyDateKey,
+                    targetLetter = round.targetLetter,
+                    categoryIds = round.activeCategories.map { it.id },
+                    score = result.playerRoundScore,
+                    validCount = evaluations.count { it.isPlayerValid },
+                    elapsedSeconds = elapsedSeconds,
+                    completedAtMs = System.currentTimeMillis(),
+                    syncedToCloud = false,
+                )
+                repository.saveDailyChallengeCompletion(submission)
+                val user = authHelper.currentSignedInProfile()
+                if (user != null) {
+                    _isSubmittingDailyScore.value = true
+                    val latest = stats.value
+                    val submitRes = dailyRepository.submitDailyEntry(
+                        uid = user.uid,
+                        displayName = latest.playerName.ifBlank { user.displayName },
+                        avatar = latest.avatar,
+                        photoUrl = latest.googlePhotoUrl.ifBlank { user.photoUrl },
+                        customPhotoBase64 = latest.customPhotoBase64,
+                        submission = submission,
+                    )
+                    if (submitRes.isSuccess) {
+                        repository.markDailyChallengeSynced(submission.dateKey)
+                        refreshDailyLeaderboard(showLoading = false)
+                    } else {
+                        _isDailyOfflineFallback.value = true
+                    }
+                    _isSubmittingDailyScore.value = false
+                } else {
+                    _isDailyOfflineFallback.value = true
+                }
+            }
         }
 
         if (round.roundNumber >= round.totalRounds) {
@@ -2108,6 +2414,37 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             _completedRounds.update { list ->
                 list.map { if (it.roundNumber == updatedRound.roundNumber) updatedRound else it }
             }
+            if (updatedRound.isDailyChallenge && updatedRound.dailyDateKey.isNotBlank()) {
+                val updatedSubmission = DailyChallengeSubmission(
+                    dateKey = updatedRound.dailyDateKey,
+                    targetLetter = updatedRound.targetLetter,
+                    categoryIds = updatedRound.evaluations.map { it.category.id },
+                    score = updatedRound.playerRoundScore,
+                    validCount = updatedRound.evaluations.count { it.isPlayerValid },
+                    elapsedSeconds = updatedRound.elapsedSeconds,
+                    completedAtMs = System.currentTimeMillis(),
+                    syncedToCloud = false,
+                )
+                viewModelScope.launch {
+                    repository.saveDailyChallengeCompletion(updatedSubmission)
+                    val user = authHelper.currentSignedInProfile()
+                    if (user != null) {
+                        val latest = stats.value
+                        val submitRes = dailyRepository.submitDailyEntry(
+                            uid = user.uid,
+                            displayName = latest.playerName.ifBlank { user.displayName },
+                            avatar = latest.avatar,
+                            photoUrl = latest.googlePhotoUrl.ifBlank { user.photoUrl },
+                            customPhotoBase64 = latest.customPhotoBase64,
+                            submission = updatedSubmission,
+                        )
+                        if (submitRes.isSuccess) {
+                            repository.markDailyChallengeSynced(updatedSubmission.dateKey)
+                            refreshDailyLeaderboard(showLoading = false)
+                        }
+                    }
+                }
+            }
             if (_matchSummary.value != null) {
                 prepareMatchSummary(playChime = false)
             }
@@ -2275,8 +2612,11 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             (summaryMode == GameMode.ONLINE)
 
         timerJob?.cancel()
+        draftSaveJob?.cancel()
         localGraceJob?.cancel()
         onlineGraceJob?.cancel()
+        geminiJudgeJob?.cancel()
+        _geminiJudgeState.value = GeminiJudgeUiState.Idle
         pendingLocalRound = null
         pendingLocalSubmissionsByRound.clear()
         localSyncManager.setWaitingForOpponentAnswers(false)
@@ -2284,6 +2624,9 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         _currentRoundResult.value = null
         _completedRounds.value = emptyList()
         _matchSummary.value = null
+        viewModelScope.launch {
+            repository.saveActiveRoundDraft(null)
+        }
 
         if (wasLocalActiveMidMatch) {
             localSyncManager.disconnect()
@@ -2298,9 +2641,191 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun suggestWordsWithGemini(
+        targetLetter: String,
+        scriptModeLabel: String,
+        categoryFilter: Category?,
+    ) {
+        soundManager.playTap()
+        geminiWordJob?.cancel()
+        val lang = settings.value.language
+        geminiWordJob = viewModelScope.launch {
+            _geminiWordFinderState.value = GeminiWordFinderUiState.Loading
+            val res = geminiRepository.suggestWords(
+                targetLetter = targetLetter,
+                scriptModeLabel = scriptModeLabel,
+                categoryFilter = categoryFilter,
+                language = lang,
+            )
+            _geminiWordFinderState.value = res.fold(
+                onSuccess = { it },
+                onFailure = { err ->
+                    GeminiWordFinderUiState.Error(
+                        err.localizedMessage ?: tr(
+                            lang,
+                            "خطا در دریافت پیشنهاد از Gemini.",
+                            "Failed to fetch Gemini word suggestions.",
+                        )
+                    )
+                },
+            )
+        }
+    }
+
+    fun streamLetterCoachWithGemini(
+        targetLetter: String,
+        scriptModeLabel: String,
+        categoryFilter: Category?,
+    ) {
+        soundManager.playTap()
+        geminiWordJob?.cancel()
+        val lang = settings.value.language
+        geminiWordJob = viewModelScope.launch {
+            _geminiWordFinderState.value = GeminiWordFinderUiState.Loading
+            try {
+                geminiRepository.streamLetterCoach(
+                    targetLetter = targetLetter,
+                    scriptModeLabel = scriptModeLabel,
+                    categoryFilter = categoryFilter,
+                    language = lang,
+                ).collect { partialText ->
+                    _geminiWordFinderState.value = GeminiWordFinderUiState.Streaming(partialText)
+                }
+            } catch (e: TimeoutCancellationException) {
+                _geminiWordFinderState.value = GeminiWordFinderUiState.Error(
+                    tr(
+                        lang,
+                        "زمان ارتباط با Gemini تمام شد. دوباره تلاش کنید.",
+                        "Gemini request timed out. Please try again.",
+                    )
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _geminiWordFinderState.value = GeminiWordFinderUiState.Error(
+                    e.localizedMessage ?: tr(
+                        lang,
+                        "خطا در دریافت راهنمای Gemini.",
+                        "Failed to stream Gemini letter tips.",
+                    )
+                )
+            }
+        }
+    }
+
+    fun clearGeminiWordFinder() {
+        geminiWordJob?.cancel()
+        _geminiWordFinderState.value = GeminiWordFinderUiState.Idle
+    }
+
+    fun judgeCurrentRoundWithGemini() {
+        val currentResult = _currentRoundResult.value ?: return
+        soundManager.playTap()
+        geminiJudgeJob?.cancel()
+        val lang = settings.value.language
+        geminiJudgeJob = viewModelScope.launch {
+            _geminiJudgeState.value = GeminiJudgeUiState.Loading
+            val res = geminiRepository.judgeRoundAnswers(
+                roundNumber = currentResult.roundNumber,
+                targetLetter = currentResult.targetLetter,
+                secondaryTargetLetter = currentResult.secondaryTargetLetter,
+                gameVariant = currentResult.gameVariant,
+                evaluations = currentResult.evaluations,
+                language = lang,
+            )
+            _geminiJudgeState.value = res.fold(
+                onSuccess = { it },
+                onFailure = { err ->
+                    GeminiJudgeUiState.Error(
+                        err.localizedMessage ?: tr(
+                            lang,
+                            "خطا در داوری هوشمند با Gemini.",
+                            "Gemini round judging failed.",
+                        )
+                    )
+                },
+            )
+        }
+    }
+
+    fun applyGeminiVerdictsToCurrentRound() {
+        val currentResult = _currentRoundResult.value ?: return
+        val judgeSuccess = _geminiJudgeState.value as? GeminiJudgeUiState.Success ?: return
+        if (!currentResult.isLocalUserReferee || currentResult.gameMode != GameMode.AI) return
+        if (judgeSuccess.roundNumber != currentResult.roundNumber) return
+
+        soundManager.playTap()
+        val nextVerdicts = currentResult.verdicts.toMutableMap()
+        currentResult.evaluations.forEach { eval ->
+            if (eval.playerAnswer.isNotBlank() && eval.startsWithCorrectLetter) {
+                val aiVerdict = judgeSuccess.verdictsByCategoryId[eval.category.id]
+                if (aiVerdict != null) {
+                    nextVerdicts[RoundEvaluator.verdictKey(currentResult.localPlayerId, eval.category)] = aiVerdict.isValid
+                }
+            }
+        }
+
+        val updatedEvaluations = RoundEvaluator.applyVerdictsToSoloEvaluations(
+            evaluations = currentResult.evaluations,
+            targetLetter = currentResult.targetLetter,
+            secondaryTargetLetter = currentResult.secondaryTargetLetter,
+            gameVariant = currentResult.gameVariant,
+            verdicts = nextVerdicts,
+            localPlayerId = currentResult.localPlayerId,
+        )
+        val updatedRound = currentResult.copy(
+            evaluations = updatedEvaluations,
+            playerRoundScore = updatedEvaluations.sumOf { it.playerScore },
+            botRoundScore = updatedEvaluations.sumOf { it.botScore },
+            verdicts = nextVerdicts,
+        )
+        _currentRoundResult.value = updatedRound
+        _completedRounds.update { list ->
+            list.map { if (it.roundNumber == updatedRound.roundNumber) updatedRound else it }
+        }
+        _geminiJudgeState.value = judgeSuccess.copy(verdictsApplied = true)
+
+        if (updatedRound.isDailyChallenge && updatedRound.dailyDateKey.isNotBlank()) {
+            val updatedSubmission = DailyChallengeSubmission(
+                dateKey = updatedRound.dailyDateKey,
+                targetLetter = updatedRound.targetLetter,
+                categoryIds = updatedRound.evaluations.map { it.category.id },
+                score = updatedRound.playerRoundScore,
+                validCount = updatedRound.evaluations.count { it.isPlayerValid },
+                elapsedSeconds = updatedRound.elapsedSeconds,
+                completedAtMs = System.currentTimeMillis(),
+                syncedToCloud = false,
+            )
+            viewModelScope.launch {
+                repository.saveDailyChallengeCompletion(updatedSubmission)
+                val user = authHelper.currentSignedInProfile()
+                if (user != null) {
+                    val latest = stats.value
+                    val submitRes = dailyRepository.submitDailyEntry(
+                        uid = user.uid,
+                        displayName = latest.playerName.ifBlank { user.displayName },
+                        avatar = latest.avatar,
+                        photoUrl = latest.googlePhotoUrl.ifBlank { user.photoUrl },
+                        customPhotoBase64 = latest.customPhotoBase64,
+                        submission = updatedSubmission,
+                    )
+                    if (submitRes.isSuccess) {
+                        repository.markDailyChallengeSynced(updatedSubmission.dateKey)
+                        refreshDailyLeaderboard(showLoading = false)
+                    }
+                }
+            }
+        }
+        if (_matchSummary.value != null) {
+            prepareMatchSummary(playChime = false)
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         timerJob?.cancel()
+        geminiWordJob?.cancel()
+        geminiJudgeJob?.cancel()
         localGraceJob?.cancel()
         onlineGraceJob?.cancel()
         onlineObserverJob?.cancel()

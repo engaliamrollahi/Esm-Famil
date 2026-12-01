@@ -54,8 +54,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -76,14 +78,18 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.ai.GeminiWordFinderUiState
 import com.example.games.PlayGamesState
 import com.example.model.AchievementProgress
 import com.example.model.AppLanguage
 import com.example.model.AppStats
+import com.example.model.DailyChallengeUiState
 import com.example.model.GameMode
 import com.example.model.GameSettings
+import com.example.model.LocalCacheStatus
 import com.example.model.LocalLobbyState
 import com.example.model.OnlineLobbyState
+import com.example.ui.components.DailyLeaderboardDialog
 import com.example.ui.components.PersianTileBackdrop
 import com.example.ui.localization.tr
 import com.example.ui.screens.AboutScreen
@@ -146,6 +152,11 @@ fun EsmFamilApp(
     val syncNotice by viewModel.syncNotice.collectAsStateWithLifecycle()
     val achievementsProgress by viewModel.achievementsProgress.collectAsStateWithLifecycle()
     val playGamesState by viewModel.playGamesState.collectAsStateWithLifecycle()
+    val dailyChallengeState by viewModel.dailyChallengeState.collectAsStateWithLifecycle()
+    val localCacheStatus by viewModel.localCacheStatus.collectAsStateWithLifecycle()
+    val geminiWordFinderState by viewModel.geminiWordFinderState.collectAsStateWithLifecycle()
+    val geminiJudgeState by viewModel.geminiJudgeState.collectAsStateWithLifecycle()
+    var showDailyLeaderboardDialog by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
@@ -214,6 +225,7 @@ fun EsmFamilApp(
                             onAnswerChange = viewModel::updateAnswer,
                             onSubmitRound = { viewModel.submitCurrentRound(triggeredByPeerStop = false) },
                             onExitGame = viewModel::abandonActiveGame,
+                            onAllCategoriesCompleted = viewModel::onAllCategoriesCompletedInRound,
                         )
                     }
                 }
@@ -228,12 +240,22 @@ fun EsmFamilApp(
                             playerAvatar = stats.avatar,
                             playerPhotoBase64 = stats.customPhotoBase64,
                             playerPhotoUrl = stats.googlePhotoUrl,
+                            dailyChallengeState = dailyChallengeState,
+                            onOpenDailyLeaderboard = {
+                                viewModel.refreshDailyLeaderboard(showLoading = true)
+                                showDailyLeaderboardDialog = true
+                            },
+                            geminiJudgeState = geminiJudgeState,
+                            onJudgeRoundWithGemini = viewModel::judgeCurrentRoundWithGemini,
+                            onApplyGeminiVerdicts = viewModel::applyGeminiVerdictsToCurrentRound,
                             onToggleValidity = viewModel::toggleCategoryValidity,
                             onToggleAnswerVerdict = viewModel::toggleCategoryAnswerVerdict,
                             onNextRound = viewModel::startNextRound,
                             onPlayAgain = {
                                 if (result.gameMode == GameMode.ONLINE) {
                                     viewModel.resetOnlineRoomToWaiting()
+                                } else if (result.isDailyChallenge) {
+                                    viewModel.startDailyChallenge()
                                 } else {
                                     viewModel.startNewMatch()
                                 }
@@ -253,11 +275,31 @@ fun EsmFamilApp(
                         onlineLobbyState = onlineLobbyState,
                         achievementsProgress = achievementsProgress,
                         playGamesState = playGamesState,
+                        dailyChallengeState = dailyChallengeState,
+                        localCacheStatus = localCacheStatus,
+                        geminiWordFinderState = geminiWordFinderState,
+                        onOpenDailyLeaderboard = {
+                            viewModel.refreshDailyLeaderboard(showLoading = true)
+                            showDailyLeaderboardDialog = true
+                        },
                         activity = activity,
                         snackbarHostState = snackbarHostState,
                     )
                 }
             }
+        }
+
+        if (showDailyLeaderboardDialog) {
+            DailyLeaderboardDialog(
+                dailyState = dailyChallengeState,
+                localUserId = onlineLobbyState.uid.ifBlank { stats.googleUid },
+                isSignedIn = onlineLobbyState.isSignedIn || stats.isGoogleSignedIn,
+                onRefresh = { viewModel.refreshDailyLeaderboard(showLoading = true) },
+                onSignInAndSync = {
+                    viewModel.signInWithGoogle(activity ?: context, applyProfileFromGoogle = false)
+                },
+                onDismiss = { showDailyLeaderboardDialog = false },
+            )
         }
     }
 }
@@ -272,6 +314,10 @@ private fun MainHubScaffold(
     onlineLobbyState: OnlineLobbyState,
     achievementsProgress: List<AchievementProgress>,
     playGamesState: PlayGamesState,
+    dailyChallengeState: DailyChallengeUiState,
+    localCacheStatus: LocalCacheStatus,
+    geminiWordFinderState: GeminiWordFinderUiState,
+    onOpenDailyLeaderboard: () -> Unit,
     activity: Activity?,
     snackbarHostState: SnackbarHostState,
 ) {
@@ -456,6 +502,11 @@ private fun MainHubScaffold(
                                             launchSingleTop = true
                                         }
                                     },
+                                    dailyChallengeState = dailyChallengeState,
+                                    localCacheStatus = localCacheStatus,
+                                    onStartDailyChallenge = viewModel::startDailyChallenge,
+                                    onOpenDailyLeaderboard = onOpenDailyLeaderboard,
+                                    onSyncOfflineProgress = viewModel::syncPendingOfflineProgress,
                                 )
                             }
                             composable(MainTab.CHEAT_SHEET.route) {
@@ -466,6 +517,10 @@ private fun MainHubScaffold(
                                         }
                                     },
                                     onPlayTapSound = { viewModel.soundManager.playTap() },
+                                    geminiWordFinderState = geminiWordFinderState,
+                                    onAskGeminiWords = viewModel::suggestWordsWithGemini,
+                                    onStreamGeminiTips = viewModel::streamLetterCoachWithGemini,
+                                    onClearGeminiWords = viewModel::clearGeminiWordFinder,
                                 )
                             }
                             composable(MainTab.PROFILE.route) {

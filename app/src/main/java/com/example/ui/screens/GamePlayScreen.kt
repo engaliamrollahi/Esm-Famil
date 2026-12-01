@@ -18,6 +18,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,9 +68,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,8 +92,10 @@ import com.example.model.Category
 import com.example.model.GameMode
 import com.example.model.GameVariant
 import com.example.model.PlayerAvatar
+import com.example.ui.components.All20CompletedCelebrationBanner
 import com.example.ui.components.AmirzaLetterRouletteBanner
 import com.example.ui.components.CircularCountdownRing
+import com.example.ui.components.ConfettiCelebrationOverlay
 import com.example.ui.components.Game3DButton
 import com.example.ui.components.PersianTileBackdrop
 import com.example.ui.components.QuizDuelArenaBanner
@@ -105,12 +110,27 @@ import com.example.ui.theme.AmirzaWoodInk
 import com.example.ui.theme.AmirzaWoodTop
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.RoyalGoldTop
+import com.example.ui.theme.RoyalNavy
 import com.example.ui.theme.RubyAction
 import com.example.ui.theme.RubyActionLip
 import com.example.ui.theme.ScoreTenGreen
 import com.example.ui.theme.ScoreZeroRed
 import com.example.ui.theme.TerracottaRose
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private enum class HintStage {
+    HINT_PREVIEW,
+    READY_RED_CHEAT,
+    CHEAT_REVEALED,
+}
+
+private data class CategoryHintState(
+    val word: String,
+    val stage: HintStage,
+    val secondsLeft: Int = 5,
+)
 
 @Composable
 fun GamePlayScreen(
@@ -127,12 +147,19 @@ fun GamePlayScreen(
     onAnswerChange: (Category, String) -> Unit,
     onSubmitRound: () -> Unit,
     onExitGame: () -> Unit,
+    onAllCategoriesCompleted: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showExitConfirm by remember { mutableStateOf(false) }
-    val revealedHints = remember(roundState.roundNumber, roundState.targetLetter) {
-        mutableStateMapOf<Category, String>()
+    val hintStates = remember(
+        roundState.roundNumber,
+        roundState.targetLetter,
+        roundState.isDailyChallenge,
+        roundState.gameMode,
+    ) {
+        mutableStateMapOf<Category, CategoryHintState>()
     }
+    val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val lang = currentAppLanguage()
 
@@ -140,13 +167,45 @@ fun GamePlayScreen(
         showExitConfirm = true
     }
 
-    val filledCount = roundState.answers.count { it.value.isNotBlank() }
-    val totalCount = Category.entries.size
+    val displayedCategories = remember(roundState.activeCategories) {
+        roundState.activeCategories.ifEmpty { Category.entries }
+    }
+    val filledCount = displayedCategories.count { !roundState.answers[it].isNullOrBlank() }
+    val totalCount = displayedCategories.size
     val displayPlayer = localizedPlayerName(playerName, lang)
     val displayOpponent = localizedOpponentName(roundState.opponentName, lang)
 
+    var confettiTriggerKey by remember(roundState.roundNumber, roundState.targetLetter, roundState.isDailyChallenge) {
+        mutableIntStateOf(0)
+    }
+    var previousFilledCount by remember(roundState.roundNumber, roundState.targetLetter, roundState.isDailyChallenge) {
+        mutableIntStateOf(0)
+    }
+    var show20CompletedBanner by remember(roundState.roundNumber, roundState.targetLetter, roundState.isDailyChallenge) {
+        mutableStateOf(false)
+    }
+
+    LaunchedEffect(filledCount, totalCount) {
+        val isAllTwentyCompleted = totalCount == Category.entries.size && filledCount == totalCount
+        if (isAllTwentyCompleted && previousFilledCount < totalCount) {
+            confettiTriggerKey += 1
+            show20CompletedBanner = true
+            onAllCategoriesCompleted()
+        } else if (filledCount < totalCount) {
+            show20CompletedBanner = false
+        }
+        previousFilledCount = filledCount
+    }
+
+    LaunchedEffect(show20CompletedBanner, confettiTriggerKey) {
+        if (show20CompletedBanner) {
+            delay(2600L)
+            show20CompletedBanner = false
+        }
+    }
+
     val animatedProgress by animateFloatAsState(
-        targetValue = filledCount.toFloat() / totalCount.toFloat(),
+        targetValue = filledCount.toFloat() / totalCount.coerceAtLeast(1).toFloat(),
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "gameplay_progress",
     )
@@ -165,9 +224,10 @@ fun GamePlayScreen(
         null
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+    Box(modifier = modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
@@ -214,8 +274,23 @@ fun GamePlayScreen(
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            if (roundState.isDailyChallenge) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = RoyalNavy,
+                                    border = BorderStroke(1.dp, RoyalGold),
+                                ) {
+                                    Text(
+                                        text = tr("چالش روزانه", "Daily"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = RoyalGoldTop,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
                                 color = MaterialTheme.colorScheme.primaryContainer,
@@ -314,7 +389,7 @@ fun GamePlayScreen(
                 }
             }
         },
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
     ) { innerPadding ->
         PersianTileBackdrop(
             modifier = Modifier.padding(innerPadding),
@@ -340,7 +415,7 @@ fun GamePlayScreen(
                     }
 
                     itemsIndexed(
-                        items = Category.entries,
+                        items = displayedCategories,
                         key = { _, category -> category.id },
                     ) { index, category ->
                         val currentAnswer = roundState.answers[category].orEmpty()
@@ -378,21 +453,27 @@ fun GamePlayScreen(
                             label = "cat_border_${category.id}",
                         )
 
-                        val hintWord = revealedHints[category]
+                        val hintState = hintStates[category]
+                        val isAiMode = roundState.gameMode == GameMode.AI
                         val availableHints = remember(
                             roundState.targetLetter,
                             roundState.secondaryTargetLetter,
                             roundState.gameVariant,
                             category,
+                            isAiMode,
                         ) {
-                            RoundEvaluator.getHintsForCategory(
-                                targetLetter = roundState.targetLetter,
-                                secondaryTargetLetter = roundState.secondaryTargetLetter,
-                                category = category,
-                                gameVariant = roundState.gameVariant,
-                            )
+                            if (!isAiMode) {
+                                emptyList()
+                            } else {
+                                RoundEvaluator.getHintsForCategory(
+                                    targetLetter = roundState.targetLetter,
+                                    secondaryTargetLetter = roundState.secondaryTargetLetter,
+                                    category = category,
+                                    gameVariant = roundState.gameVariant,
+                                )
+                            }
                         }
-                        val hasHintsAvailable = availableHints.isNotEmpty()
+                        val hasHintsAvailable = isAiMode && availableHints.isNotEmpty()
 
                         Card(
                             shape = RoundedCornerShape(18.dp),
@@ -509,35 +590,103 @@ fun GamePlayScreen(
                                             }
                                         }
 
-                                        // Amirza Lightbulb Hint Booster Pill
+                                        // 2-Stage Lightbulb (AI Mode Only): Green Hint (5s partial clue) -> Fades -> Red Cheat (exact word)
                                         if (hasHintsAvailable) {
+                                            val isRedCheatStage = hintState?.stage == HintStage.READY_RED_CHEAT ||
+                                                hintState?.stage == HintStage.CHEAT_REVEALED
+                                            val pillBg by animateColorAsState(
+                                                targetValue = when (hintState?.stage) {
+                                                    HintStage.READY_RED_CHEAT, HintStage.CHEAT_REVEALED -> ScoreZeroRed.copy(alpha = 0.16f)
+                                                    HintStage.HINT_PREVIEW -> ScoreTenGreen.copy(alpha = 0.24f)
+                                                    null -> ScoreTenGreen.copy(alpha = 0.14f)
+                                                },
+                                                animationSpec = tween(260),
+                                                label = "hint_pill_bg_${category.id}",
+                                            )
+                                            val pillBorder by animateColorAsState(
+                                                targetValue = if (isRedCheatStage) {
+                                                    ScoreZeroRed.copy(alpha = 0.78f)
+                                                } else {
+                                                    ScoreTenGreen.copy(alpha = 0.75f)
+                                                },
+                                                animationSpec = tween(260),
+                                                label = "hint_pill_border_${category.id}",
+                                            )
+                                            val pillInk by animateColorAsState(
+                                                targetValue = if (isRedCheatStage) ScoreZeroRed else ScoreTenGreen,
+                                                animationSpec = tween(260),
+                                                label = "hint_pill_ink_${category.id}",
+                                            )
+                                            val pillLabel = when (hintState?.stage) {
+                                                null -> tr("راهنما", "Hint")
+                                                HintStage.HINT_PREVIEW -> tr(
+                                                    "راهنما (${formatNum(hintState.secondsLeft)}ث)",
+                                                    "Hint (${formatNum(hintState.secondsLeft)}s)",
+                                                )
+                                                HintStage.READY_RED_CHEAT -> tr("تقلب", "Cheat")
+                                                HintStage.CHEAT_REVEALED -> tr("تقلب ✓", "Cheat ✓")
+                                            }
                                             Surface(
                                                 onClick = {
-                                                    if (revealedHints[category] == null && availableHints.isNotEmpty()) {
-                                                        revealedHints[category] = availableHints.random()
+                                                    when (hintState?.stage) {
+                                                        null -> {
+                                                            if (availableHints.isNotEmpty()) {
+                                                                val chosen = availableHints.random()
+                                                                hintStates[category] = CategoryHintState(
+                                                                    word = chosen,
+                                                                    stage = HintStage.HINT_PREVIEW,
+                                                                    secondsLeft = 5,
+                                                                )
+                                                                scope.launch {
+                                                                    for (sec in 4 downTo 0) {
+                                                                        delay(1_000L)
+                                                                        val current = hintStates[category]
+                                                                        if (current == null || current.word != chosen || current.stage != HintStage.HINT_PREVIEW) {
+                                                                            return@launch
+                                                                        }
+                                                                        if (sec > 0) {
+                                                                            hintStates[category] = current.copy(secondsLeft = sec)
+                                                                        } else {
+                                                                            hintStates[category] = current.copy(
+                                                                                stage = HintStage.READY_RED_CHEAT,
+                                                                                secondsLeft = 0,
+                                                                            )
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                        HintStage.READY_RED_CHEAT -> {
+                                                            hintStates[category] = hintState.copy(stage = HintStage.CHEAT_REVEALED)
+                                                        }
+                                                        HintStage.HINT_PREVIEW, HintStage.CHEAT_REVEALED -> Unit
                                                     }
                                                 },
                                                 shape = RoundedCornerShape(999.dp),
-                                                color = if (hintWord != null) AmirzaWoodTop else RoyalGold.copy(alpha = 0.2f),
-                                                border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.65f)),
+                                                color = pillBg,
+                                                border = BorderStroke(1.2.dp, pillBorder),
                                                 modifier = Modifier.testTag("hint_btn_${category.id}"),
                                             ) {
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Rounded.Lightbulb,
-                                                        contentDescription = tr("راهنمای آمیرزا", "Amirza hint"),
-                                                        tint = AmirzaWoodInk,
-                                                        modifier = Modifier.size(14.dp),
+                                                        contentDescription = if (isRedCheatStage) {
+                                                            tr("تقلب کلمه", "Word cheat")
+                                                        } else {
+                                                            tr("چراغ راهنما", "Hint lightbulb")
+                                                        },
+                                                        tint = pillInk,
+                                                        modifier = Modifier.size(15.dp),
                                                     )
                                                     Text(
-                                                        text = tr("نکته", "Hint"),
+                                                        text = pillLabel,
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = AmirzaWoodInk,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = pillInk,
                                                     )
                                                 }
                                             }
@@ -545,52 +694,101 @@ fun GamePlayScreen(
                                     }
                                 }
 
+                                val showHintClueBanner = isAiMode && (
+                                    hintState?.stage == HintStage.HINT_PREVIEW ||
+                                        hintState?.stage == HintStage.CHEAT_REVEALED
+                                    )
                                 AnimatedVisibility(
-                                    visible = hintWord != null,
+                                    visible = showHintClueBanner,
                                     enter = fadeIn(tween(180)) + expandVertically(),
+                                    exit = fadeOut(tween(300)) + shrinkVertically(tween(240)),
                                 ) {
-                                    if (hintWord != null) {
-                                        val clueText = when (roundState.gameVariant) {
-                                            GameVariant.REVERSE -> {
-                                                val revHint = hintWord.reversed()
-                                                tr(
-                                                    "راهنمای وارانه: بنویسید «$revHint» (برعکس: $hintWord)",
-                                                    "Reverse Clue: write «$revHint» (for $hintWord)",
-                                                )
+                                    if (hintState != null) {
+                                        val word = hintState.word
+                                        val isCheat = hintState.stage == HintStage.CHEAT_REVEALED
+                                        val clueText = if (!isCheat) {
+                                            when (roundState.gameVariant) {
+                                                GameVariant.REVERSE -> {
+                                                    val rev = word.reversed()
+                                                    val prefix = rev.take(if (rev.length <= 2) 1 else 2)
+                                                    tr(
+                                                        "راهنما برای حرف «${roundState.targetLetter}»: «$prefix...»",
+                                                        "Reverse hint for «${roundState.targetLetter}»: «$prefix...»",
+                                                    )
+                                                }
+                                                GameVariant.FINGLISH -> {
+                                                    val fing = VariantTextHelper.persianToFinglish(word)
+                                                    val prefix = fing.take(if (fing.length <= 2) 1 else 2)
+                                                    tr(
+                                                        "راهنمای فینگلیش برای «${roundState.targetLetter}»: «$prefix...»",
+                                                        "Finglish hint for «${roundState.targetLetter}»: «$prefix...»",
+                                                    )
+                                                }
+                                                GameVariant.ENGLISH -> {
+                                                    val prefix = word.take(if (word.length <= 2) 1 else 2)
+                                                    val enL = VariantTextHelper.persianToEnglishLetter(roundState.targetLetter)
+                                                    tr(
+                                                        "راهنمای انگلیسی («$enL»): «$prefix...»",
+                                                        "English hint («$enL»): «$prefix...»",
+                                                    )
+                                                }
+                                                else -> {
+                                                    val prefix = word.take(if (word.length <= 2) 1 else 2)
+                                                    tr(
+                                                        "راهنما برای حرف «${roundState.targetLetter}»: «$prefix...»",
+                                                        "Hint for «${roundState.targetLetter}»: «$prefix...»",
+                                                    )
+                                                }
                                             }
-                                            GameVariant.FINGLISH -> {
-                                                val fing = VariantTextHelper.persianToFinglish(hintWord)
-                                                tr(
-                                                    "راهنمای فینگلیش: «$fing» ← فارسی: $hintWord",
-                                                    "Finglish Clue: «$fing» → $hintWord",
-                                                )
-                                            }
-                                            GameVariant.ENGLISH -> {
-                                                val enL = VariantTextHelper.persianToEnglishLetter(roundState.targetLetter)
-                                                tr(
-                                                    "راهنمای انگلیسی («$enL»): شروع با «${hintWord.take(2)}...» • مثال: $hintWord",
-                                                    "English Clue («$enL»): starts with «${hintWord.take(2)}...» • e.g. $hintWord",
-                                                )
-                                            }
-                                            else -> {
-                                                val firstTwo = hintWord.take(2)
-                                                tr(
-                                                    "لامپ راهنما: شروع با «$firstTwo...» (${formatNum(hintWord.length)} حرف) • مثال: $hintWord",
-                                                    "Amirza Clue: starts with «$firstTwo...» (${formatNum(hintWord.length)} chars) • e.g. $hintWord",
+                                        } else {
+                                            when (roundState.gameVariant) {
+                                                GameVariant.REVERSE -> {
+                                                    val revHint = word.reversed()
+                                                    tr(
+                                                        "تقلب • ${category.titleFa} با «${roundState.targetLetter}» (وارانه): «$revHint» ← $word",
+                                                        "Cheat • ${category.title(lang)} (Reverse): «$revHint» → $word",
+                                                    )
+                                                }
+                                                GameVariant.FINGLISH -> {
+                                                    val fing = VariantTextHelper.persianToFinglish(word)
+                                                    tr(
+                                                        "تقلب • ${category.titleFa} با «${roundState.targetLetter}» (فینگلیش): «$fing» ← $word",
+                                                        "Cheat • ${category.title(lang)} (Finglish): «$fing» → $word",
+                                                    )
+                                                }
+                                                GameVariant.ENGLISH -> {
+                                                    val enL = VariantTextHelper.persianToEnglishLetter(roundState.targetLetter)
+                                                    tr(
+                                                        "تقلب • ${category.titleFa} با «$enL»: $word",
+                                                        "Cheat • ${category.title(lang)} («$enL»): $word",
+                                                    )
+                                                }
+                                                else -> tr(
+                                                    "تقلب • ${category.titleFa} با «${roundState.targetLetter}» می‌شود: $word",
+                                                    "Cheat • ${category.title(lang)} with «${roundState.targetLetter}»: $word",
                                                 )
                                             }
                                         }
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = AmirzaWoodTop.copy(alpha = 0.35f),
-                                            border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.5f)),
-                                            modifier = Modifier.fillMaxWidth(),
+                                            color = if (isCheat) {
+                                                ScoreZeroRed.copy(alpha = 0.12f)
+                                            } else {
+                                                ScoreTenGreen.copy(alpha = 0.12f)
+                                            },
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isCheat) ScoreZeroRed.copy(alpha = 0.5f) else ScoreTenGreen.copy(alpha = 0.5f),
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("hint_clue_${category.id}"),
                                         ) {
                                             Text(
                                                 text = clueText,
                                                 style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurface,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isCheat) ScoreZeroRed else ScoreTenGreen,
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                             )
                                         }
@@ -643,7 +841,7 @@ fun GamePlayScreen(
                                         }
                                     },
                                     keyboardOptions = KeyboardOptions(
-                                        imeAction = if (index == Category.entries.lastIndex) ImeAction.Done else ImeAction.Next,
+                                        imeAction = if (index == displayedCategories.lastIndex) ImeAction.Done else ImeAction.Next,
                                     ),
                                     keyboardActions = KeyboardActions(
                                         onNext = { focusManager.moveFocus(FocusDirection.Down) },
@@ -659,6 +857,24 @@ fun GamePlayScreen(
                     }
                 }
             }
+        }
+    }
+
+        All20CompletedCelebrationBanner(
+            visible = show20CompletedBanner,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 12.dp),
+        )
+
+        if (confettiTriggerKey > 0) {
+            ConfettiCelebrationOverlay(
+                triggerKey = confettiTriggerKey,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("confetti_overlay"),
+            )
         }
     }
 

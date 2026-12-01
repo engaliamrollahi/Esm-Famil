@@ -33,6 +33,8 @@ const {
   collection,
   query,
   where,
+  orderBy,
+  limit,
   getDocs,
   Timestamp,
 } = loadModule('firebase/firestore');
@@ -104,6 +106,26 @@ function makeRoom(roomCode, hostUid, overrides = {}) {
       [hostUid]: makePlayerEntry(hostUid, { name: `Host ${hostUid}` }),
     },
     verdicts: {},
+    createdAt: ts,
+    updatedAt: ts,
+    ...overrides,
+  };
+}
+
+function makeDailyEntry(uid, dateKey = '2026-11-30', overrides = {}) {
+  const ts = nowTs();
+  return {
+    userId: uid,
+    dateKey,
+    displayName: `Player ${uid}`,
+    avatarId: 'ADULT_MAN',
+    photoUrl: '',
+    customPhotoBase64: '',
+    targetLetter: 'م',
+    categoryIds: ['boy_name', 'girl_name', 'food', 'city', 'animal'],
+    score: 45,
+    validCount: 5,
+    elapsedSeconds: 38,
     createdAt: ts,
     updatedAt: ts,
     ...overrides,
@@ -317,5 +339,51 @@ test('Firestore security rules: private users & 12-player online rooms', async (
     );
     await assertFails(deleteDoc(doc(bob, 'online_rooms/ROOM01')));
     await assertSucceeds(deleteDoc(doc(alice, 'online_rooms/ROOM01')));
+  });
+
+  await t.test('Daily challenge global leaderboard: zero-trust bounds, ownership, and ranked queries', async () => {
+    const dateKey = '2026-11-30';
+    await assertFails(setDoc(doc(unauth, `daily_leaderboard/${dateKey}/entries/alice`), makeDailyEntry('alice', dateKey)));
+    await assertFails(getDocs(query(collection(unauth, `daily_leaderboard/${dateKey}/entries`), orderBy('score', 'desc'), limit(100))));
+
+    // Reject invalid dateKey format
+    await assertFails(setDoc(doc(alice, 'daily_leaderboard/bad-date/entries/alice'), makeDailyEntry('alice', 'bad-date')));
+
+    // Reject impersonation & wrong categoryIds count
+    await assertFails(setDoc(doc(bob, `daily_leaderboard/${dateKey}/entries/alice`), makeDailyEntry('alice', dateKey)));
+    await assertFails(
+      setDoc(
+        doc(alice, `daily_leaderboard/${dateKey}/entries/alice`),
+        makeDailyEntry('alice', dateKey, { categoryIds: ['boy_name', 'girl_name'] }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(alice, `daily_leaderboard/${dateKey}/entries/alice`),
+        makeDailyEntry('alice', dateKey, { score: 9999 }),
+      ),
+    );
+
+    // Valid submissions from Alice and Bob
+    await assertSucceeds(setDoc(doc(alice, `daily_leaderboard/${dateKey}/entries/alice`), makeDailyEntry('alice', dateKey, { score: 40, elapsedSeconds: 50 })));
+    await assertSucceeds(setDoc(doc(bob, `daily_leaderboard/${dateKey}/entries/bob`), makeDailyEntry('bob', dateKey, { score: 50, elapsedSeconds: 32 })));
+
+    // Alice cannot overwrite Bob's entry
+    await assertFails(updateDoc(doc(alice, `daily_leaderboard/${dateKey}/entries/bob`), { score: 10, updatedAt: nowTs() }));
+
+    // Alice can update her own entry (preserving userId, dateKey, createdAt)
+    await assertSucceeds(
+      updateDoc(doc(alice, `daily_leaderboard/${dateKey}/entries/alice`), {
+        score: 50,
+        elapsedSeconds: 25,
+        updatedAt: nowTs(),
+      }),
+    );
+
+    // Ranked query succeeds for signed-in users
+    const boardSnap = await assertSucceeds(
+      getDocs(query(collection(carol, `daily_leaderboard/${dateKey}/entries`), orderBy('score', 'desc'), limit(100))),
+    );
+    assert.equal(boardSnap.size, 2);
   });
 });

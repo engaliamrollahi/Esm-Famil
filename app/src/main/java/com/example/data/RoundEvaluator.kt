@@ -112,8 +112,9 @@ object RoundEvaluator {
         gameVariant: GameVariant = GameVariant.CLASSIC,
         verdicts: Map<String, Boolean> = emptyMap(),
         localPlayerId: String = "local",
+        categories: List<Category> = Category.entries,
     ): List<CategoryEvaluation> {
-        val rawEvaluations = Category.entries.map { category ->
+        val rawEvaluations = categories.map { category ->
             val rawPlayer = playerAnswers[category].orEmpty().trim()
             val botRawAndConverted: Pair<String, String?> = when (gameVariant) {
                 GameVariant.HYBRID -> {
@@ -199,8 +200,9 @@ object RoundEvaluator {
         opponentAnswers: Map<Category, String>,
         secondaryTargetLetter: String? = null,
         gameVariant: GameVariant = GameVariant.CLASSIC,
+        categories: List<Category> = Category.entries,
     ): List<CategoryEvaluation> {
-        return Category.entries.map { category ->
+        return categories.map { category ->
             val rawLocal = localAnswers[category].orEmpty().trim()
             val rawOpponent = opponentAnswers[category].orEmpty().trim()
             evaluateCategory(
@@ -224,10 +226,11 @@ object RoundEvaluator {
         answersByPlayerId: Map<String, Map<Category, String>>,
         localPlayerId: String,
         verdicts: Map<String, Boolean> = emptyMap(),
+        categories: List<Category> = Category.entries,
     ): MultiPlayerEvaluationOutput {
         val scoreByPlayer = participants.associate { it.id to 0 }.toMutableMap()
 
-        val evaluations = Category.entries.map { category ->
+        val evaluations = categories.map { category ->
             val rawEntries = participants.map { participant ->
                 val rawAnswer = answersByPlayerId[participant.id]?.get(category).orEmpty().trim()
                 val analyzed = analyzeSingleHumanAnswer(

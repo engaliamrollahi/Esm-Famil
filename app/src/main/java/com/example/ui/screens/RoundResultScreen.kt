@@ -56,7 +56,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,15 +70,20 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.ai.GeminiJudgeUiState
 import com.example.data.VariantTextHelper
 import com.example.model.Category
+import com.example.model.DailyChallengeUiState
 import com.example.model.GameMode
 import com.example.model.GameVariant
 import com.example.model.MatchSummary
 import com.example.model.PlayerAvatar
 import com.example.model.RoundResult
+import com.example.ui.components.ConfettiCelebrationOverlay
 import com.example.ui.components.Game3DButton
 import com.example.ui.components.Game3DSurfaceCard
+import com.example.ui.components.GeminiRoundJudgeCard
+import com.example.ui.components.GeminiVerdictCategoryBadge
 import com.example.ui.components.LetterTileBadge
 import com.example.ui.components.PersianTileBackdrop
 import com.example.ui.components.PlayerAvatarBadge
@@ -117,6 +124,11 @@ fun RoundResultScreen(
     playerAvatar: PlayerAvatar = PlayerAvatar.PEN_MASTER,
     playerPhotoBase64: String = "",
     playerPhotoUrl: String = "",
+    dailyChallengeState: DailyChallengeUiState? = null,
+    onOpenDailyLeaderboard: () -> Unit = {},
+    geminiJudgeState: GeminiJudgeUiState = GeminiJudgeUiState.Idle,
+    onJudgeRoundWithGemini: () -> Unit = {},
+    onApplyGeminiVerdicts: () -> Unit = {},
     onToggleValidity: (Category) -> Unit = {},
     onToggleAnswerVerdict: (String, Category) -> Unit = { playerId, category ->
         if (playerId == roundResult.localPlayerId) onToggleValidity(category)
@@ -135,6 +147,24 @@ fun RoundResultScreen(
     val displayPlayer = localizedPlayerName(playerName, lang)
     val displayOpponent = localizedOpponentName(roundResult.opponentName, lang)
 
+    val allTwentyAnswered = remember(roundResult) {
+        roundResult.evaluations.size == Category.entries.size &&
+            roundResult.evaluations.all { it.playerAnswer.isNotBlank() }
+    }
+    var resultConfettiTriggerKey by remember(
+        roundResult.roundNumber,
+        roundResult.targetLetter,
+        roundResult.isDailyChallenge,
+    ) {
+        mutableIntStateOf(0)
+    }
+    LaunchedEffect(allTwentyAnswered, roundResult.roundNumber, roundResult.targetLetter) {
+        if (allTwentyAnswered) {
+            resultConfettiTriggerKey += 1
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -189,7 +219,21 @@ fun RoundResultScreen(
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                 )
-                                if (roundResult.gameVariant != GameVariant.CLASSIC) {
+                                if (roundResult.isDailyChallenge) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = RoyalNavy,
+                                        border = BorderStroke(1.dp, RoyalGold),
+                                    ) {
+                                        Text(
+                                            text = tr("چالش روزانه", "Daily"),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = RoyalGoldTop,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                } else if (roundResult.gameVariant != GameVariant.CLASSIC) {
                                     Surface(
                                         shape = RoundedCornerShape(999.dp),
                                         color = EmeraldPlay.copy(alpha = 0.16f),
@@ -199,6 +243,22 @@ fun RoundResultScreen(
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = EmeraldPlay,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                                if (allTwentyAnswered) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = RoyalGold.copy(alpha = 0.24f),
+                                        border = BorderStroke(1.dp, RoyalGold),
+                                        modifier = Modifier.testTag("result_all_20_badge"),
+                                    ) {
+                                        Text(
+                                            text = tr("۲۰/۲۰ کامل", "20/20 Full"),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                         )
                                     }
@@ -364,6 +424,16 @@ fun RoundResultScreen(
                         }
                     }
 
+                    if (roundResult.isDailyChallenge && dailyChallengeState != null) {
+                        item {
+                            DailyChallengeResultRankCard(
+                                roundResult = roundResult,
+                                dailyState = dailyChallengeState,
+                                onOpenDailyLeaderboard = onOpenDailyLeaderboard,
+                            )
+                        }
+                    }
+
                     // Multi-player Leaderboard Card OR 2-Player Quiz-of-Kings VS Round Scoreboard Card
                     if (roundResult.participants.size > 1) {
                         item {
@@ -499,6 +569,17 @@ fun RoundResultScreen(
                             }
                         }
                     }
+                    }
+
+                    item(key = "gemini_judge_card") {
+                        GeminiRoundJudgeCard(
+                            judgeState = geminiJudgeState,
+                            roundNumber = roundResult.roundNumber,
+                            hasAnswersToJudge = roundResult.evaluations.any { it.playerAnswer.isNotBlank() },
+                            canApplyVerdicts = roundResult.isLocalUserReferee && roundResult.gameMode == GameMode.AI,
+                            onRequestJudge = onJudgeRoundWithGemini,
+                            onApplyVerdicts = onApplyGeminiVerdicts,
+                        )
                     }
 
                     items(
@@ -814,6 +895,14 @@ fun RoundResultScreen(
                                         }
                                     }
                                 }
+
+                                val aiVerdict = (geminiJudgeState as? GeminiJudgeUiState.Success)
+                                    ?.takeIf { it.roundNumber == roundResult.roundNumber }
+                                    ?.verdictsByCategoryId
+                                    ?.get(eval.category.id)
+                                if (aiVerdict != null) {
+                                    GeminiVerdictCategoryBadge(verdict = aiVerdict)
+                                }
                             }
                         }
                     }
@@ -821,6 +910,92 @@ fun RoundResultScreen(
                 }
             }
         }
+    }
+
+        if (resultConfettiTriggerKey > 0) {
+            ConfettiCelebrationOverlay(
+                triggerKey = resultConfettiTriggerKey,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("result_confetti_overlay"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DailyChallengeResultRankCard(
+    roundResult: RoundResult,
+    dailyState: DailyChallengeUiState,
+    onOpenDailyLeaderboard: () -> Unit,
+) {
+    val rank = dailyState.globalRank
+    val total = dailyState.totalParticipants
+    val validCount = roundResult.evaluations.count { it.isPlayerValid }
+    Game3DSurfaceCard(
+        containerColor = RoyalNavy,
+        borderColor = RoyalGold,
+        lipColor = RoyalGoldLip,
+        modifier = Modifier.testTag("result_daily_rank_card"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tr("رتبه جهانی چالش روزانه", "Daily Challenge Global Rank"),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = RoyalGoldTop,
+                )
+                Text(
+                    text = if (rank != null && total > 0) {
+                        tr(
+                            "رتبه #${formatNum(rank)} از ${formatNum(total)} شرکت‌کننده • ${formatNum(validCount)} از ۵ بخش صحیح",
+                            "Rank #${formatNum(rank)} of ${formatNum(total)} players • ${formatNum(validCount)}/5 valid",
+                        )
+                    } else {
+                        tr(
+                            "نتیجه در دستگاه ذخیره شد (${formatNum(validCount)}/۵ صحیح) — با اتصال اینترنت در جدول جهانی ثبت می‌شود.",
+                            "Saved locally (${formatNum(validCount)}/5 valid) — syncs to global leaderboard when online.",
+                        )
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.9f),
+                )
+            }
+            if (rank != null) {
+                Surface(
+                    shape = CircleShape,
+                    color = RoyalGold,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "#${formatNum(rank)}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = RoyalNavy,
+                        )
+                    }
+                }
+            }
+        }
+        Game3DButton(
+            text = tr("مشاهده رده‌بندی جهانی امروز", "View Today's Global Leaderboard"),
+            onClick = onOpenDailyLeaderboard,
+            icon = Icons.Rounded.EmojiEvents,
+            topColor = RoyalGoldTop,
+            bottomColor = RoyalGold,
+            lipColor = RoyalGoldLip,
+            contentColor = RoyalNavy,
+            lipHeight = 4.dp,
+            cornerRadius = 14.dp,
+            testTagName = "result_daily_leaderboard_button",
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
