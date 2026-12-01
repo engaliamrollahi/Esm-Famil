@@ -53,6 +53,12 @@ class SoundManager(context: Context? = null) {
     private var currentSfxPack: SoundEffectPack = SoundEffectPack.CLASSIC_CHIME
 
     @Volatile
+    private var musicVolume: Float = 0.35f
+
+    @Volatile
+    private var sfxVolume: Float = 0.85f
+
+    @Volatile
     private var soundPoolFailed: Boolean = false
 
     // Fields below are mutated and accessed exclusively on audioExecutor
@@ -266,6 +272,22 @@ class SoundManager(context: Context? = null) {
         }
     }
 
+    fun setMusicVolume(volume: Float) {
+        val clamped = volume.coerceIn(0f, 1f)
+        if (musicVolume == clamped) return
+        musicVolume = clamped
+        if (appContext == null || isReleased) return
+        audioScope.launch {
+            runCatching {
+                musicPlayer?.setVolume(clamped, clamped)
+            }
+        }
+    }
+
+    fun setSfxVolume(volume: Float) {
+        sfxVolume = volume.coerceIn(0f, 1f)
+    }
+
     fun setAppForeground(foreground: Boolean) {
         if (isForeground == foreground) return
         isForeground = foreground
@@ -383,7 +405,8 @@ class SoundManager(context: Context? = null) {
                 }
                 prepare()
                 isLooping = true
-                setVolume(0.34f, 0.34f)
+                val v = musicVolume.coerceIn(0f, 1f)
+                setVolume(v, v)
                 if (pausedTrack == desiredTrack && pausedPositionMs > 0) {
                     runCatching { seekTo(pausedPositionMs) }
                 }
@@ -409,8 +432,9 @@ class SoundManager(context: Context? = null) {
         val pool = soundPool ?: return false
         val soundId = loadedSfxIds[resId] ?: return false
         if (soundId == 0 || !readySoundIds.contains(soundId)) return false
+        val scaledVol = (volume * sfxVolume).coerceIn(0f, 1f)
         return runCatching {
-            pool.play(soundId, volume, volume, 1, 0, 1.0f) != 0
+            pool.play(soundId, scaledVol, scaledVol, 1, 0, 1.0f) != 0
         }.getOrDefault(false)
     }
 

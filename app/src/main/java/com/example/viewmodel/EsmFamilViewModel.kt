@@ -11,6 +11,7 @@ import com.example.ai.GeminiAiRepository
 import com.example.ai.GeminiJudgeUiState
 import com.example.ai.GeminiWordFinderUiState
 import com.example.audio.SoundManager
+import com.example.data.CustomFontManager
 import com.example.data.DailyChallengeEngine
 import com.example.data.ProfilePhotoHelper
 import com.example.data.RoundEvaluator
@@ -22,6 +23,9 @@ import com.example.model.AchievementProgress
 import com.example.model.AchievementTrackerState
 import com.example.model.AchievementsCatalog
 import com.example.model.ActiveRoundState
+import com.example.model.AppColorPalette
+import com.example.model.AppCornerStyle
+import com.example.model.AppFontPreset
 import com.example.model.AppLanguage
 import com.example.model.AppStats
 import com.example.model.BotDifficulty
@@ -31,6 +35,7 @@ import com.example.model.DailyChallengeSubmission
 import com.example.model.DailyChallengeUiState
 import com.example.model.DailyLeaderboardEntry
 import com.example.model.DiscoveredPeer
+import com.example.model.FontScalePreset
 import com.example.model.GameMode
 import com.example.model.GameSettings
 import com.example.model.GameVariant
@@ -259,6 +264,8 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 soundManager.setSoundEffectPack(current.soundEffectPack)
                 soundManager.setMusicTrack(current.musicTrack)
                 soundManager.setMusicEnabled(current.musicEnabled)
+                soundManager.setMusicVolume(current.musicVolume)
+                soundManager.setSfxVolume(current.sfxVolume)
             }
         }
         viewModelScope.launch {
@@ -268,30 +275,33 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
         viewModelScope.launch {
             val savedStats = repository.statsFlow.first()
-            if (savedStats.googleUid.isNotBlank()) {
-                restoreFirebaseGoogleSession()
+            if (savedStats.googleUid.isNotBlank() || authHelper.currentSignedInProfile() != null) {
+                restoreFirebaseGoogleSession(savedStats)
             } else {
                 refreshDailyLeaderboard(showLoading = false)
             }
         }
     }
 
-    private suspend fun restoreFirebaseGoogleSession() {
+    private suspend fun restoreFirebaseGoogleSession(savedStats: AppStats = stats.value) {
         val currentUser = authHelper.currentSignedInProfile()
         if (currentUser != null) {
+            val resolvedEmail = currentUser.email.ifBlank { savedStats.googleEmail }
+            val resolvedPhoto = currentUser.photoUrl.ifBlank { savedStats.googlePhotoUrl }
+            val resolvedName = currentUser.displayName.ifBlank { savedStats.playerName }
             repository.updateGoogleAccount(
                 uid = currentUser.uid,
-                displayName = currentUser.displayName,
-                email = currentUser.email,
-                photoUrl = currentUser.photoUrl,
+                displayName = resolvedName,
+                email = resolvedEmail,
+                photoUrl = resolvedPhoto,
             )
             _onlineLobbyState.update {
                 it.copy(
                     isSignedIn = true,
                     uid = currentUser.uid,
-                    email = currentUser.email,
-                    displayName = currentUser.displayName,
-                    photoUrl = currentUser.photoUrl,
+                    email = resolvedEmail,
+                    displayName = resolvedName,
+                    photoUrl = resolvedPhoto,
                 )
             }
             onlineRepository.fetchUserProfile(currentUser.uid).onSuccess { remoteProfile ->
@@ -1282,6 +1292,158 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setColorPalette(palette: AppColorPalette) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(colorPalette = palette) }
+        }
+    }
+
+    fun setCornerStyle(style: AppCornerStyle) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(cornerStyle = style) }
+        }
+    }
+
+    fun setFontPreset(preset: AppFontPreset) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { current ->
+                if (preset == AppFontPreset.CUSTOM_FILE && current.customFontPath.isBlank()) {
+                    current
+                } else {
+                    current.copy(fontPreset = preset)
+                }
+            }
+        }
+    }
+
+    fun installCustomFont(uri: Uri) {
+        soundManager.playTap()
+        val lang = settings.value.language
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                CustomFontManager.installFromUri(getApplication(), uri, lang)
+            }
+            result.onSuccess { installed ->
+                repository.updateSettings {
+                    it.copy(
+                        fontPreset = AppFontPreset.CUSTOM_FILE,
+                        customFontPath = installed.filePath,
+                        customFontName = installed.displayName,
+                    )
+                }
+                _syncNotice.value = tr(
+                    lang,
+                    "فونت «${installed.displayName}» با موفقیت اعمال شد.",
+                    "Custom font «${installed.displayName}» applied.",
+                )
+            }.onFailure { err ->
+                _syncNotice.value = err.localizedMessage ?: tr(
+                    lang,
+                    "بارگذاری فایل فونت ناموفق بود.",
+                    "Could not load selected font file.",
+                )
+            }
+        }
+    }
+
+    fun clearCustomFont() {
+        soundManager.playTap()
+        val oldPath = settings.value.customFontPath
+        val lang = settings.value.language
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                CustomFontManager.clearCustomFont(getApplication(), oldPath)
+            }
+            repository.updateSettings {
+                it.copy(
+                    fontPreset = if (it.fontPreset == AppFontPreset.CUSTOM_FILE) AppFontPreset.VAZIRMATN else it.fontPreset,
+                    customFontPath = "",
+                    customFontName = "",
+                )
+            }
+            _syncNotice.value = tr(
+                lang,
+                "فونت دلخواه حذف شد و فونت وزیرمتن فعال شد.",
+                "Custom font removed; reverted to Vazirmatn.",
+            )
+        }
+    }
+
+    fun setFontScalePreset(scalePreset: FontScalePreset) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(fontScalePreset = scalePreset) }
+        }
+    }
+
+    fun setMusicVolume(volume: Float) {
+        val clamped = volume.coerceIn(0f, 1f)
+        soundManager.setMusicVolume(clamped)
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(musicVolume = clamped) }
+        }
+    }
+
+    fun setSfxVolume(volume: Float) {
+        val clamped = volume.coerceIn(0f, 1f)
+        soundManager.setSfxVolume(clamped)
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(sfxVolume = clamped) }
+        }
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(hapticsEnabled = enabled) }
+        }
+    }
+
+    fun setKeepScreenOn(enabled: Boolean) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(keepScreenOn = enabled) }
+        }
+    }
+
+    fun setReduceAnimations(enabled: Boolean) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(reduceAnimations = enabled) }
+        }
+    }
+
+    fun setConfirmBeforeStop(enabled: Boolean) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(confirmBeforeStop = enabled) }
+        }
+    }
+
+    fun resetCustomizationDefaults() {
+        soundManager.playTap()
+        val oldPath = settings.value.customFontPath
+        val lang = settings.value.language
+        viewModelScope.launch {
+            if (oldPath.isNotBlank()) {
+                withContext(Dispatchers.IO) {
+                    CustomFontManager.clearCustomFont(getApplication(), oldPath)
+                }
+            }
+            repository.updateSettings { current ->
+                GameSettings(language = current.language)
+            }
+            _syncNotice.value = tr(
+                lang,
+                "ظاهر، فونت، صدا و قوانین به حالت پیش‌فرض بازگشت.",
+                "Appearance, font, audio & rules restored to defaults.",
+            )
+        }
+    }
+
     fun updateProfile(playerName: String, avatar: PlayerAvatar, clearDisplayPhoto: Boolean = false) {
         soundManager.playTap()
         viewModelScope.launch {
@@ -1568,12 +1730,16 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
 
         val currentStats = stats.value
+        val online = _onlineLobbyState.value
+        val resolvedEmail = currentStats.googleEmail.ifBlank { online.email.ifBlank { currentUser.email } }
+        val resolvedPhotoUrl = currentStats.googlePhotoUrl.ifBlank { online.photoUrl.ifBlank { currentUser.photoUrl } }
+        val resolvedDisplayName = currentStats.playerName.ifBlank { online.displayName.ifBlank { currentUser.displayName } }
         var allSynced = true
         val profileRes = onlineRepository.syncUserProfile(
             uid = currentUser.uid,
-            displayName = currentStats.playerName.ifBlank { currentUser.displayName },
-            email = currentUser.email,
-            photoUrl = currentUser.photoUrl,
+            displayName = resolvedDisplayName,
+            email = resolvedEmail,
+            photoUrl = resolvedPhotoUrl,
             customPhotoBase64 = currentStats.customPhotoBase64,
             avatar = currentStats.avatar,
             totalWins = currentStats.totalWins,
@@ -1587,9 +1753,9 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         completions.values.filter { !it.syncedToCloud }.forEach { pending ->
             val dailyRes = dailyRepository.submitDailyEntry(
                 uid = currentUser.uid,
-                displayName = currentStats.playerName.ifBlank { currentUser.displayName },
+                displayName = resolvedDisplayName,
                 avatar = currentStats.avatar,
-                photoUrl = currentStats.googlePhotoUrl.ifBlank { currentUser.photoUrl },
+                photoUrl = resolvedPhotoUrl,
                 customPhotoBase64 = currentStats.customPhotoBase64,
                 submission = pending,
             )

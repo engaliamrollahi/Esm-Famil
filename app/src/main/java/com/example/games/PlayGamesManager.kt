@@ -3,10 +3,14 @@ package com.example.games
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.SystemClock
 import com.example.R
 import com.example.model.AppLanguage
 import com.example.ui.localization.tr
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.games.GamesClientStatusCodes
@@ -22,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.security.MessageDigest
 
 data class PlayGamesState(
     val isSignedIn: Boolean = false,
@@ -32,7 +37,16 @@ data class PlayGamesState(
     val statusMessage: String? = null,
     val configuredProjectId: String = "",
     val packageName: String = "",
+    val signingSha1: String = "",
     val isPlayGamesAppInstalled: Boolean = true,
+)
+
+private data class PlayGamesDeviceMetadata(
+    val projectId: String,
+    val packageName: String,
+    val signingSha1: String,
+    val hasPlayGamesApp: Boolean,
+    val hasPlayServices: Boolean,
 )
 
 class PlayGamesManager {
@@ -51,7 +65,7 @@ class PlayGamesManager {
     private var sdkInitialized: Boolean = false
 
     @Volatile
-    private var cachedMetadata: Triple<String, String, Boolean>? = null
+    private var cachedMetadata: PlayGamesDeviceMetadata? = null
 
     fun clearStatusMessage() {
         _state.update { it.copy(statusMessage = null) }
@@ -61,7 +75,7 @@ class PlayGamesManager {
         scope.cancel()
     }
 
-    private fun ensureSdkInitialized(appContext: Context) {
+    private fun ensureSdkInitializedOnMain(appContext: Context) {
         if (sdkInitialized) return
         synchronized(this) {
             if (sdkInitialized) return
@@ -72,7 +86,7 @@ class PlayGamesManager {
         }
     }
 
-    private fun readMetadata(context: Context): Triple<String, String, Boolean> {
+    private fun readMetadata(context: Context): PlayGamesDeviceMetadata {
         cachedMetadata?.let { return it }
         val appContext = context.applicationContext
         val projectId = runCatching {
@@ -83,7 +97,43 @@ class PlayGamesManager {
             appContext.packageManager.getPackageInfo("com.google.android.play.games", 0)
             true
         }.getOrDefault(false)
-        return Triple(projectId, pkg, hasPlayGamesApp).also { cachedMetadata = it }
+        val hasPlayServices = runCatching {
+            GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(appContext) == ConnectionResult.SUCCESS
+        }.getOrDefault(false)
+        val sha1 = readSigningSha1(appContext, pkg)
+        return PlayGamesDeviceMetadata(
+            projectId = projectId,
+            packageName = pkg,
+            signingSha1 = sha1,
+            hasPlayGamesApp = hasPlayGamesApp,
+            hasPlayServices = hasPlayServices,
+        ).also { cachedMetadata = it }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readSigningSha1(appContext: Context, packageName: String): String {
+        return runCatching {
+            val pm = appContext.packageManager
+            val certBytes: ByteArray? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val info = pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                val signingInfo = info.signingInfo
+                val sigs = if (signingInfo?.hasMultipleSigners() == true) {
+                    signingInfo.apkContentsSigners
+                } else {
+                    signingInfo?.signingCertificateHistory
+                }
+                sigs?.firstOrNull()?.toByteArray()
+            } else {
+                val info = pm.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
+                info.signatures?.firstOrNull()?.toByteArray()
+            }
+            if (certBytes == null) {
+                ""
+            } else {
+                val digest = MessageDigest.getInstance("SHA-1").digest(certBytes)
+                digest.joinToString(":") { "%02X".format(it) }
+            }
+        }.getOrDefault("")
     }
 
     fun checkSignInStatus(
@@ -104,8 +154,11 @@ class PlayGamesManager {
 
         val appContext = activity.applicationContext
         scope.launch {
-            val (projectId, pkg, hasPlayGamesApp) = readMetadata(appContext)
-            if (!hasPlayGamesApp) {
+            if (force) {
+                cachedMetadata = null
+            }
+            val meta = readMetadata(appContext)
+            if (!force && !meta.hasPlayGamesApp && !meta.hasPlayServices) {
                 hasCompletedInitialAutoCheck = true
                 _state.update {
                     it.copy(
@@ -113,15 +166,14 @@ class PlayGamesManager {
                         isChecking = false,
                         playerDisplayName = null,
                         playerId = null,
-                        configuredProjectId = projectId,
-                        packageName = pkg,
+                        configuredProjectId = meta.projectId,
+                        packageName = meta.packageName,
+                        signingSha1 = meta.signingSha1,
                         isPlayGamesAppInstalled = false,
                     )
                 }
                 return@launch
             }
-
-            ensureSdkInitialized(appContext)
 
             withContext(Dispatchers.Main) {
                 if (activity.isFinishing || activity.isDestroyed) {
@@ -130,11 +182,13 @@ class PlayGamesManager {
                 }
                 _state.update {
                     it.copy(
-                        configuredProjectId = projectId,
-                        packageName = pkg,
-                        isPlayGamesAppInstalled = true,
+                        configuredProjectId = meta.projectId,
+                        packageName = meta.packageName,
+                        signingSha1 = meta.signingSha1,
+                        isPlayGamesAppInstalled = meta.hasPlayGamesApp,
                     )
                 }
+                ensureSdkInitializedOnMain(appContext)
                 runCatching {
                     val signInClient = PlayGames.getGamesSignInClient(activity)
                     signInClient.isAuthenticated.addOnCompleteListener { task ->
@@ -185,23 +239,20 @@ class PlayGamesManager {
 
         val appContext = activity.applicationContext
         scope.launch {
-            // Re-read fresh metadata on explicit user sign-in in case Play Games was just installed.
             cachedMetadata = null
-            val (projectId, pkg, hasPlayGamesApp) = readMetadata(appContext)
-            if (hasPlayGamesApp) {
-                ensureSdkInitialized(appContext)
-            }
+            val meta = readMetadata(appContext)
 
             withContext(Dispatchers.Main) {
                 _state.update {
                     it.copy(
-                        configuredProjectId = projectId,
-                        packageName = pkg,
-                        isPlayGamesAppInstalled = hasPlayGamesApp,
+                        configuredProjectId = meta.projectId,
+                        packageName = meta.packageName,
+                        signingSha1 = meta.signingSha1,
+                        isPlayGamesAppInstalled = meta.hasPlayGamesApp,
                     )
                 }
 
-                if (projectId.isBlank() || !projectId.all(Char::isDigit)) {
+                if (meta.projectId.isBlank() || !meta.projectId.all(Char::isDigit)) {
                     _state.update {
                         it.copy(
                             isSignedIn = false,
@@ -216,25 +267,12 @@ class PlayGamesManager {
                     return@withContext
                 }
 
-                if (!hasPlayGamesApp) {
-                    _state.update {
-                        it.copy(
-                            isSignedIn = false,
-                            isChecking = false,
-                            statusMessage = tr(
-                                language,
-                                "اپلیکیشن Google Play Games روی دستگاه نصب نیست. لطفاً آن را از Google Play نصب یا به‌روزرسانی کنید.",
-                                "Google Play Games app is not installed on this device. Please install or update it from Google Play.",
-                            ),
-                        )
-                    }
-                    return@withContext
-                }
-
                 if (activity.isFinishing || activity.isDestroyed) {
                     _state.update { it.copy(isChecking = false) }
                     return@withContext
                 }
+
+                ensureSdkInitializedOnMain(appContext)
 
                 runCatching {
                     val signInClient = PlayGames.getGamesSignInClient(activity)
@@ -248,9 +286,7 @@ class PlayGamesManager {
                             val failureMessage = buildSignInFailureMessage(
                                 exception = task.exception,
                                 taskSucceeded = task.isSuccessful,
-                                projectId = projectId,
-                                packageName = pkg,
-                                hasPlayGamesApp = hasPlayGamesApp,
+                                meta = meta,
                                 language = language,
                             )
                             _state.update {
@@ -262,15 +298,16 @@ class PlayGamesManager {
                             }
                         }
                     }
-                }.onFailure {
+                }.onFailure { err ->
+                    val detail = err.localizedMessage?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
                     _state.update {
                         it.copy(
                             isSignedIn = false,
                             isChecking = false,
                             statusMessage = tr(
                                 language,
-                                "اتصال به گوگل پلی گیمز در این محیط امکان‌پذیر نیست.",
-                                "Google Play Games sign-in is unavailable in this environment.",
+                                "اتصال به گوگل پلی گیمز انجام نشد$detail. مطمئن شوید Google Play Services و Play Games روی دستگاه فعال و به‌روز هستند.",
+                                "Could not launch Google Play Games sign-in$detail. Ensure Google Play Services and Play Games are enabled and updated.",
                             ),
                         )
                     }
@@ -282,21 +319,13 @@ class PlayGamesManager {
     private fun buildSignInFailureMessage(
         exception: Exception?,
         taskSucceeded: Boolean,
-        projectId: String,
-        packageName: String,
-        hasPlayGamesApp: Boolean,
+        meta: PlayGamesDeviceMetadata,
         language: AppLanguage,
     ): String {
         val apiException = exception as? ApiException
         val statusCode = apiException?.statusCode
-
-        if (!hasPlayGamesApp) {
-            return tr(
-                language,
-                "اپلیکیشن Google Play Games روی دستگاه نصب نیست. لطفاً آن را از Google Play نصب یا به‌روزرسانی کنید.",
-                "Google Play Games app is not installed on this device. Please install or update it from Google Play.",
-            )
-        }
+        val shaHintFa = meta.signingSha1.takeIf { it.isNotBlank() }?.let { "\nSHA-1 فعلی: $it" }.orEmpty()
+        val shaHintEn = meta.signingSha1.takeIf { it.isNotBlank() }?.let { "\nCurrent SHA-1: $it" }.orEmpty()
 
         return when (statusCode) {
             CommonStatusCodes.NETWORK_ERROR -> tr(
@@ -311,11 +340,19 @@ class PlayGamesManager {
                 "Google Play Games sign-in was canceled.",
             )
 
+            ConnectionResult.SERVICE_MISSING,
+            CommonStatusCodes.SERVICE_VERSION_UPDATE_REQUIRED,
+            CommonStatusCodes.SERVICE_DISABLED -> tr(
+                language,
+                "سرویس Google Play Services یا اپلیکیشن Google Play Games نیاز به نصب یا به‌روزرسانی دارد (کد $statusCode).",
+                "Google Play Services or Play Games needs installation or an update (code $statusCode).",
+            )
+
             CommonStatusCodes.DEVELOPER_ERROR,
             GamesClientStatusCodes.APP_MISCONFIGURED -> tr(
                 language,
-                "عدم تطابق تنظیمات Play Console (کد $statusCode): شناسه بازی ($projectId) یا گواهی SHA-1 برای پکیج $packageName در بخش Play Games Services ثبت/منتشر نشده است.",
-                "Play Console misconfiguration (code $statusCode): Project ID ($projectId) or SHA-1 fingerprint for $packageName is not linked/published in Play Games Services.",
+                "عدم تطابق تنظیمات Play Console (کد $statusCode): شناسه بازی (${meta.projectId}) یا گواهی SHA-1 برای پکیج ${meta.packageName} در بخش Play Games Services ثبت و Publish نشده است.$shaHintFa",
+                "Play Console misconfiguration (code $statusCode): Project ID (${meta.projectId}) or SHA-1 for ${meta.packageName} is not linked & published in Play Games Services.$shaHintEn",
             )
 
             GamesClientStatusCodes.LICENSE_CHECK_FAILED -> tr(
@@ -327,31 +364,37 @@ class PlayGamesManager {
             CommonStatusCodes.SIGN_IN_REQUIRED,
             10002 -> tr(
                 language,
-                "ورود انجام نشد (کد $statusCode). در Play Console بخش Play Games Services: شناسه بازی ($projectId)، پکیج $packageName، کلید SHA-1، ایمیل تسترها و دکمه Publish را بررسی کنید.",
-                "Sign-in failed (code $statusCode). Verify Project ID ($projectId), package $packageName, SHA-1 credential, tester list, and Publish status in Play Console.",
+                "ورود انجام نشد (کد $statusCode). در Play Console بخش Play Games Services: شناسه بازی (${meta.projectId})، پکیج ${meta.packageName}، کلید SHA-1، ایمیل تسترها و دکمه Publish را بررسی کنید.$shaHintFa",
+                "Sign-in failed (code $statusCode). Verify Project ID (${meta.projectId}), package ${meta.packageName}, SHA-1 credential, tester list, and Publish status in Play Console.$shaHintEn",
             )
 
             null -> {
-                if (taskSucceeded) {
+                if (!meta.hasPlayGamesApp && !meta.hasPlayServices) {
                     tr(
                         language,
-                        "پاسخ تأیید هویت منفی بود (isAuthenticated=false). بررسی کنید شناسه بازی ($projectId) و SHA-1 برای پکیج $packageName در Play Console -> Play Games Services ثبت و Publish شده باشد و کاربر پروفایل Play Games داشته باشد.",
-                        "Authentication returned false. Ensure Project ID ($projectId) and SHA-1 for $packageName are linked & published in Play Console -> Play Games Services and the account has a Play Games profile.",
+                        "اپلیکیشن Google Play Games یا Google Play Services روی این دستگاه فعال نیست.",
+                        "Google Play Games or Google Play Services is not available on this device.",
+                    )
+                } else if (taskSucceeded) {
+                    tr(
+                        language,
+                        "پاسخ تأیید هویت منفی بود (isAuthenticated=false). در Play Console -> Play Games Services بررسی کنید شناسه بازی (${meta.projectId}) و SHA-1 برای پکیج ${meta.packageName} ثبت و Publish شده باشد و اکانت شما پروفایل Play Games داشته باشد.$shaHintFa",
+                        "Authentication returned false. Ensure Project ID (${meta.projectId}) and SHA-1 for ${meta.packageName} are linked & published in Play Console -> Play Games Services and the Google account has a Play Games profile.$shaHintEn",
                     )
                 } else {
                     val detail = exception?.localizedMessage?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
                     tr(
                         language,
-                        "اتصال به گوگل پلی گیمز انجام نشد$detail. شناسه بازی ($projectId) و SHA-1 پکیج $packageName را در Play Console بررسی کنید.",
-                        "Could not connect to Google Play Games$detail. Verify Project ID ($projectId) and SHA-1 for $packageName in Play Console.",
+                        "اتصال به گوگل پلی گیمز انجام نشد$detail. شناسه بازی (${meta.projectId}) و SHA-1 پکیج ${meta.packageName} را در Play Console بررسی کنید.$shaHintFa",
+                        "Could not connect to Google Play Games$detail. Verify Project ID (${meta.projectId}) and SHA-1 for ${meta.packageName} in Play Console.$shaHintEn",
                     )
                 }
             }
 
             else -> tr(
                 language,
-                "اتصال به گوگل پلی گیمز انجام نشد (کد $statusCode). شناسه بازی ($projectId) و SHA-1 پکیج $packageName را در Play Console بررسی کنید.",
-                "Could not sign in to Google Play Games (code $statusCode). Verify Project ID ($projectId) and SHA-1 for $packageName in Play Console.",
+                "اتصال به گوگل پلی گیمز انجام نشد (کد $statusCode). شناسه بازی (${meta.projectId}) و SHA-1 پکیج ${meta.packageName} را در Play Console بررسی کنید.$shaHintFa",
+                "Could not sign in to Google Play Games (code $statusCode). Verify Project ID (${meta.projectId}) and SHA-1 for ${meta.packageName} in Play Console.$shaHintEn",
             )
         }
     }
@@ -391,6 +434,7 @@ class PlayGamesManager {
     ) {
         if (!_state.value.isSignedIn && !showSuccessNotice) return
         if (activity.isFinishing || activity.isDestroyed) return
+        ensureSdkInitializedOnMain(activity.applicationContext)
         runCatching {
             val client = PlayGames.getAchievementsClient(activity)
             var pushedCount = 0
@@ -441,28 +485,19 @@ class PlayGamesManager {
     ) {
         val appContext = activity.applicationContext
         scope.launch {
-            val (projectId, pkg, hasPlayGamesApp) = readMetadata(appContext)
-            if (hasPlayGamesApp) {
-                ensureSdkInitialized(appContext)
-            }
+            cachedMetadata = null
+            val meta = readMetadata(appContext)
             withContext(Dispatchers.Main) {
-                if (!hasPlayGamesApp) {
-                    _state.update {
-                        it.copy(
-                            isPlayGamesAppInstalled = false,
-                            statusMessage = buildSignInFailureMessage(
-                                exception = null,
-                                taskSucceeded = false,
-                                projectId = projectId,
-                                packageName = pkg,
-                                hasPlayGamesApp = false,
-                                language = language,
-                            ),
-                        )
-                    }
-                    return@withContext
-                }
                 if (activity.isFinishing || activity.isDestroyed) return@withContext
+                _state.update {
+                    it.copy(
+                        configuredProjectId = meta.projectId,
+                        packageName = meta.packageName,
+                        signingSha1 = meta.signingSha1,
+                        isPlayGamesAppInstalled = meta.hasPlayGamesApp,
+                    )
+                }
+                ensureSdkInitializedOnMain(appContext)
                 runCatching {
                     PlayGames.getAchievementsClient(activity)
                         .achievementsIntent
@@ -479,9 +514,7 @@ class PlayGamesManager {
                                         statusMessage = buildSignInFailureMessage(
                                             exception = exception,
                                             taskSucceeded = false,
-                                            projectId = projectId,
-                                            packageName = pkg,
-                                            hasPlayGamesApp = hasPlayGamesApp,
+                                            meta = meta,
                                             language = language,
                                         ),
                                     )

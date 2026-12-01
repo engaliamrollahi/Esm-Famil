@@ -183,6 +183,58 @@ enum class SoundEffectPack(
     CINEMA_DRUM("cinema", "کوبه‌ای حماسی", "Cinema Percussion", "طبل و سازهای کوبه‌ای سینمایی", "Bold orchestral drums & brass hits"),
 }
 
+enum class AppFontPreset(
+    val id: String,
+    val titleFa: String,
+    val titleEn: String,
+    val subtitleFa: String,
+    val subtitleEn: String,
+) {
+    VAZIRMATN("vazirmatn", "وزیرمتن", "Vazirmatn", "مدرن، خوانا و رسمی", "Modern clean Persian & Latin"),
+    LALEZAR("lalezar", "لاله‌زار", "Lalezar", "ضخیم، پرانرژی و بازی‌محور", "Bold playful display style"),
+    READEX_PRO("readex_pro", "ریدکس پرو", "Readex Pro", "هندسی، مدرن و تمیز", "Geometric modern sans-serif"),
+    RUBIK("rubik", "روبیک", "Rubik", "گرد، نرم و اسپرت", "Soft rounded arcade feel"),
+    NOTO_NASKH("noto_naskh", "نسخ فارسی", "Noto Naskh", "کلاسیک، کتابی و اصیل", "Classic bookish Persian script"),
+    AMIRI("amiri", "امیری تحریری", "Amiri", "خوشنویسی کلاسیک ایرانی", "Traditional calligraphic look"),
+    SYSTEM("system", "فونت گوشی", "System Default", "فونت پیش‌فرض سیستم‌عامل", "Device default font"),
+    CUSTOM_FILE("custom_file", "فونت دلخواه", "Custom File", "بارگذاری‌شده از فایل‌منیجر", "Imported TTF/OTF font"),
+}
+
+enum class FontScalePreset(
+    val id: String,
+    val scaleFactor: Float,
+    val titleFa: String,
+    val titleEn: String,
+) {
+    SMALL("small", 0.90f, "کوچک", "Small"),
+    NORMAL("normal", 1.00f, "عادی", "Normal"),
+    LARGE("large", 1.12f, "بزرگ", "Large"),
+    EXTRA_LARGE("extra_large", 1.24f, "خیلی بزرگ", "XL"),
+}
+
+enum class AppColorPalette(
+    val id: String,
+    val titleFa: String,
+    val titleEn: String,
+) {
+    ROYAL_PERSIAN("royal_persian", "فیروزه‌ای سلطنتی", "Royal Persian"),
+    EMERALD_JARDIN("emerald_jardin", "زمرد بهاری", "Emerald Garden"),
+    LAPIS_SAPPHIRE("lapis_sapphire", "لاجوردی شاهانه", "Royal Lapis"),
+    ROSE_SAFFRON("rose_saffron", "یاقوت و زعفران", "Ruby & Saffron"),
+    AMETHYST_NIGHT("amethyst_night", "بنفش کهکشانی", "Royal Amethyst"),
+    FOREST_OLIVE("forest_olive", "چوب و زیتون", "Warm Olivewood"),
+}
+
+enum class AppCornerStyle(
+    val id: String,
+    val titleFa: String,
+    val titleEn: String,
+) {
+    SHARP("sharp", "تیز و رسمی", "Crisp"),
+    CLASSIC("classic", "متعادل", "Classic"),
+    PILL_SOFT("pill_soft", "نرم و گرد", "Soft Pill"),
+}
+
 const val REFEREE_AUTO = "AUTO"
 const val REFEREE_SELF = "SELF"
 const val MAX_MULTIPLAYER_PLAYERS = 12
@@ -202,6 +254,18 @@ data class GameSettings(
     val language: AppLanguage = AppLanguage.PERSIAN,
     val gameVariant: GameVariant = GameVariant.CLASSIC,
     val soloRefereeChoice: String = REFEREE_AUTO,
+    val fontPreset: AppFontPreset = AppFontPreset.VAZIRMATN,
+    val customFontPath: String = "",
+    val customFontName: String = "",
+    val fontScalePreset: FontScalePreset = FontScalePreset.NORMAL,
+    val colorPalette: AppColorPalette = AppColorPalette.ROYAL_PERSIAN,
+    val cornerStyle: AppCornerStyle = AppCornerStyle.CLASSIC,
+    val musicVolume: Float = 0.35f,
+    val sfxVolume: Float = 0.85f,
+    val hapticsEnabled: Boolean = true,
+    val keepScreenOn: Boolean = true,
+    val reduceAnimations: Boolean = false,
+    val confirmBeforeStop: Boolean = false,
 )
 
 enum class PlayerAvatar(

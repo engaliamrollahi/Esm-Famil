@@ -341,6 +341,15 @@ fun AchievementsScreen(
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
+                                    if (playGamesState.signingSha1.isNotBlank()) {
+                                        Text(
+                                            text = "SHA-1: ${playGamesState.signingSha1}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -383,14 +392,26 @@ fun AchievementsScreen(
                                         .weight(1f)
                                         .testTag("play_games_signin_button"),
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.SportsEsports,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
+                                    if (playGamesState.isChecking) {
+                                        androidx.compose.material3.CircularProgressIndicator(
+                                            color = Color.White,
+                                            strokeWidth = 2.dp,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Rounded.SportsEsports,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
                                     Spacer(modifier = Modifier.size(6.dp))
                                     Text(
-                                        text = tr("اتصال به Play Games", "Connect Play Games"),
+                                        text = if (playGamesState.isChecking) {
+                                            tr("در حال اتصال...", "Connecting...")
+                                        } else {
+                                            tr("اتصال به Play Games", "Connect Play Games")
+                                        },
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )

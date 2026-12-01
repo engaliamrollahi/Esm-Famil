@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -14,6 +15,9 @@ import com.example.model.AchievementDefinition
 import com.example.model.AchievementTrackerState
 import com.example.model.AchievementsCatalog
 import com.example.model.ActiveRoundState
+import com.example.model.AppColorPalette
+import com.example.model.AppCornerStyle
+import com.example.model.AppFontPreset
 import com.example.model.AppLanguage
 import com.example.model.AppStats
 import com.example.model.BotDifficulty
@@ -22,6 +26,7 @@ import com.example.model.Category
 import com.example.model.CategoryEvaluation
 import com.example.model.DailyChallengeSubmission
 import com.example.model.DailyLeaderboardEntry
+import com.example.model.FontScalePreset
 import com.example.model.GameMode
 import com.example.model.GameSettings
 import com.example.model.GameVariant
@@ -61,6 +66,18 @@ class SettingsRepository(private val context: Context) {
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val GAME_VARIANT = stringPreferencesKey("game_variant")
         val SOLO_REFEREE_CHOICE = stringPreferencesKey("solo_referee_choice")
+        val FONT_PRESET = stringPreferencesKey("font_preset")
+        val CUSTOM_FONT_PATH = stringPreferencesKey("custom_font_path")
+        val CUSTOM_FONT_NAME = stringPreferencesKey("custom_font_name")
+        val FONT_SCALE_PRESET = stringPreferencesKey("font_scale_preset")
+        val COLOR_PALETTE = stringPreferencesKey("color_palette")
+        val CORNER_STYLE = stringPreferencesKey("corner_style")
+        val MUSIC_VOLUME = floatPreferencesKey("music_volume")
+        val SFX_VOLUME = floatPreferencesKey("sfx_volume")
+        val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
+        val REDUCE_ANIMATIONS = booleanPreferencesKey("reduce_animations")
+        val CONFIRM_BEFORE_STOP = booleanPreferencesKey("confirm_before_stop")
 
         val PLAYER_NAME = stringPreferencesKey("player_name")
         val PLAYER_AVATAR = stringPreferencesKey("player_avatar")
@@ -145,6 +162,26 @@ class SettingsRepository(private val context: Context) {
                 GameVariant.entries.find { it.id == id || it.name == id }
             } ?: GameVariant.CLASSIC,
             soloRefereeChoice = prefs[Keys.SOLO_REFEREE_CHOICE]?.takeIf { it.isNotBlank() } ?: com.example.model.REFEREE_AUTO,
+            fontPreset = prefs[Keys.FONT_PRESET]?.let { id ->
+                AppFontPreset.entries.find { it.id == id || it.name == id }
+            } ?: AppFontPreset.VAZIRMATN,
+            customFontPath = prefs[Keys.CUSTOM_FONT_PATH] ?: "",
+            customFontName = prefs[Keys.CUSTOM_FONT_NAME] ?: "",
+            fontScalePreset = prefs[Keys.FONT_SCALE_PRESET]?.let { id ->
+                FontScalePreset.entries.find { it.id == id || it.name == id }
+            } ?: FontScalePreset.NORMAL,
+            colorPalette = prefs[Keys.COLOR_PALETTE]?.let { id ->
+                AppColorPalette.entries.find { it.id == id || it.name == id }
+            } ?: AppColorPalette.ROYAL_PERSIAN,
+            cornerStyle = prefs[Keys.CORNER_STYLE]?.let { id ->
+                AppCornerStyle.entries.find { it.id == id || it.name == id }
+            } ?: AppCornerStyle.CLASSIC,
+            musicVolume = (prefs[Keys.MUSIC_VOLUME] ?: 0.35f).coerceIn(0f, 1f),
+            sfxVolume = (prefs[Keys.SFX_VOLUME] ?: 0.85f).coerceIn(0f, 1f),
+            hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
+            keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: true,
+            reduceAnimations = prefs[Keys.REDUCE_ANIMATIONS] ?: false,
+            confirmBeforeStop = prefs[Keys.CONFIRM_BEFORE_STOP] ?: false,
         )
     }
 
@@ -265,6 +302,26 @@ class SettingsRepository(private val context: Context) {
                     GameVariant.entries.find { it.id == id || it.name == id }
                 } ?: GameVariant.CLASSIC,
                 soloRefereeChoice = prefs[Keys.SOLO_REFEREE_CHOICE]?.takeIf { it.isNotBlank() } ?: com.example.model.REFEREE_AUTO,
+                fontPreset = prefs[Keys.FONT_PRESET]?.let { id ->
+                    AppFontPreset.entries.find { it.id == id || it.name == id }
+                } ?: AppFontPreset.VAZIRMATN,
+                customFontPath = prefs[Keys.CUSTOM_FONT_PATH] ?: "",
+                customFontName = prefs[Keys.CUSTOM_FONT_NAME] ?: "",
+                fontScalePreset = prefs[Keys.FONT_SCALE_PRESET]?.let { id ->
+                    FontScalePreset.entries.find { it.id == id || it.name == id }
+                } ?: FontScalePreset.NORMAL,
+                colorPalette = prefs[Keys.COLOR_PALETTE]?.let { id ->
+                    AppColorPalette.entries.find { it.id == id || it.name == id }
+                } ?: AppColorPalette.ROYAL_PERSIAN,
+                cornerStyle = prefs[Keys.CORNER_STYLE]?.let { id ->
+                    AppCornerStyle.entries.find { it.id == id || it.name == id }
+                } ?: AppCornerStyle.CLASSIC,
+                musicVolume = (prefs[Keys.MUSIC_VOLUME] ?: 0.35f).coerceIn(0f, 1f),
+                sfxVolume = (prefs[Keys.SFX_VOLUME] ?: 0.85f).coerceIn(0f, 1f),
+                hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
+                keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: true,
+                reduceAnimations = prefs[Keys.REDUCE_ANIMATIONS] ?: false,
+                confirmBeforeStop = prefs[Keys.CONFIRM_BEFORE_STOP] ?: false,
             )
 
             val updated = transform(current)
@@ -282,6 +339,18 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.APP_LANGUAGE] = updated.language.code
             prefs[Keys.GAME_VARIANT] = updated.gameVariant.id
             prefs[Keys.SOLO_REFEREE_CHOICE] = updated.soloRefereeChoice
+            prefs[Keys.FONT_PRESET] = updated.fontPreset.id
+            prefs[Keys.CUSTOM_FONT_PATH] = updated.customFontPath
+            prefs[Keys.CUSTOM_FONT_NAME] = updated.customFontName
+            prefs[Keys.FONT_SCALE_PRESET] = updated.fontScalePreset.id
+            prefs[Keys.COLOR_PALETTE] = updated.colorPalette.id
+            prefs[Keys.CORNER_STYLE] = updated.cornerStyle.id
+            prefs[Keys.MUSIC_VOLUME] = updated.musicVolume.coerceIn(0f, 1f)
+            prefs[Keys.SFX_VOLUME] = updated.sfxVolume.coerceIn(0f, 1f)
+            prefs[Keys.HAPTICS_ENABLED] = updated.hapticsEnabled
+            prefs[Keys.KEEP_SCREEN_ON] = updated.keepScreenOn
+            prefs[Keys.REDUCE_ANIMATIONS] = updated.reduceAnimations
+            prefs[Keys.CONFIRM_BEFORE_STOP] = updated.confirmBeforeStop
         }
     }
 
@@ -317,11 +386,16 @@ class SettingsRepository(private val context: Context) {
     ) {
         context.dataStore.edit { prefs ->
             prefs[Keys.GOOGLE_UID] = uid
-            prefs[Keys.GOOGLE_EMAIL] = email
-            prefs[Keys.GOOGLE_PHOTO_URL] = photoUrl
+            if (email.isNotBlank()) {
+                prefs[Keys.GOOGLE_EMAIL] = email.trim()
+            }
+            if (photoUrl.isNotBlank()) {
+                prefs[Keys.GOOGLE_PHOTO_URL] = photoUrl.trim()
+            }
             val currentName = prefs[Keys.PLAYER_NAME]?.trim().orEmpty()
-            if (displayName.isNotBlank() && (currentName.isEmpty() || currentName == "بازیکن" || currentName == "Player")) {
-                prefs[Keys.PLAYER_NAME] = displayName.trim().take(40)
+            val candidateName = displayName.trim().take(40)
+            if (candidateName.isNotBlank() && (currentName.isEmpty() || currentName == "بازیکن" || currentName == "Player")) {
+                prefs[Keys.PLAYER_NAME] = candidateName
             }
         }
     }
@@ -334,10 +408,15 @@ class SettingsRepository(private val context: Context) {
     ) {
         context.dataStore.edit { prefs ->
             prefs[Keys.GOOGLE_UID] = uid
-            prefs[Keys.GOOGLE_EMAIL] = email
-            prefs[Keys.GOOGLE_PHOTO_URL] = photoUrl
-            if (displayName.isNotBlank()) {
-                prefs[Keys.PLAYER_NAME] = displayName.trim().take(40)
+            if (email.isNotBlank()) {
+                prefs[Keys.GOOGLE_EMAIL] = email.trim()
+            }
+            if (photoUrl.isNotBlank()) {
+                prefs[Keys.GOOGLE_PHOTO_URL] = photoUrl.trim()
+            }
+            val candidateName = displayName.trim().take(40)
+            if (candidateName.isNotBlank()) {
+                prefs[Keys.PLAYER_NAME] = candidateName
             }
         }
     }

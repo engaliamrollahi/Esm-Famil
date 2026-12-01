@@ -8,11 +8,13 @@ import com.example.model.CategoryEvaluation
 import com.example.model.GameVariant
 import com.example.ui.localization.title
 import com.google.firebase.Firebase
+import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.generationConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
@@ -20,7 +22,8 @@ import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
 private const val TAG = "GeminiAiRepository"
-private const val GEMINI_MODEL_NAME = "gemini-3.8-flash"
+private const val GEMINI_PRIMARY_MODEL = "gemini-3.8-flash"
+private const val GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite"
 private const val GEMINI_TIMEOUT_MS = 60_000L
 
 data class GeminiWordSuggestion(
@@ -119,30 +122,109 @@ class GeminiAiRepository {
         )
     }
 
-    private val wordFinderModel by lazy {
+    private val wordFinderPrimaryModel by lazy {
+        createJsonModel(GEMINI_PRIMARY_MODEL, wordFinderSchema)
+    }
+
+    private val wordFinderFallbackModel by lazy {
+        createJsonModel(GEMINI_FALLBACK_MODEL, wordFinderSchema)
+    }
+
+    private val judgePrimaryModel by lazy {
+        createJsonModel(GEMINI_PRIMARY_MODEL, judgeSchema)
+    }
+
+    private val judgeFallbackModel by lazy {
+        createJsonModel(GEMINI_FALLBACK_MODEL, judgeSchema)
+    }
+
+    private val coachStreamPrimaryModel by lazy {
+        Firebase.ai.generativeModel(modelName = GEMINI_PRIMARY_MODEL)
+    }
+
+    private val coachStreamFallbackModel by lazy {
+        Firebase.ai.generativeModel(modelName = GEMINI_FALLBACK_MODEL)
+    }
+
+    private fun createJsonModel(modelName: String, schema: Schema): GenerativeModel {
         val config = generationConfig {
             responseMimeType = "application/json"
-            responseSchema = wordFinderSchema
+            responseSchema = schema
         }
-        Firebase.ai.generativeModel(
-            modelName = GEMINI_MODEL_NAME,
+        return Firebase.ai.generativeModel(
+            modelName = modelName,
             generationConfig = config,
         )
     }
 
-    private val judgeModel by lazy {
-        val config = generationConfig {
-            responseMimeType = "application/json"
-            responseSchema = judgeSchema
-        }
-        Firebase.ai.generativeModel(
-            modelName = GEMINI_MODEL_NAME,
-            generationConfig = config,
-        )
+    private fun isTransientDemandError(error: Throwable): Boolean {
+        val msg = generateSequence(error) { it.cause }
+            .mapNotNull { it.message }
+            .joinToString(" ")
+            .lowercase()
+        val typeName = error::class.java.simpleName.lowercase()
+        return "high demand" in msg ||
+            "overloaded" in msg ||
+            "unavailable" in msg ||
+            "resource_exhausted" in msg ||
+            "try again later" in msg ||
+            "spikes in demand" in msg ||
+            "503" in msg ||
+            "429" in msg ||
+            "serviceunavailable" in typeName ||
+            "quotaexceeded" in typeName
     }
 
-    private val coachStreamModel by lazy {
-        Firebase.ai.generativeModel(modelName = GEMINI_MODEL_NAME)
+    private suspend fun <T> executeWithHighDemandFallback(
+        operationName: String,
+        primaryCall: suspend () -> T,
+        fallbackCall: suspend () -> T,
+    ): T {
+        return try {
+            primaryCall()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (primaryError: Exception) {
+            if (!isTransientDemandError(primaryError)) {
+                throw primaryError
+            }
+            Log.w(TAG, "$operationName hit demand spike on $GEMINI_PRIMARY_MODEL; failing over to $GEMINI_FALLBACK_MODEL", primaryError)
+            delay(450L)
+            try {
+                fallbackCall()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (fallbackError: Exception) {
+                if (!isTransientDemandError(fallbackError)) {
+                    throw fallbackError
+                }
+                Log.w(TAG, "$operationName retrying $GEMINI_FALLBACK_MODEL after transient error", fallbackError)
+                delay(1_200L)
+                fallbackCall()
+            }
+        }
+    }
+
+    private fun formatFriendlyError(error: Throwable, language: AppLanguage): IllegalStateException {
+        if (isTransientDemandError(error)) {
+            return IllegalStateException(
+                if (language == AppLanguage.PERSIAN) {
+                    "سرور هوش مصنوعی Gemini هم‌اکنون بسیار شلوغ است. چند لحظه صبر کرده و «تلاش مجدد» را بزنید."
+                } else {
+                    "Gemini servers are temporarily experiencing high demand. Please tap Retry in a moment."
+                },
+                error,
+            )
+        }
+        val raw = error.localizedMessage?.takeIf { it.isNotBlank() }
+        return IllegalStateException(
+            raw ?: if (language == AppLanguage.PERSIAN) {
+                "خطا در برقراری ارتباط با Gemini. اتصال اینترنت را بررسی کنید."
+            } else {
+                "Failed to connect to Gemini. Please check your connection."
+            },
+            error,
+        )
     }
 
     suspend fun suggestWords(
@@ -189,7 +271,11 @@ class GeminiAiRepository {
 
         return try {
             val response = withTimeout(GEMINI_TIMEOUT_MS) {
-                wordFinderModel.generateContent(prompt)
+                executeWithHighDemandFallback(
+                    operationName = "suggestWords",
+                    primaryCall = { wordFinderPrimaryModel.generateContent(prompt) },
+                    fallbackCall = { wordFinderFallbackModel.generateContent(prompt) },
+                )
             }
             val jsonString = response.text
             if (jsonString.isNullOrBlank()) {
@@ -245,7 +331,7 @@ class GeminiAiRepository {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Gemini word suggestion failed", e)
-            Result.failure(e)
+            Result.failure(formatFriendlyError(e, language))
         }
     }
 
@@ -270,11 +356,28 @@ class GeminiAiRepository {
 
         val accumulated = StringBuilder()
         withTimeout(GEMINI_TIMEOUT_MS) {
-            coachStreamModel.generateContentStream(prompt).collect { chunk ->
-                val text = chunk.text.orEmpty()
-                if (text.isNotEmpty()) {
-                    accumulated.append(text)
-                    emit(accumulated.toString())
+            try {
+                coachStreamPrimaryModel.generateContentStream(prompt).collect { chunk ->
+                    val text = chunk.text.orEmpty()
+                    if (text.isNotEmpty()) {
+                        accumulated.append(text)
+                        emit(accumulated.toString())
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (primaryErr: Exception) {
+                if (accumulated.isNotEmpty() || !isTransientDemandError(primaryErr)) {
+                    throw primaryErr
+                }
+                Log.w(TAG, "streamLetterCoach hit demand spike on $GEMINI_PRIMARY_MODEL; falling back to $GEMINI_FALLBACK_MODEL", primaryErr)
+                delay(450L)
+                coachStreamFallbackModel.generateContentStream(prompt).collect { chunk ->
+                    val text = chunk.text.orEmpty()
+                    if (text.isNotEmpty()) {
+                        accumulated.append(text)
+                        emit(accumulated.toString())
+                    }
                 }
             }
         }
@@ -286,7 +389,7 @@ class GeminiAiRepository {
             throw err
         }
         Log.e(TAG, "Gemini streaming failed", err)
-        throw err
+        throw formatFriendlyError(err, language)
     }
 
     suspend fun judgeRoundAnswers(
@@ -340,7 +443,11 @@ class GeminiAiRepository {
 
         return try {
             val response = withTimeout(GEMINI_TIMEOUT_MS) {
-                judgeModel.generateContent(prompt)
+                executeWithHighDemandFallback(
+                    operationName = "judgeRoundAnswers",
+                    primaryCall = { judgePrimaryModel.generateContent(prompt) },
+                    fallbackCall = { judgeFallbackModel.generateContent(prompt) },
+                )
             }
             val jsonString = response.text
             if (jsonString.isNullOrBlank()) {
@@ -395,7 +502,7 @@ class GeminiAiRepository {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Gemini judging failed", e)
-            Result.failure(e)
+            Result.failure(formatFriendlyError(e, language))
         }
     }
 }

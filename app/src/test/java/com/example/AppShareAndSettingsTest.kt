@@ -140,6 +140,66 @@ class AppShareAndSettingsTest {
         }
     }
 
+    @Test
+    fun `settingsScreen category filters expand appearance and custom file manager font controls`() {
+        var selectedPalette = com.example.model.AppColorPalette.ROYAL_PERSIAN
+        var selectedFont = com.example.model.AppFontPreset.VAZIRMATN
+        composeRule.setContent {
+            EsmFamilTheme(language = AppLanguage.PERSIAN) {
+                SettingsScreen(
+                    settings = GameSettings(language = AppLanguage.PERSIAN),
+                    stats = AppStats(),
+                    onSetSoundEnabled = {},
+                    onSetThemeMode = {},
+                    onSetColorPalette = { selectedPalette = it },
+                    onSetFontPreset = { selectedFont = it },
+                    onSetTimerSeconds = {},
+                    onSetBotDifficulty = {},
+                    onResetStats = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Initially in ALL filter, accordion cards stay collapsed to prevent scroll overload
+        composeRule.onNodeWithTag("settings_filter_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_font_pick_file_button").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_palette_emerald_jardin").assertDoesNotExist()
+
+        // Switch to Appearance & Font filter -> expands Appearance and Typography cards automatically
+        composeRule.onNodeWithTag("settings_filter_appearance").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("settings_palette_emerald_jardin").performScrollTo().assertIsDisplayed().performClick()
+        assertTrue(selectedPalette == com.example.model.AppColorPalette.EMERALD_JARDIN)
+
+        composeRule.onNodeWithTag("settings_font_lalezar").performScrollTo().assertIsDisplayed().performClick()
+        assertTrue(selectedFont == com.example.model.AppFontPreset.LALEZAR)
+
+        composeRule.onNodeWithTag("settings_font_pick_file_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_font_scale_large").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `customFontManager validates TTF and OTF binary signatures and rejects non-font files`() {
+        val validTtf = File.createTempFile("valid_ttf", ".ttf")
+        val validOtf = File.createTempFile("valid_otf", ".otf")
+        val invalidFile = File.createTempFile("bad_font", ".txt")
+        try {
+            validTtf.writeBytes(byteArrayOf(0x00, 0x01, 0x00, 0x00, 0x00, 0x0F))
+            validOtf.writeBytes("OTTO\u0000\u000C".toByteArray(Charsets.US_ASCII))
+            invalidFile.writeBytes("PK\u0003\u0004not-a-font".toByteArray(Charsets.US_ASCII))
+
+            assertTrue(com.example.data.CustomFontManager.hasValidFontSignature(validTtf))
+            assertTrue(com.example.data.CustomFontManager.hasValidFontSignature(validOtf))
+            assertTrue(!com.example.data.CustomFontManager.hasValidFontSignature(invalidFile))
+        } finally {
+            validTtf.delete()
+            validOtf.delete()
+            invalidFile.delete()
+        }
+    }
+
     private fun readZipEntryNames(bytes: ByteArray): Set<String> {
         val names = mutableSetOf<String>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->

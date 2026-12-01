@@ -97,6 +97,8 @@ class LifecycleAndBinderSafetyTest {
         // Expand Changelog dropdown
         composeRule.onNodeWithTag("about_changelog_toggle").performScrollTo().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("changelog_v27").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("changelog_v26").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("changelog_v25").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("changelog_v24").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("changelog_v23").performScrollTo().assertIsDisplayed()

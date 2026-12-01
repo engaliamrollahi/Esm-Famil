@@ -3,9 +3,13 @@ package com.example.ui.localization
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.example.model.AppColorPalette
+import com.example.model.AppCornerStyle
+import com.example.model.AppFontPreset
 import com.example.model.AppLanguage
 import com.example.model.BotDifficulty
 import com.example.model.Category
+import com.example.model.FontScalePreset
 import com.example.model.GameMode
 import com.example.model.GameVariant
 import com.example.model.HonorBadge
@@ -266,3 +270,9 @@ fun SoundEffectPack.description(language: AppLanguage): String = tr(language, de
 fun GameVariant.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
 fun GameVariant.subtitle(language: AppLanguage): String = tr(language, subtitleFa, subtitleEn)
 fun GameVariant.badge(language: AppLanguage): String = tr(language, badgeFa, badgeEn)
+
+fun AppFontPreset.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
+fun AppFontPreset.subtitle(language: AppLanguage): String = tr(language, subtitleFa, subtitleEn)
+fun FontScalePreset.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
+fun AppColorPalette.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
+fun AppCornerStyle.title(language: AppLanguage): String = tr(language, titleFa, titleEn)

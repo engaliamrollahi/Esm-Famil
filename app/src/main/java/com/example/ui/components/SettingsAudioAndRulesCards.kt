@@ -1,0 +1,776 @@
+package com.example.ui.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.BrightnessHigh
+import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.model.AppLanguage
+import com.example.model.BotDifficulty
+import com.example.model.GameSettings
+import com.example.model.LetterPickMode
+import com.example.model.MusicGenre
+import com.example.model.MusicTrack
+import com.example.model.PERSIAN_ALPHABET
+import com.example.model.SoundEffectPack
+import com.example.model.TIMER_OPTIONS_SECONDS
+import com.example.ui.localization.description
+import com.example.ui.localization.formatDuration
+import com.example.ui.localization.formatNum
+import com.example.ui.localization.title
+import com.example.ui.localization.tr
+import com.example.ui.theme.AmirzaWoodInk
+import com.example.ui.theme.AmirzaWoodLip
+import com.example.ui.theme.AmirzaWoodTop
+import com.example.ui.theme.EmeraldPlay
+import com.example.ui.theme.LapisBlue
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AudioAndHapticsCard(
+    settings: GameSettings,
+    language: AppLanguage,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onSetMusicEnabled: (Boolean) -> Unit,
+    onSetMusicVolume: (Float) -> Unit,
+    onSetMusicTrack: (MusicTrack) -> Unit,
+    onSetSoundEnabled: (Boolean) -> Unit,
+    onSetSfxVolume: (Float) -> Unit,
+    onSetSoundEffectPack: (SoundEffectPack) -> Unit,
+    onSetHapticsEnabled: (Boolean) -> Unit,
+    onTestSoundTap: () -> Unit,
+    onTestSoundTick: () -> Unit,
+    onTestSoundStart: () -> Unit,
+    onTestSoundStop: () -> Unit,
+    onTestSoundVictory: () -> Unit,
+    onTestSoundDefeat: () -> Unit,
+) {
+    var selectedGenre by remember { mutableStateOf<MusicGenre?>(null) }
+
+    val musicSummary = if (settings.musicEnabled) settings.musicTrack.title(language) else tr(language, "موزیک خاموش", "Music off")
+    val sfxSummary = if (settings.soundEnabled) settings.soundEffectPack.title(language) else tr(language, "افکت بی‌صدا", "SFX muted")
+
+    SettingsAccordionCard(
+        title = tr(language, "موسیقی، افکت صوتی و لرزش", "Music, Sound Effects & Haptics"),
+        summary = "$musicSummary • $sfxSummary",
+        icon = Icons.Rounded.LibraryMusic,
+        accentColor = LapisBlue,
+        expanded = expanded,
+        onToggle = onToggle,
+        toggleTestTag = "settings_audio_toggle",
+        cardTestTag = "settings_audio_card",
+    ) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+        // Music Toggle & Volume Slider
+        SettingsSwitchRow(
+            icon = Icons.Rounded.MusicNote,
+            title = tr(language, "آهنگ پس‌زمینه", "Background Music"),
+            subtitle = if (settings.musicEnabled) {
+                tr(language, "فعال • ${settings.musicTrack.title(language)}", "On • ${settings.musicTrack.title(language)}")
+            } else {
+                tr(language, "موسیقی پس‌زمینه خاموش است", "Background music muted")
+            },
+            checked = settings.musicEnabled,
+            onCheckedChange = onSetMusicEnabled,
+            switchTestTag = "settings_music_switch",
+        )
+
+        AnimatedVisibility(visible = settings.musicEnabled) {
+            val visibleTracks = remember(selectedGenre) {
+                if (selectedGenre == null) MusicTrack.entries else MusicTrack.entries.filter { it.genre == selectedGenre }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = tr(language, "بلندی صدای موزیک", "Music Volume"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "${formatNum((settings.musicVolume * 100f).roundToInt())}${tr(language, "٪", "%")}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Slider(
+                    value = settings.musicVolume,
+                    onValueChange = onSetMusicVolume,
+                    valueRange = 0.05f..1.0f,
+                    modifier = Modifier.testTag("settings_music_volume_slider"),
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    FilterChip(
+                        selected = selectedGenre == null,
+                        onClick = { selectedGenre = null },
+                        label = { Text(tr(language, "همه (${formatNum(MusicTrack.entries.size)})", "All (${MusicTrack.entries.size})")) },
+                        modifier = Modifier.testTag("music_genre_all"),
+                    )
+                    MusicGenre.entries.forEach { genre ->
+                        FilterChip(
+                            selected = selectedGenre == genre,
+                            onClick = { selectedGenre = if (selectedGenre == genre) null else genre },
+                            label = { Text(genre.title(language)) },
+                            modifier = Modifier.testTag("music_genre_${genre.name.lowercase()}"),
+                        )
+                    }
+                }
+
+                // Bounded inner list prevents huge Settings vertical bloat
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .heightIn(max = 240.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(8.dp),
+                    ) {
+                        visibleTracks.forEach { track ->
+                            val selected = settings.musicTrack == track
+                            Surface(
+                                onClick = { onSetMusicTrack(track) },
+                                shape = MaterialTheme.shapes.small,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                },
+                                border = BorderStroke(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("music_track_${track.id}"),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = track.title(language),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            text = "${track.genre.title(language)} • ${track.description(language)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.PlayArrow,
+                                        contentDescription = null,
+                                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+        // Sound Effects Toggle & Volume Slider
+        SettingsSwitchRow(
+            icon = Icons.AutoMirrored.Rounded.VolumeUp,
+            title = tr(language, "افکت‌های صوتی", "Game Sound Effects"),
+            subtitle = if (settings.soundEnabled) {
+                settings.soundEffectPack.title(language)
+            } else {
+                tr(language, "افکت‌های صوتی بی‌صدا هستند", "All sound effects muted")
+            },
+            checked = settings.soundEnabled,
+            onCheckedChange = onSetSoundEnabled,
+            switchTestTag = "settings_sound_switch",
+        )
+
+        AnimatedVisibility(visible = settings.soundEnabled) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = tr(language, "بلندی افکت‌های صوتی", "SFX Volume"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "${formatNum((settings.sfxVolume * 100f).roundToInt())}${tr(language, "٪", "%")}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Slider(
+                    value = settings.sfxVolume,
+                    onValueChange = onSetSfxVolume,
+                    valueRange = 0.05f..1.0f,
+                    modifier = Modifier.testTag("settings_sfx_volume_slider"),
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.GraphicEq,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = tr(language, "بسته افکت‌های صوتی:", "Sound Effect Style:"),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SoundEffectPack.entries.forEach { pack ->
+                        FilterChip(
+                            selected = settings.soundEffectPack == pack,
+                            onClick = { onSetSoundEffectPack(pack) },
+                            label = { Text(pack.title(language), style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.testTag("sfx_pack_${pack.id}"),
+                        )
+                    }
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SfxPreviewChip(label = tr(language, "کلیک", "Tap"), onClick = onTestSoundTap)
+                    SfxPreviewChip(label = tr(language, "تایمر", "Tick"), onClick = onTestSoundTick)
+                    SfxPreviewChip(label = tr(language, "شروع", "Start"), onClick = onTestSoundStart)
+                    SfxPreviewChip(label = tr(language, "توقف", "Stop"), onClick = onTestSoundStop)
+                    SfxPreviewChip(label = tr(language, "برد", "Win"), onClick = onTestSoundVictory)
+                    SfxPreviewChip(label = tr(language, "باخت", "Lose"), onClick = onTestSoundDefeat)
+                }
+            }
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+        // Haptic Feedback Toggle
+        SettingsSwitchRow(
+            icon = Icons.Rounded.Vibration,
+            title = tr(language, "بازخورد لمسی (ویبره دکمه‌ها)", "Haptic Touch Feedback"),
+            subtitle = tr(language, "لرزش ملایم هنگام توقف دور و کنش‌های مهم", "Subtle vibration on STOP button and actions"),
+            checked = settings.hapticsEnabled,
+            onCheckedChange = onSetHapticsEnabled,
+            switchTestTag = "settings_haptics_switch",
+        )
+    }
+}
+
+@Composable
+fun LanguageAndBehaviorCard(
+    settings: GameSettings,
+    language: AppLanguage,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onSetLanguage: (AppLanguage) -> Unit,
+    onSetKeepScreenOn: (Boolean) -> Unit,
+    onSetConfirmBeforeStop: (Boolean) -> Unit,
+    onSetReduceAnimations: (Boolean) -> Unit,
+) {
+    val summary = "${settings.language.nativeTitle} • " +
+        if (settings.keepScreenOn) tr(language, "صفحه روشن در بازی", "Awake in match") else tr(language, "قفل عادی صفحه", "Normal screen timeout")
+
+    SettingsAccordionCard(
+        title = tr(language, "زبان و رفتار هوشمند برنامه", "Language & App Behavior"),
+        summary = summary,
+        icon = Icons.Rounded.Translate,
+        accentColor = EmeraldPlay,
+        expanded = expanded,
+        onToggle = onToggle,
+        toggleTestTag = "settings_behavior_toggle",
+        cardTestTag = "settings_behavior_card",
+    ) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = tr(language, "زبان برنامه / App Language:", "App Language / زبان برنامه:"),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AppLanguage.entries.forEach { option ->
+                    FilterChip(
+                        selected = settings.language == option,
+                        onClick = { onSetLanguage(option) },
+                        label = { Text(option.nativeTitle) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("settings_lang_${option.code}"),
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+        SettingsSwitchRow(
+            icon = Icons.Rounded.BrightnessHigh,
+            title = tr(language, "روشن ماندن صفحه هنگام بازی", "Keep Screen Awake During Match"),
+            subtitle = tr(language, "جلوگیری از خاموش شدن صفحه حین تایپ کلمات", "Prevents screen dimming while writing answers"),
+            checked = settings.keepScreenOn,
+            onCheckedChange = onSetKeepScreenOn,
+            switchTestTag = "settings_keep_screen_switch",
+        )
+
+        SettingsSwitchRow(
+            icon = Icons.Rounded.Flag,
+            title = tr(language, "تایید قبل از زدن استاپ", "Confirm Before Stop"),
+            subtitle = tr(language, "نمایش سوال تایید اگر همه بخش‌ها پر نشده باشند", "Ask confirmation if categories are still empty"),
+            checked = settings.confirmBeforeStop,
+            onCheckedChange = onSetConfirmBeforeStop,
+            switchTestTag = "settings_confirm_stop_switch",
+        )
+
+        SettingsSwitchRow(
+            icon = Icons.Rounded.Animation,
+            title = tr(language, "کاهش انیمیشن‌ها (حالت آرام)", "Reduce Motion & Confetti"),
+            subtitle = tr(language, "مناسب برای تمرکز بیشتر و صرفه‌جویی در باتری", "Minimal motion effects and battery-friendly UI"),
+            checked = settings.reduceAnimations,
+            onCheckedChange = onSetReduceAnimations,
+            switchTestTag = "settings_reduce_animations_switch",
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun GameplayRulesCard(
+    settings: GameSettings,
+    language: AppLanguage,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onSetTimerSeconds: (Int) -> Unit,
+    onSetBotDifficulty: (BotDifficulty) -> Unit,
+    onSetLetterPickMode: (LetterPickMode) -> Unit,
+    onSetRoundsCount: (Int) -> Unit,
+    onToggleLetter: (String) -> Unit,
+    onSetManualLetter: (String) -> Unit,
+    onSelectAllLetters: () -> Unit,
+    onSelectPopularLetters: () -> Unit,
+) {
+    val summary = "${formatDuration(settings.timerSeconds, language)} • " +
+        tr(language, "${formatNum(settings.roundsCount)} دور", "${settings.roundsCount}R") + " • " +
+        settings.botDifficulty.title(language) + " • " +
+        tr(language, "${formatNum(settings.selectedLetters.size)} حرف", "${settings.selectedLetters.size} letters")
+
+    SettingsAccordionCard(
+        title = tr(language, "قوانین مسابقه و حروف الفبا", "Match Rules & Persian Letters"),
+        summary = summary,
+        icon = Icons.Rounded.Tune,
+        accentColor = MaterialTheme.colorScheme.tertiary,
+        expanded = expanded,
+        onToggle = onToggle,
+        toggleTestTag = "settings_rules_toggle",
+        cardTestTag = "settings_rules_card",
+    ) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = tr(language, "زمان پاسخگویی:", "Round Timer:"),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                TIMER_OPTIONS_SECONDS.forEach { sec ->
+                    FilterChip(
+                        selected = settings.timerSeconds == sec,
+                        onClick = { onSetTimerSeconds(sec) },
+                        label = { Text(formatDuration(sec, language)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                        modifier = Modifier.testTag("timer_chip_$sec"),
+                    )
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = tr(language, "سطح حریف هوشمند:", "AI Bot Difficulty:"),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                BotDifficulty.entries.forEach { diff ->
+                    FilterChip(
+                        selected = settings.botDifficulty == diff,
+                        onClick = { onSetBotDifficulty(diff) },
+                        label = { Text(diff.title(language)) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Text(
+                text = settings.botDifficulty.description(language),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = tr(language, "نحوه انتخاب حرف و تعداد دور:", "Letter Mode & Rounds:"),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LetterPickMode.entries.forEach { mode ->
+                    val selected = settings.letterPickMode == mode
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onSetLetterPickMode(mode) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = if (mode == LetterPickMode.RANDOM_FROM_SELECTED) Icons.Rounded.Casino else Icons.Rounded.TouchApp,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = mode.title(language),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = settings.letterPickMode == LetterPickMode.RANDOM_FROM_SELECTED) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = tr(language, "تعداد دور مسابقه:", "Match Rounds:"),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(1, 3, 5).forEach { count ->
+                            FilterChip(
+                                selected = settings.roundsCount == count,
+                                onClick = { onSetRoundsCount(count) },
+                                label = {
+                                    Text(
+                                        tr(
+                                            language,
+                                            "${formatNum(count)} دور",
+                                            "$count ${if (count == 1) "Round" else "Rounds"}",
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val titleText = if (settings.letterPickMode == LetterPickMode.RANDOM_FROM_SELECTED) {
+                    tr(
+                        language,
+                        "حروف مجاز الفبا (${formatNum(settings.selectedLetters.size)}):",
+                        "Allowed Letters (${settings.selectedLetters.size}):",
+                    )
+                } else {
+                    tr(
+                        language,
+                        "حرف دستی انتخابی: «${settings.manualLetter}»",
+                        "Manual Letter: «${settings.manualLetter}»",
+                    )
+                }
+                Text(
+                    text = titleText,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (settings.letterPickMode == LetterPickMode.RANDOM_FROM_SELECTED) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton(onClick = onSelectPopularLetters) {
+                            Text(tr(language, "پرکاربرد", "Popular"), style = MaterialTheme.typography.labelSmall)
+                        }
+                        TextButton(onClick = onSelectAllLetters) {
+                            Text(tr(language, "همه", "All"), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+
+            val rows = remember { PERSIAN_ALPHABET.chunked(8) }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                rows.forEach { rowLetters ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        rowLetters.forEach { letter ->
+                            val isSelected = if (settings.letterPickMode == LetterPickMode.RANDOM_FROM_SELECTED) {
+                                letter in settings.selectedLetters
+                            } else {
+                                letter == settings.manualLetter
+                            }
+                            SettingsAlphabetCell(
+                                letter = letter,
+                                selected = isSelected,
+                                onClick = {
+                                    if (settings.letterPickMode == LetterPickMode.RANDOM_FROM_SELECTED) {
+                                        onToggleLetter(letter)
+                                    } else {
+                                        onSetManualLetter(letter)
+                                    }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("letter_cell_$letter"),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    switchTestTag: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.testTag(switchTestTag),
+        )
+    }
+}
+
+@Composable
+private fun SfxPreviewChip(
+    label: String,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    OutlinedButton(
+        onClick = onClick,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(12.dp),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+        modifier = Modifier.bouncyPressScale(interaction, pressedScale = 0.92f),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.MusicNote,
+            contentDescription = null,
+            modifier = Modifier.size(15.dp),
+        )
+        Text(
+            text = " $label",
+            style = MaterialTheme.typography.labelMedium,
+        )
+    }
+}
+
+@Composable
+private fun SettingsAlphabetCell(
+    letter: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember(letter) { MutableInteractionSource() }
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1.05f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "alpha_scale_$letter",
+    )
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) AmirzaWoodTop else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+        animationSpec = tween(180),
+        label = "alpha_bg_$letter",
+    )
+    Surface(
+        onClick = onClick,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(11.dp),
+        color = bgColor,
+        border = BorderStroke(
+            width = if (selected) 1.8.dp else 1.dp,
+            color = if (selected) AmirzaWoodLip else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+        ),
+        shadowElevation = if (selected) 3.dp else 0.dp,
+        modifier = modifier
+            .height(44.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .bouncyPressScale(interaction, pressedScale = 0.88f),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = letter,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (selected) AmirzaWoodInk else MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}

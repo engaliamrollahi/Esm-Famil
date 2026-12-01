@@ -327,23 +327,51 @@ fun GeminiWordFinderCard(
                                 .fillMaxWidth()
                                 .testTag("gemini_word_finder_error"),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.padding(10.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ErrorOutline,
-                                    contentDescription = null,
-                                    tint = ScoreZeroRed,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Text(
-                                    text = state.message,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ScoreZeroRed,
-                                    modifier = Modifier.weight(1f),
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ErrorOutline,
+                                        contentDescription = null,
+                                        tint = ScoreZeroRed,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = state.message,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ScoreZeroRed,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = onSuggestWords,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, ScoreZeroRed.copy(alpha = 0.55f)),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .align(Alignment.End)
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("gemini_word_finder_retry"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = null,
+                                        tint = ScoreZeroRed,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = tr("تلاش مجدد", "Retry"),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ScoreZeroRed,
+                                    )
+                                }
                             }
                         }
                     }

@@ -7,97 +7,132 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.CustomFontManager
+import com.example.model.AppFontPreset
 
-val VazirmatnFontFamily = FontFamily(
-    Font(R.font.vazirmatn, FontWeight.Normal),
-    Font(R.font.vazirmatn, FontWeight.Medium),
-    Font(R.font.vazirmatn, FontWeight.SemiBold),
-    Font(R.font.vazirmatn, FontWeight.Bold),
+private fun singleFileFontFamily(resId: Int): FontFamily = FontFamily(
+    Font(resId, FontWeight.Normal),
+    Font(resId, FontWeight.Medium),
+    Font(resId, FontWeight.SemiBold),
+    Font(resId, FontWeight.Bold),
 )
 
-val Typography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 40.sp,
-        lineHeight = 48.sp,
-    ),
-    displayMedium = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 40.sp,
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 26.sp,
-        lineHeight = 34.sp,
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 30.sp,
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 26.sp,
-    ),
-    titleLarge = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 18.sp,
-        lineHeight = 26.sp,
-    ),
-    titleMedium = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-    ),
-    titleSmall = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 21.sp,
-    ),
-    bodySmall = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 18.sp,
-    ),
-    labelLarge = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-    ),
-    labelMedium = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-    ),
-    labelSmall = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-    ),
-)
+val VazirmatnFontFamily = singleFileFontFamily(R.font.vazirmatn)
+val LalezarFontFamily = singleFileFontFamily(R.font.lalezar)
+val ReadexProFontFamily = singleFileFontFamily(R.font.readex_pro)
+val RubikFontFamily = singleFileFontFamily(R.font.rubik)
+val NotoNaskhFontFamily = singleFileFontFamily(R.font.noto_naskh_arabic)
+val AmiriFontFamily = singleFileFontFamily(R.font.amiri)
+
+fun resolveFontFamily(
+    preset: AppFontPreset,
+    customFontPath: String = "",
+): FontFamily {
+    return when (preset) {
+        AppFontPreset.VAZIRMATN -> VazirmatnFontFamily
+        AppFontPreset.LALEZAR -> LalezarFontFamily
+        AppFontPreset.READEX_PRO -> ReadexProFontFamily
+        AppFontPreset.RUBIK -> RubikFontFamily
+        AppFontPreset.NOTO_NASKH -> NotoNaskhFontFamily
+        AppFontPreset.AMIRI -> AmiriFontFamily
+        AppFontPreset.SYSTEM -> FontFamily.Default
+        AppFontPreset.CUSTOM_FILE -> {
+            CustomFontManager.loadComposeFontFamily(customFontPath) ?: VazirmatnFontFamily
+        }
+    }
+}
+
+fun buildAppTypography(
+    fontFamily: FontFamily = VazirmatnFontFamily,
+    fontScale: Float = 1.0f,
+): Typography {
+    val s = fontScale.coerceIn(0.85f, 1.35f)
+    return Typography(
+        displayLarge = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = (40f * s).sp,
+            lineHeight = (48f * s).sp,
+        ),
+        displayMedium = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = (32f * s).sp,
+            lineHeight = (40f * s).sp,
+        ),
+        headlineLarge = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = (26f * s).sp,
+            lineHeight = (34f * s).sp,
+        ),
+        headlineMedium = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = (22f * s).sp,
+            lineHeight = (30f * s).sp,
+        ),
+        headlineSmall = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (18f * s).sp,
+            lineHeight = (26f * s).sp,
+        ),
+        titleLarge = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = (18f * s).sp,
+            lineHeight = (26f * s).sp,
+        ),
+        titleMedium = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (16f * s).sp,
+            lineHeight = (24f * s).sp,
+        ),
+        titleSmall = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (14f * s).sp,
+            lineHeight = (20f * s).sp,
+        ),
+        bodyLarge = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = (16f * s).sp,
+            lineHeight = (24f * s).sp,
+        ),
+        bodyMedium = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = (14f * s).sp,
+            lineHeight = (21f * s).sp,
+        ),
+        bodySmall = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = (12f * s).sp,
+            lineHeight = (18f * s).sp,
+        ),
+        labelLarge = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (14f * s).sp,
+            lineHeight = (20f * s).sp,
+        ),
+        labelMedium = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = (12f * s).sp,
+            lineHeight = (16f * s).sp,
+        ),
+        labelSmall = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = (11f * s).sp,
+            lineHeight = (14f * s).sp,
+        ),
+    )
+}
+
+val Typography = buildAppTypography(VazirmatnFontFamily, 1.0f)

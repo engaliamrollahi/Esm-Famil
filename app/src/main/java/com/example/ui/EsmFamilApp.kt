@@ -191,6 +191,13 @@ fun EsmFamilApp(
     EsmFamilTheme(
         themeMode = settings.themeMode,
         language = settings.language,
+        fontPreset = settings.fontPreset,
+        customFontPath = settings.customFontPath,
+        fontScalePreset = settings.fontScalePreset,
+        colorPalette = settings.colorPalette,
+        cornerStyle = settings.cornerStyle,
+        reduceAnimations = settings.reduceAnimations,
+        hapticsEnabled = settings.hapticsEnabled,
     ) {
         val currentStage = when {
             activeRound != null -> AppScreenStage.GAMEPLAY
@@ -226,6 +233,10 @@ fun EsmFamilApp(
                             onSubmitRound = { viewModel.submitCurrentRound(triggeredByPeerStop = false) },
                             onExitGame = viewModel::abandonActiveGame,
                             onAllCategoriesCompleted = viewModel::onAllCategoriesCompletedInRound,
+                            keepScreenOn = settings.keepScreenOn,
+                            confirmBeforeStop = settings.confirmBeforeStop,
+                            hapticsEnabled = settings.hapticsEnabled,
+                            reduceAnimations = settings.reduceAnimations,
                         )
                     }
                 }
@@ -537,6 +548,8 @@ private fun MainHubScaffold(
                                     onPickPhoto = viewModel::savePickedPhoto,
                                     onClearCustomPhoto = viewModel::clearCustomPhoto,
                                     isGoogleAuthenticating = onlineLobbyState.isAuthenticating,
+                                    googleAuthError = onlineLobbyState.errorMessage,
+                                    onClearGoogleError = viewModel::clearOnlineError,
                                     achievementsUnlockedCount = unlockedAchievementsCount,
                                     achievementsTotalCount = totalAchievementsCount,
                                     isPlayGamesConnected = playGamesState.isSignedIn,
@@ -573,6 +586,19 @@ private fun MainHubScaffold(
                                     onSetMusicTrack = viewModel::setMusicTrack,
                                     onSetLanguage = viewModel::setAppLanguage,
                                     onSetThemeMode = viewModel::setThemeMode,
+                                    onSetColorPalette = viewModel::setColorPalette,
+                                    onSetCornerStyle = viewModel::setCornerStyle,
+                                    onSetFontPreset = viewModel::setFontPreset,
+                                    onPickCustomFont = viewModel::installCustomFont,
+                                    onClearCustomFont = viewModel::clearCustomFont,
+                                    onSetFontScalePreset = viewModel::setFontScalePreset,
+                                    onSetMusicVolume = viewModel::setMusicVolume,
+                                    onSetSfxVolume = viewModel::setSfxVolume,
+                                    onSetHapticsEnabled = viewModel::setHapticsEnabled,
+                                    onSetKeepScreenOn = viewModel::setKeepScreenOn,
+                                    onSetReduceAnimations = viewModel::setReduceAnimations,
+                                    onSetConfirmBeforeStop = viewModel::setConfirmBeforeStop,
+                                    onResetCustomizationDefaults = viewModel::resetCustomizationDefaults,
                                     onSetTimerSeconds = viewModel::setTimerSeconds,
                                     onSetRoundsCount = viewModel::setRoundsCount,
                                     onSetBotDifficulty = viewModel::setBotDifficulty,

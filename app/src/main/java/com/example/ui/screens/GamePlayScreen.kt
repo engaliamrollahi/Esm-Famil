@@ -66,6 +66,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -80,7 +81,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -148,9 +152,14 @@ fun GamePlayScreen(
     onSubmitRound: () -> Unit,
     onExitGame: () -> Unit,
     onAllCategoriesCompleted: () -> Unit = {},
+    keepScreenOn: Boolean = true,
+    confirmBeforeStop: Boolean = false,
+    hapticsEnabled: Boolean = true,
+    reduceAnimations: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     var showExitConfirm by remember { mutableStateOf(false) }
+    var showStopConfirm by remember { mutableStateOf(false) }
     val hintStates = remember(
         roundState.roundNumber,
         roundState.targetLetter,
@@ -161,7 +170,17 @@ fun GamePlayScreen(
     }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val haptic = LocalHapticFeedback.current
+    val currentView = LocalView.current
     val lang = currentAppLanguage()
+
+    DisposableEffect(currentView, keepScreenOn) {
+        val prevKeepScreenOn = currentView.keepScreenOn
+        currentView.keepScreenOn = keepScreenOn
+        onDispose {
+            currentView.keepScreenOn = prevKeepScreenOn
+        }
+    }
 
     BackHandler {
         showExitConfirm = true
@@ -209,7 +228,7 @@ fun GamePlayScreen(
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "gameplay_progress",
     )
-    val stopReadyScaleState = if (filledCount == totalCount) {
+    val stopReadyScaleState = if (filledCount == totalCount && !reduceAnimations) {
         val pulseTransition = rememberInfiniteTransition(label = "gameplay_pulse")
         pulseTransition.animateFloat(
             initialValue = 1f,
@@ -224,7 +243,9 @@ fun GamePlayScreen(
         null
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier.fillMaxSize(),
+    ) {
         Scaffold(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -368,14 +389,23 @@ fun GamePlayScreen(
                             "استپ! تمام کردم (${formatNum(filledCount)}/${formatNum(totalCount)})",
                             "STOP! Done (${formatNum(filledCount)}/${formatNum(totalCount)})",
                         ),
-                        onClick = onSubmitRound,
+                        onClick = {
+                            if (hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                            if (confirmBeforeStop && filledCount < totalCount) {
+                                showStopConfirm = true
+                            } else {
+                                onSubmitRound()
+                            }
+                        },
                         icon = Icons.Rounded.Flag,
                         topColor = TerracottaRose,
                         bottomColor = RubyAction,
                         lipColor = RubyActionLip,
                         lipHeight = 5.dp,
                         cornerRadius = 18.dp,
-                        shimmer = filledCount == totalCount,
+                        shimmer = filledCount == totalCount && !reduceAnimations,
                         testTagName = "stop_round_button",
                         modifier = Modifier
                             .widthIn(max = 720.dp)
@@ -868,7 +898,7 @@ fun GamePlayScreen(
                 .padding(top = 12.dp),
         )
 
-        if (confettiTriggerKey > 0) {
+        if (confettiTriggerKey > 0 && !reduceAnimations) {
             ConfettiCelebrationOverlay(
                 triggerKey = confettiTriggerKey,
                 modifier = Modifier
@@ -876,6 +906,36 @@ fun GamePlayScreen(
                     .testTag("confetti_overlay"),
             )
         }
+    }
+
+    if (showStopConfirm) {
+        AlertDialog(
+            onDismissRequest = { showStopConfirm = false },
+            title = { Text(tr("توقف و پایان دور", "Stop This Round?")) },
+            text = {
+                Text(
+                    tr(
+                        "هنوز ${formatNum(totalCount - filledCount)} بخش خالی مانده است. مطمئنید می‌خواهید دور را تمام کنید؟",
+                        "You still have ${formatNum(totalCount - filledCount)} empty categories. Finish the round now?",
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showStopConfirm = false
+                        onSubmitRound()
+                    },
+                ) {
+                    Text(tr("بله، استپ!", "Yes, STOP!"), color = TerracottaRose, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStopConfirm = false }) {
+                    Text(tr("ادامه بازی", "Keep Writing"))
+                }
+            },
+        )
     }
 
     if (waitingForOpponentAnswers) {
