@@ -58,6 +58,23 @@ object RoundEvaluator {
                     previewText = matched,
                 )
             }
+            GameVariant.CHALLENGER -> {
+                val containsBoth = PersianTextHelper.containsAllTargetLetters(trimmed, targetLetter, secondaryTargetLetter)
+                val hasPrimary = PersianTextHelper.containsAllTargetLetters(trimmed, targetLetter, null)
+                val hasSecondary = secondaryTargetLetter.isNullOrBlank() ||
+                    PersianTextHelper.containsAllTargetLetters(trimmed, secondaryTargetLetter, null)
+                val missingHint = when {
+                    containsBoth -> null
+                    !hasPrimary && !hasSecondary -> "BOTH"
+                    !hasPrimary -> targetLetter
+                    else -> secondaryTargetLetter
+                }
+                LiveAnswerCheck(
+                    isNonEmpty = true,
+                    startsCorrect = containsBoth,
+                    previewText = missingHint,
+                )
+            }
             GameVariant.REVERSE -> {
                 val reversed = trimmed.reversed()
                 LiveAnswerCheck(
@@ -100,6 +117,9 @@ object RoundEvaluator {
                 val secondary = secondaryTargetLetter?.let { WordBank.getEntries(it, category) }.orEmpty()
                 primary + secondary
             }
+            GameVariant.CHALLENGER -> {
+                WordBank.getEntriesContainingAll(category, targetLetter, secondaryTargetLetter)
+            }
             else -> WordBank.getEntries(targetLetter, category)
         }
     }
@@ -121,6 +141,9 @@ object RoundEvaluator {
                     val letters = listOfNotNull(targetLetter, secondaryTargetLetter).distinct()
                     val chosenLetter = if (letters.size > 1 && Random.nextBoolean()) letters[1] else letters.first()
                     WordBank.pickBotAnswer(chosenLetter, category, difficulty) to null
+                }
+                GameVariant.CHALLENGER -> {
+                    WordBank.pickBotAnswerContainingAll(targetLetter, secondaryTargetLetter, category, difficulty) to null
                 }
                 GameVariant.REVERSE -> {
                     val forward = WordBank.pickBotAnswer(targetLetter, category, difficulty)
@@ -361,6 +384,21 @@ object RoundEvaluator {
                     matchedLetter = matched,
                 )
             }
+            GameVariant.CHALLENGER -> {
+                val containsBoth = PersianTextHelper.containsAllTargetLetters(rawAnswer, targetLetter, secondaryTargetLetter)
+                val knownInBank = containsBoth && WordBank.isKnownWordAnywhere(category, rawAnswer)
+                val valid = containsBoth &&
+                    (knownInBank || PersianTextHelper.isPlausibleChallengerWord(rawAnswer, targetLetter, secondaryTargetLetter))
+                SingleAnswerAnalysis(
+                    rawAnswer = rawAnswer,
+                    convertedAnswer = null,
+                    startsCorrect = containsBoth,
+                    knownInBank = knownInBank,
+                    defaultValid = valid,
+                    comparisonKey = PersianTextHelper.normalize(rawAnswer),
+                    matchedLetter = null,
+                )
+            }
             GameVariant.REVERSE -> {
                 val reversed = rawAnswer.reversed()
                 val startsCorrect = PersianTextHelper.startsWithTargetLetter(reversed, targetLetter)
@@ -429,6 +467,9 @@ object RoundEvaluator {
                 val allowed = listOfNotNull(targetLetter, secondaryTargetLetter).distinct()
                 allowed.any { PersianTextHelper.startsWithTargetLetter(eval.botAnswer, it) }
             }
+            GameVariant.CHALLENGER -> {
+                PersianTextHelper.containsAllTargetLetters(eval.botAnswer, targetLetter, secondaryTargetLetter)
+            }
             GameVariant.REVERSE -> {
                 val rev = eval.convertedBotAnswer ?: eval.botAnswer.reversed()
                 PersianTextHelper.startsWithTargetLetter(rev, targetLetter)
@@ -451,7 +492,8 @@ object RoundEvaluator {
             GameVariant.ENGLISH -> VariantTextHelper.normalizeEnglish(rawAnswer)
             GameVariant.REVERSE -> PersianTextHelper.normalize(convertedAnswer ?: rawAnswer.reversed())
             GameVariant.FINGLISH -> PersianTextHelper.normalize(convertedAnswer ?: rawAnswer)
-            GameVariant.CLASSIC, GameVariant.TURBO, GameVariant.HYBRID -> PersianTextHelper.normalize(rawAnswer)
+            GameVariant.CLASSIC, GameVariant.TURBO, GameVariant.HYBRID, GameVariant.CHALLENGER ->
+                PersianTextHelper.normalize(rawAnswer)
         }
     }
 
@@ -471,6 +513,9 @@ object RoundEvaluator {
             }
             GameVariant.HYBRID -> {
                 evaluateHybrid(category, targetLetter, secondaryTargetLetter, localAnswer, opponentAnswer)
+            }
+            GameVariant.CHALLENGER -> {
+                evaluateChallenger(category, targetLetter, secondaryTargetLetter, localAnswer, opponentAnswer)
             }
             GameVariant.REVERSE -> {
                 evaluateReverse(category, targetLetter, localAnswer, opponentAnswer, preconvertedOpponentAnswer)
@@ -572,6 +617,48 @@ object RoundEvaluator {
             botScore = opponentScore,
             startsWithCorrectLetter = startsCorrect,
             matchedLetter = matchedLocalLetter,
+        )
+    }
+
+    private fun evaluateChallenger(
+        category: Category,
+        targetLetter: String,
+        secondaryTargetLetter: String?,
+        localAnswer: String,
+        opponentAnswer: String,
+    ): CategoryEvaluation {
+        val localContainsBoth = localAnswer.isNotBlank() &&
+            PersianTextHelper.containsAllTargetLetters(localAnswer, targetLetter, secondaryTargetLetter)
+        val knownInBank = localContainsBoth && WordBank.isKnownWordAnywhere(category, localAnswer)
+        val localValid = localContainsBoth &&
+            (knownInBank || PersianTextHelper.isPlausibleChallengerWord(localAnswer, targetLetter, secondaryTargetLetter))
+
+        val oppContainsBoth = opponentAnswer.isNotBlank() &&
+            PersianTextHelper.containsAllTargetLetters(opponentAnswer, targetLetter, secondaryTargetLetter)
+        val opponentValid = oppContainsBoth &&
+            (WordBank.isKnownWordAnywhere(category, opponentAnswer) ||
+                PersianTextHelper.isPlausibleChallengerWord(opponentAnswer, targetLetter, secondaryTargetLetter))
+
+        val localNorm = PersianTextHelper.normalize(localAnswer)
+        val opponentNorm = PersianTextHelper.normalize(opponentAnswer)
+        val isShared = localValid && opponentValid && localNorm.isNotEmpty() && localNorm == opponentNorm
+
+        val (localScore, opponentScore) = computeScores(
+            localValid = localValid,
+            opponentValid = opponentValid,
+            isShared = isShared,
+        )
+
+        return CategoryEvaluation(
+            category = category,
+            playerAnswer = localAnswer,
+            botAnswer = opponentAnswer,
+            isPlayerValid = localValid,
+            isKnownInWordBank = knownInBank,
+            isSharedAnswer = isShared,
+            playerScore = localScore,
+            botScore = opponentScore,
+            startsWithCorrectLetter = localContainsBoth,
         )
     }
 

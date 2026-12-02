@@ -90,6 +90,15 @@ enum class GameVariant(
         badgeFa = "۲ حرف همزمان",
         badgeEn = "2 Letters",
     ),
+    CHALLENGER(
+        id = "challenger",
+        titleFa = "چلنجر",
+        titleEn = "Challenger",
+        subtitleFa = "هر کلمه باید شامل هر دو حرف دور در هر جای کلمه باشد (مثل ا و ب ← آبتین)",
+        subtitleEn = "Every word must contain BOTH target letters anywhere (e.g. ا & ب → آبتین)",
+        badgeFa = "هر دو حرف",
+        badgeEn = "Both Letters",
+    ),
     TURBO(
         id = "turbo",
         titleFa = "توربو",
@@ -125,7 +134,9 @@ enum class GameVariant(
         subtitleEn = "Persian letter mapped to English (ج → J)",
         badgeFa = "الفبا EN",
         badgeEn = "EN Mode",
-    ),
+    );
+
+    fun usesDualLetters(): Boolean = this == HYBRID || this == CHALLENGER
 }
 
 enum class MusicGenre(val titleFa: String, val titleEn: String) {
@@ -246,6 +257,7 @@ data class GameSettings(
     val botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
     val letterPickMode: LetterPickMode = LetterPickMode.RANDOM_FROM_SELECTED,
     val manualLetter: String = "م",
+    val manualSecondaryLetter: String = "ب",
     val soundEnabled: Boolean = true,
     val musicEnabled: Boolean = true,
     val musicTrack: MusicTrack = MusicTrack.CALM_EVENING,
@@ -272,6 +284,7 @@ enum class PlayerAvatar(
     val id: String,
     val titleFa: String,
     val isHumanCharacter: Boolean = false,
+    val isGameCharacter: Boolean = false,
 ) {
     PEN_MASTER("pen_master", "استاد قلم"),
     CROWN("crown", "تاج‌دار"),
@@ -279,14 +292,28 @@ enum class PlayerAvatar(
     EXPLORER("explorer", "جهانگرد"),
     LION("lion", "شیر بیشه"),
     LIGHTNING("lightning", "تیزهوش"),
-    KID_BOY("kid_boy", "پسربچه", true),
-    KID_GIRL("kid_girl", "دختربچه", true),
-    TEEN_BOY("teen_boy", "پسر نوجوان", true),
-    TEEN_GIRL("teen_girl", "دختر نوجوان", true),
-    ADULT_MAN("adult_man", "مرد بزرگسال", true),
-    ADULT_WOMAN("adult_woman", "زن بزرگسال", true),
-    ELDER_MAN("elder_man", "پیرمرد", true),
-    ELDER_WOMAN("elder_woman", "پیرزن", true),
+    KID_BOY("kid_boy", "پسربچه", isHumanCharacter = true),
+    KID_GIRL("kid_girl", "دختربچه", isHumanCharacter = true),
+    TEEN_BOY("teen_boy", "پسر جوان", isHumanCharacter = true),
+    TEEN_GIRL("teen_girl", "دختر جوان", isHumanCharacter = true),
+    ADULT_MAN("adult_man", "مرد خوش‌تیپ", isHumanCharacter = true),
+    ADULT_WOMAN("adult_woman", "بانوی زیبا", isHumanCharacter = true),
+    ELDER_MAN("elder_man", "آقای باوقار", isHumanCharacter = true),
+    ELDER_WOMAN("elder_woman", "بانوی باوقار", isHumanCharacter = true),
+    GAME_SPARTAN("game_spartan", "خدای جنگ", isGameCharacter = true),
+    GAME_WITCHER("game_witcher", "گرگ سفید", isGameCharacter = true),
+    GAME_ASSASSIN("game_assassin", "اساسین سایه", isGameCharacter = true),
+    GAME_OUTLAW("game_outlaw", "یاغی غرب", isGameCharacter = true),
+    GAME_RAIDER("game_raider", "بانوی ماجراجو", isGameCharacter = true),
+    GAME_AGENT("game_agent", "مأمور ویژه", isGameCharacter = true),
+    GAME_SAMURAI("game_samurai", "سامورایی شبح", isGameCharacter = true),
+    GAME_SORCERESS("game_sorceress", "ساحره آرکین", isGameCharacter = true),
+    GAME_CYBER_SOLDIER("game_cyber_soldier", "اسپارتان فضایی", isGameCharacter = true),
+    GAME_SOULS_KNIGHT("game_souls_knight", "شوالیه خاکستر", isGameCharacter = true),
+    GAME_NEON_DUELIST("game_neon_duelist", "مأمور نئون", isGameCharacter = true),
+    GAME_TREASURE_HUNTER("game_treasure_hunter", "کاشف گنج", isGameCharacter = true);
+
+    val has3DPortrait: Boolean get() = isHumanCharacter || isGameCharacter
 }
 
 data class PlayerLevelInfo(
@@ -383,6 +410,12 @@ enum class HonorBadge(
     }
 }
 
+enum class MatchOutcome {
+    WIN,
+    DRAW,
+    LOSS,
+}
+
 data class AppStats(
     val playerName: String = "بازیکن",
     val avatar: PlayerAvatar = PlayerAvatar.PEN_MASTER,
@@ -392,6 +425,8 @@ data class AppStats(
     val googlePhotoUrl: String = "",
     val totalGamesPlayed: Int = 0,
     val totalWins: Int = 0,
+    val totalDraws: Int = 0,
+    val totalLosses: Int = 0,
     val totalCareerScore: Int = 0,
     val highScore: Int = 0,
     val currentWinStreak: Int = 0,
@@ -402,8 +437,18 @@ data class AppStats(
     val isGoogleSignedIn: Boolean get() = googleUid.isNotBlank()
     val levelInfo: PlayerLevelInfo get() = LevelProgression.fromWins(totalWins)
     val unlockedBadges: List<HonorBadge> get() = HonorBadge.unlockedFor(this)
+    val effectiveLosses: Int
+        get() = if (totalLosses + totalDraws > 0 || totalGamesPlayed == 0) {
+            totalLosses.coerceAtLeast(0)
+        } else {
+            (totalGamesPlayed - totalWins).coerceAtLeast(0)
+        }
     val winRatePercent: Int
         get() = if (totalGamesPlayed <= 0) 0 else ((totalWins * 100f) / totalGamesPlayed).toInt().coerceIn(0, 100)
+    val drawRatePercent: Int
+        get() = if (totalGamesPlayed <= 0) 0 else ((totalDraws * 100f) / totalGamesPlayed).toInt().coerceIn(0, 100)
+    val lossRatePercent: Int
+        get() = if (totalGamesPlayed <= 0) 0 else ((effectiveLosses * 100f) / totalGamesPlayed).toInt().coerceIn(0, 100)
 }
 
 data class MatchProgressionDelta(
@@ -704,6 +749,38 @@ object PersianTextHelper {
         val norm = normalize(input)
         if (norm.length < 2) return false
         if (!startsWithTargetLetter(input, targetLetter)) return false
+        if (repeatedCharRegex.matches(norm)) return false
+        return true
+    }
+
+    fun containsAllTargetLetters(
+        input: String,
+        primaryLetter: String,
+        secondaryLetter: String?,
+    ): Boolean {
+        val normInput = normalize(input)
+        if (normInput.isEmpty()) return false
+        val normPrimary = normalize(primaryLetter).firstOrNull() ?: return false
+        if (!normInput.contains(normPrimary)) return false
+        val normSecondary = secondaryLetter
+            ?.takeIf { it.isNotBlank() }
+            ?.let { normalize(it).firstOrNull() }
+            ?: return true
+        return if (normSecondary == normPrimary) {
+            normInput.count { it == normPrimary } >= 2
+        } else {
+            normInput.contains(normSecondary)
+        }
+    }
+
+    fun isPlausibleChallengerWord(
+        input: String,
+        primaryLetter: String,
+        secondaryLetter: String?,
+    ): Boolean {
+        val norm = normalize(input)
+        if (norm.length < 2) return false
+        if (!containsAllTargetLetters(input, primaryLetter, secondaryLetter)) return false
         if (repeatedCharRegex.matches(norm)) return false
         return true
     }

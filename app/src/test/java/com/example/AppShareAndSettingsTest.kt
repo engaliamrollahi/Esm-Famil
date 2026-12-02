@@ -200,6 +200,42 @@ class AppShareAndSettingsTest {
         }
     }
 
+    @Test
+    fun `settingsScreen separates player report card from reset settings card`() {
+        composeRule.setContent {
+            EsmFamilTheme(language = AppLanguage.PERSIAN) {
+                SettingsScreen(
+                    settings = GameSettings(language = AppLanguage.PERSIAN),
+                    stats = AppStats(totalGamesPlayed = 6, totalWins = 4, totalDraws = 1, totalLosses = 1, highScore = 170),
+                    onSetSoundEnabled = {},
+                    onSetThemeMode = {},
+                    onSetTimerSeconds = {},
+                    onSetBotDifficulty = {},
+                    onResetStats = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Expand Report Card only -> displays wins/draws/losses and 32 letters list, NOT reset buttons
+        composeRule.onNodeWithTag("settings_stats_toggle").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("report_grade_banner").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("report_total_wins").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("report_total_draws").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("report_total_losses").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("report_letters_list").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_reset_stats_button").assertDoesNotExist()
+
+        // Expand Reset Card -> displays reset customization & reset stats buttons separately
+        composeRule.onNodeWithTag("settings_reset_toggle").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("settings_reset_customization_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_reset_stats_button").performScrollTo().assertIsDisplayed()
+    }
+
     private fun readZipEntryNames(bytes: ByteArray): Set<String> {
         val names = mutableSetOf<String>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->

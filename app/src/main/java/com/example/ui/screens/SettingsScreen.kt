@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.FolderShared
 import androidx.compose.material.icons.rounded.FontDownload
@@ -54,6 +55,7 @@ import com.example.model.FontScalePreset
 import com.example.model.GameSettings
 import com.example.model.LetterPickMode
 import com.example.model.MusicTrack
+import com.example.model.PlayerAnalyticsState
 import com.example.model.SoundEffectPack
 import com.example.model.ThemeMode
 import com.example.ui.components.AppShareSettingsCard
@@ -61,7 +63,8 @@ import com.example.ui.components.AppearanceCustomizationCard
 import com.example.ui.components.AudioAndHapticsCard
 import com.example.ui.components.GameplayRulesCard
 import com.example.ui.components.LanguageAndBehaviorCard
-import com.example.ui.components.StatsAndResetCard
+import com.example.ui.components.PlayerReportCard
+import com.example.ui.components.SettingsResetCard
 import com.example.ui.components.TypographyCustomizationCard
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatDuration
@@ -80,13 +83,15 @@ private enum class SettingsCategoryFilter(
     APPEARANCE("appearance", "ظاهر و فونت", "Look & Font", Icons.Rounded.Palette),
     AUDIO("audio", "صدا و لرزش", "Audio & Haptics", Icons.Rounded.LibraryMusic),
     GAMEPLAY("gameplay", "قوانین و زبان", "Rules & App", Icons.Rounded.Tune),
-    DATA("data", "اشتراک و آمار", "Share & Stats", Icons.Rounded.FolderShared),
+    REPORT("report", "آمار و کارنامه", "Player Report", Icons.Rounded.Analytics),
+    DATA("data", "اشتراک و بازنشانی", "Share & Reset", Icons.Rounded.FolderShared),
 }
 
 @Composable
 fun SettingsScreen(
     settings: GameSettings,
     stats: AppStats,
+    analytics: PlayerAnalyticsState = PlayerAnalyticsState(),
     onSetSoundEnabled: (Boolean) -> Unit,
     onSetSoundEffectPack: (SoundEffectPack) -> Unit = {},
     onTestSoundTap: () -> Unit = {},
@@ -117,6 +122,7 @@ fun SettingsScreen(
     onSetBotDifficulty: (BotDifficulty) -> Unit,
     onSetLetterPickMode: (LetterPickMode) -> Unit = {},
     onSetManualLetter: (String) -> Unit = {},
+    onSetManualSecondaryLetter: (String) -> Unit = {},
     onToggleLetter: (String) -> Unit = {},
     onSelectAllLetters: () -> Unit = {},
     onSelectPopularLetters: () -> Unit = {},
@@ -136,6 +142,7 @@ fun SettingsScreen(
     var behaviorExpanded by rememberSaveable { mutableStateOf(false) }
     var rulesExpanded by rememberSaveable { mutableStateOf(false) }
     var statsExpanded by rememberSaveable { mutableStateOf(false) }
+    var resetExpanded by rememberSaveable { mutableStateOf(false) }
 
     fun selectFilter(filter: SettingsCategoryFilter) {
         selectedFilter = filter
@@ -152,8 +159,11 @@ fun SettingsScreen(
                 rulesExpanded = true
                 behaviorExpanded = true
             }
-            SettingsCategoryFilter.DATA -> {
+            SettingsCategoryFilter.REPORT -> {
                 statsExpanded = true
+            }
+            SettingsCategoryFilter.DATA -> {
+                resetExpanded = true
             }
         }
     }
@@ -321,23 +331,34 @@ fun SettingsScreen(
                     onSetRoundsCount = onSetRoundsCount,
                     onToggleLetter = onToggleLetter,
                     onSetManualLetter = onSetManualLetter,
+                    onSetManualSecondaryLetter = onSetManualSecondaryLetter,
                     onSelectAllLetters = onSelectAllLetters,
                     onSelectPopularLetters = onSelectPopularLetters,
                 )
             }
 
-            // Category 4: App Share & Stats / Defaults
+            // Category 4: Player Analytics & Behavioral Report Card (Separate from Reset)
+            if (selectedFilter == SettingsCategoryFilter.ALL || selectedFilter == SettingsCategoryFilter.REPORT) {
+                PlayerReportCard(
+                    stats = stats,
+                    analytics = analytics,
+                    language = lang,
+                    expanded = statsExpanded,
+                    onToggle = { statsExpanded = !statsExpanded },
+                )
+            }
+
+            // Category 5: App Share & Settings/Stats Reset (Separate Reset Card)
             if (selectedFilter == SettingsCategoryFilter.ALL || selectedFilter == SettingsCategoryFilter.DATA) {
                 AppShareSettingsCard(
                     language = lang,
                     onShowMessage = onShowMessage,
                 )
 
-                StatsAndResetCard(
-                    stats = stats,
+                SettingsResetCard(
                     language = lang,
-                    expanded = statsExpanded,
-                    onToggle = { statsExpanded = !statsExpanded },
+                    expanded = resetExpanded,
+                    onToggle = { resetExpanded = !resetExpanded },
                     onResetStats = onResetStats,
                     onResetCustomizationDefaults = onResetCustomizationDefaults,
                 )

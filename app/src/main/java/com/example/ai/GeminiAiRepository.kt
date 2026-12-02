@@ -419,6 +419,8 @@ class GeminiAiRepository {
                 "Persian word must genuinely belong to its category and start with '$targetLetter' (treat 'آ' and 'ا' as equivalent)."
             GameVariant.HYBRID ->
                 "Persian word must belong to its category and start with either '$targetLetter' or '${secondaryTargetLetter.orEmpty()}'."
+            GameVariant.CHALLENGER ->
+                "Challenger Mode: Persian word must belong to its category AND must contain BOTH letters '$targetLetter' and '${secondaryTargetLetter.orEmpty()}' anywhere inside the word in any order or position (treat 'آ' and 'ا' as equivalent). Reject words missing either letter."
             GameVariant.REVERSE ->
                 "Player typed the Persian word backwards; 'convertedPlayerAnswer' is the forward word which must belong to the category and start with '$targetLetter'."
             GameVariant.FINGLISH ->

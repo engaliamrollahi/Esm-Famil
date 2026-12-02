@@ -31,12 +31,14 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.MilitaryTech
@@ -91,7 +93,7 @@ import com.example.ui.localization.localizedTitle
 import com.example.ui.localization.requirement
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
-import com.example.ui.theme.AmirzaWoodInk
+import com.example.ui.theme.CarvedWoodInk
 import com.example.ui.theme.LapisBlue
 import com.example.ui.theme.PersianTeal
 import com.example.ui.theme.RoyalGold
@@ -137,7 +139,9 @@ fun ProfileScreen(
     }
 
     val humanAvatars = remember { PlayerAvatar.entries.filter { it.isHumanCharacter } }
-    val classicAvatars = remember { PlayerAvatar.entries.filter { !it.isHumanCharacter } }
+    val gameAvatars = remember { PlayerAvatar.entries.filter { it.isGameCharacter } }
+    val classicAvatars = remember { PlayerAvatar.entries.filter { !it.isHumanCharacter && !it.isGameCharacter } }
+    var avatarCategoryFilter by remember { mutableStateOf(AvatarCategoryFilter.ALL) }
     val hasActivePhoto = stats.customPhotoBase64.isNotBlank() || stats.googlePhotoUrl.isNotBlank()
 
     Box(
@@ -243,7 +247,7 @@ fun ProfileScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.Star,
                                             contentDescription = null,
-                                            tint = AmirzaWoodInk,
+                                            tint = CarvedWoodInk,
                                             modifier = Modifier.size(16.dp),
                                         )
                                         Text(
@@ -253,7 +257,7 @@ fun ProfileScreen(
                                             ),
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = AmirzaWoodInk,
+                                            color = CarvedWoodInk,
                                         )
                                     }
                                 }
@@ -541,7 +545,7 @@ fun ProfileScreen(
                                 Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = tr("استفاده از آدمک", "Use Avatar"),
+                                    text = tr("استفاده از آواتار", "Use Avatar"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.error,
                                 )
@@ -559,94 +563,110 @@ fun ProfileScreen(
                 }
             }
 
-            // Preset Character Avatars Showcase (Kid, Teen, Adult, Elder - Male & Female, Black Hair, White Skin)
+            // Redesigned 3D Character & Famous Video Game Hero Avatars Showcase
             Card(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.2.dp, RoyalGold.copy(alpha = 0.5f)),
+                border = BorderStroke(1.3.dp, RoyalGold.copy(alpha = 0.55f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("profile_preset_avatars_card"),
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(
-                        text = tr(
-                            "آواتارهای آماده (بچه، نوجوان، بزرگسال، پیر — زن و مرد)",
-                            "Ready Character Avatars (Kid, Teen, Adult, Elder — M & F)",
-                        ),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        text = tr(
-                            "اگر نخواستید عکس بگذارید، یکی از آدمک‌های آماده با موهای مشکی و پوست سفید یا نشان‌های کلاسیک را انتخاب کنید:",
-                            "Prefer an illustrated avatar instead of a photo? Tap any character (black hair & fair skin) or classic badge:",
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    FlowRow(
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        humanAvatars.forEach { avatar ->
-                            val selected = !hasActivePhoto && stats.avatar == avatar
-                            Surface(
-                                onClick = { onUpdateProfile(stats.playerName, avatar, true) },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (selected) RoyalGold.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                border = BorderStroke(
-                                    width = if (selected) 2.dp else 1.dp,
-                                    color = if (selected) RoyalGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                                ),
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("preset_avatar_${avatar.id}"),
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                ) {
-                                    PlayerAvatarBadge(avatar = avatar, size = 48.dp)
-                                    Text(
-                                        text = avatar.title(lang),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = RoyalGold.copy(alpha = 0.16f),
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = RoyalGold,
+                                    modifier = Modifier.size(20.dp),
+                                )
                             }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = tr(
+                                    "آواتارهای سه‌بعدی و قهرمانان بازی‌ها",
+                                    "3D Character & Game Hero Avatars",
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = tr(
+                                    "مدل‌های ۳بعدی جذاب (بانوان و آقایان) + ۱۲ کاراکتر بازی‌های معروف و نشان‌های ۳بعدی",
+                                    "Stylish 3D portraits + 12 iconic video game heroes + 3D crests",
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
 
-                    Text(
-                        text = tr("نشان‌های کلاسیک:", "Classic Emblem Avatars:"),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    AvatarFilterRow(
+                        selected = avatarCategoryFilter,
+                        onSelect = { avatarCategoryFilter = it },
+                        humanCount = humanAvatars.size,
+                        gameCount = gameAvatars.size,
+                        classicCount = classicAvatars.size,
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        classicAvatars.forEach { avatar ->
-                            val selected = !hasActivePhoto && stats.avatar == avatar
-                            FilterChip(
-                                selected = selected,
-                                onClick = { onUpdateProfile(stats.playerName, avatar, true) },
-                                leadingIcon = {
-                                    Icon(avatarIcon(avatar), contentDescription = null, modifier = Modifier.size(16.dp))
-                                },
-                                label = { Text(avatar.title(lang), style = MaterialTheme.typography.labelSmall) },
-                            )
-                        }
+
+                    if (avatarCategoryFilter == AvatarCategoryFilter.ALL || avatarCategoryFilter == AvatarCategoryFilter.HUMAN) {
+                        AvatarSectionHeader(
+                            title = tr("چهره‌های سه‌بعدی (${formatNum(humanAvatars.size)})", "3D Stylish Portraits (${formatNum(humanAvatars.size)})"),
+                            icon = Icons.Rounded.Face,
+                            accent = PersianTeal,
+                        )
+                        Avatar3DGrid(
+                            avatars = humanAvatars,
+                            selectedAvatar = if (hasActivePhoto) null else stats.avatar,
+                            tileWidth = 88.dp,
+                            badgeSize = 58.dp,
+                            onSelect = { avatar -> onUpdateProfile(stats.playerName, avatar, true) },
+                        )
+                    }
+
+                    if (avatarCategoryFilter == AvatarCategoryFilter.ALL || avatarCategoryFilter == AvatarCategoryFilter.GAMES) {
+                        AvatarSectionHeader(
+                            title = tr("قهرمانان بازی‌های معروف (${formatNum(gameAvatars.size)})", "Famous Game Heroes (${formatNum(gameAvatars.size)})"),
+                            icon = Icons.Rounded.SportsEsports,
+                            accent = LapisBlue,
+                        )
+                        Avatar3DGrid(
+                            avatars = gameAvatars,
+                            selectedAvatar = if (hasActivePhoto) null else stats.avatar,
+                            tileWidth = 88.dp,
+                            badgeSize = 58.dp,
+                            onSelect = { avatar -> onUpdateProfile(stats.playerName, avatar, true) },
+                        )
+                    }
+
+                    if (avatarCategoryFilter == AvatarCategoryFilter.ALL || avatarCategoryFilter == AvatarCategoryFilter.CLASSIC) {
+                        AvatarSectionHeader(
+                            title = tr("نشان‌های کلاسیک سه‌بعدی (${formatNum(classicAvatars.size)})", "3D Classic Crests (${formatNum(classicAvatars.size)})"),
+                            icon = Icons.Rounded.MilitaryTech,
+                            accent = RoyalGold,
+                        )
+                        Avatar3DGrid(
+                            avatars = classicAvatars,
+                            selectedAvatar = if (hasActivePhoto) null else stats.avatar,
+                            tileWidth = 88.dp,
+                            badgeSize = 54.dp,
+                            onSelect = { avatar -> onUpdateProfile(stats.playerName, avatar, true) },
+                        )
                     }
                 }
             }
@@ -1043,7 +1063,152 @@ private fun HonorBadgeCard(
     }
 }
 
+private enum class AvatarCategoryFilter {
+    ALL,
+    HUMAN,
+    GAMES,
+    CLASSIC,
+}
+
 @OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AvatarFilterRow(
+    selected: AvatarCategoryFilter,
+    onSelect: (AvatarCategoryFilter) -> Unit,
+    humanCount: Int,
+    gameCount: Int,
+    classicCount: Int,
+) {
+    val totalCount = humanCount + gameCount + classicCount
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        FilterChip(
+            selected = selected == AvatarCategoryFilter.ALL,
+            onClick = { onSelect(AvatarCategoryFilter.ALL) },
+            label = { Text(tr("همه (${formatNum(totalCount)})", "All (${formatNum(totalCount)})"), style = MaterialTheme.typography.labelSmall) },
+            modifier = Modifier.testTag("avatar_filter_all"),
+        )
+        FilterChip(
+            selected = selected == AvatarCategoryFilter.HUMAN,
+            onClick = { onSelect(AvatarCategoryFilter.HUMAN) },
+            label = { Text(tr("چهره‌ها (${formatNum(humanCount)})", "3D Faces (${formatNum(humanCount)})"), style = MaterialTheme.typography.labelSmall) },
+            modifier = Modifier.testTag("avatar_filter_human"),
+        )
+        FilterChip(
+            selected = selected == AvatarCategoryFilter.GAMES,
+            onClick = { onSelect(AvatarCategoryFilter.GAMES) },
+            leadingIcon = { Icon(Icons.Rounded.SportsEsports, contentDescription = null, modifier = Modifier.size(15.dp)) },
+            label = { Text(tr("بازی‌ها (${formatNum(gameCount)})", "Games (${formatNum(gameCount)})"), style = MaterialTheme.typography.labelSmall) },
+            modifier = Modifier.testTag("avatar_filter_games"),
+        )
+        FilterChip(
+            selected = selected == AvatarCategoryFilter.CLASSIC,
+            onClick = { onSelect(AvatarCategoryFilter.CLASSIC) },
+            label = { Text(tr("نشان‌ها (${formatNum(classicCount)})", "Crests (${formatNum(classicCount)})"), style = MaterialTheme.typography.labelSmall) },
+            modifier = Modifier.testTag("avatar_filter_classic"),
+        )
+    }
+}
+
+@Composable
+private fun AvatarSectionHeader(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = accent,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Avatar3DGrid(
+    avatars: List<PlayerAvatar>,
+    selectedAvatar: PlayerAvatar?,
+    tileWidth: androidx.compose.ui.unit.Dp,
+    badgeSize: androidx.compose.ui.unit.Dp,
+    onSelect: (PlayerAvatar) -> Unit,
+    useTestTags: Boolean = true,
+) {
+    val lang = currentAppLanguage()
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        avatars.forEach { avatar ->
+            val selected = selectedAvatar == avatar
+            Surface(
+                onClick = { onSelect(avatar) },
+                shape = RoundedCornerShape(16.dp),
+                color = if (selected) {
+                    RoyalGold.copy(alpha = 0.22f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                },
+                border = BorderStroke(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) RoyalGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                ),
+                modifier = Modifier
+                    .width(tileWidth)
+                    .minimumInteractiveComponentSize()
+                    .then(
+                        if (useTestTags) Modifier.testTag("preset_avatar_${avatar.id}") else Modifier
+                    ),
+            ) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        PlayerAvatarBadge(avatar = avatar, size = badgeSize)
+                        Text(
+                            text = avatar.title(lang),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (selected) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = tr("انتخاب شده", "Selected"),
+                            tint = RoyalGold,
+                            modifier = Modifier
+                                .size(16.dp)
+                                .align(Alignment.TopEnd),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun EditProfileDialog(
     initialName: String,
@@ -1051,17 +1216,18 @@ private fun EditProfileDialog(
     onDismiss: () -> Unit,
     onSave: (String, PlayerAvatar, Boolean) -> Unit,
 ) {
-    val lang = currentAppLanguage()
     var nameInput by remember { mutableStateOf(initialName) }
     var selectedAvatar by remember { mutableStateOf(initialAvatar) }
     var avatarChanged by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf(AvatarCategoryFilter.ALL) }
 
     val humanAvatars = remember { PlayerAvatar.entries.filter { it.isHumanCharacter } }
-    val classicAvatars = remember { PlayerAvatar.entries.filter { !it.isHumanCharacter } }
+    val gameAvatars = remember { PlayerAvatar.entries.filter { it.isGameCharacter } }
+    val classicAvatars = remember { PlayerAvatar.entries.filter { !it.isHumanCharacter && !it.isGameCharacter } }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr("ویرایش نام و آواتار", "Edit Name & Avatar")) },
+        title = { Text(tr("ویرایش نام و آواتار سه‌بعدی", "Edit Name & 3D Avatar")) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -1077,64 +1243,66 @@ private fun EditProfileDialog(
                         .fillMaxWidth()
                         .testTag("profile_name_input"),
                 )
-                Text(
-                    text = tr("آواتارهای آماده (بچه، نوجوان، بزرگسال، پیر):", "Character Avatars (Kid, Teen, Adult, Elder):"),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
+                AvatarFilterRow(
+                    selected = filter,
+                    onSelect = { filter = it },
+                    humanCount = humanAvatars.size,
+                    gameCount = gameAvatars.size,
+                    classicCount = classicAvatars.size,
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    humanAvatars.forEach { avatar ->
-                        val isSel = selectedAvatar == avatar
-                        Surface(
-                            onClick = {
-                                selectedAvatar = avatar
-                                avatarChanged = true
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSel) RoyalGold.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            border = BorderStroke(if (isSel) 1.8.dp else 1.dp, if (isSel) RoyalGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                            ) {
-                                PlayerAvatarBadge(avatar = avatar, size = 38.dp)
-                                Text(
-                                    text = avatar.title(lang),
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                            }
-                        }
-                    }
+                if (filter == AvatarCategoryFilter.ALL || filter == AvatarCategoryFilter.HUMAN) {
+                    AvatarSectionHeader(
+                        title = tr("چهره‌های سه‌بعدی:", "3D Portraits:"),
+                        icon = Icons.Rounded.Face,
+                        accent = PersianTeal,
+                    )
+                    Avatar3DGrid(
+                        avatars = humanAvatars,
+                        selectedAvatar = selectedAvatar,
+                        tileWidth = 76.dp,
+                        badgeSize = 46.dp,
+                        onSelect = {
+                            selectedAvatar = it
+                            avatarChanged = true
+                        },
+                        useTestTags = false,
+                    )
                 }
-                Text(
-                    text = tr("آواتارهای کلاسیک:", "Classic Avatars:"),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    classicAvatars.forEach { avatar ->
-                        FilterChip(
-                            selected = selectedAvatar == avatar,
-                            onClick = {
-                                selectedAvatar = avatar
-                                avatarChanged = true
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = avatarIcon(avatar),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            },
-                            label = { Text(avatar.title(lang)) },
-                        )
-                    }
+                if (filter == AvatarCategoryFilter.ALL || filter == AvatarCategoryFilter.GAMES) {
+                    AvatarSectionHeader(
+                        title = tr("قهرمانان بازی‌ها:", "Game Heroes:"),
+                        icon = Icons.Rounded.SportsEsports,
+                        accent = LapisBlue,
+                    )
+                    Avatar3DGrid(
+                        avatars = gameAvatars,
+                        selectedAvatar = selectedAvatar,
+                        tileWidth = 76.dp,
+                        badgeSize = 46.dp,
+                        onSelect = {
+                            selectedAvatar = it
+                            avatarChanged = true
+                        },
+                        useTestTags = false,
+                    )
+                }
+                if (filter == AvatarCategoryFilter.ALL || filter == AvatarCategoryFilter.CLASSIC) {
+                    AvatarSectionHeader(
+                        title = tr("نشان‌های سه‌بعدی:", "3D Crests:"),
+                        icon = Icons.Rounded.MilitaryTech,
+                        accent = RoyalGold,
+                    )
+                    Avatar3DGrid(
+                        avatars = classicAvatars,
+                        selectedAvatar = selectedAvatar,
+                        tileWidth = 76.dp,
+                        badgeSize = 44.dp,
+                        onSelect = {
+                            selectedAvatar = it
+                            avatarChanged = true
+                        },
+                        useTestTags = false,
+                    )
                 }
             }
         },

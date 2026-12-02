@@ -70,8 +70,6 @@ import com.example.data.AppExportResult
 import com.example.data.AppShareExporter
 import com.example.data.NeedsDocumentCreateException
 import com.example.model.AppLanguage
-import com.example.model.AppStats
-import com.example.ui.localization.formatNum
 import com.example.ui.localization.tr
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.LapisBlue
@@ -553,8 +551,7 @@ private fun AppExportFormatChip(
 }
 
 @Composable
-fun StatsAndResetCard(
-    stats: AppStats,
+fun SettingsResetCard(
     language: AppLanguage,
     expanded: Boolean,
     onToggle: () -> Unit,
@@ -564,44 +561,21 @@ fun StatsAndResetCard(
     var showResetStatsDialog by remember { mutableStateOf(false) }
     var showResetStyleDialog by remember { mutableStateOf(false) }
 
-    val summary = tr(
-        language,
-        "کل بازی: ${formatNum(stats.totalGamesPlayed)} • برد: ${formatNum(stats.totalWins)} • رکورد: ${formatNum(stats.highScore)}",
-        "Games: ${stats.totalGamesPlayed} • Wins: ${stats.totalWins} • Best: ${stats.highScore}",
-    )
-
     SettingsAccordionCard(
-        title = tr(language, "آمار بازی و بازنشانی تنظیمات", "Stats & Restore Defaults"),
-        summary = summary,
-        icon = Icons.Rounded.BarChart,
+        title = tr(language, "بازنشانی تنظیمات و داده‌ها", "Reset Settings & Data"),
+        summary = tr(
+            language,
+            "بازگردانی ظاهر، فونت و صدا یا پاک‌سازی آمار و کارنامه",
+            "Restore default appearance/audio or clear game report & stats",
+        ),
+        icon = Icons.Rounded.RestartAlt,
         accentColor = MaterialTheme.colorScheme.error,
         expanded = expanded,
         onToggle = onToggle,
-        toggleTestTag = "settings_stats_toggle",
-        cardTestTag = "settings_stats_card",
+        toggleTestTag = "settings_reset_toggle",
+        cardTestTag = "settings_reset_card",
     ) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            StatBadgeBox(
-                value = formatNum(stats.totalGamesPlayed),
-                label = tr(language, "کل بازی‌ها", "Total Games"),
-                modifier = Modifier.weight(1f),
-            )
-            StatBadgeBox(
-                value = formatNum(stats.totalWins),
-                label = tr(language, "تعداد برد", "Wins"),
-                modifier = Modifier.weight(1f),
-            )
-            StatBadgeBox(
-                value = formatNum(stats.highScore),
-                label = tr(language, "بهترین امتیاز", "High Score"),
-                modifier = Modifier.weight(1f),
-            )
-        }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
@@ -634,7 +608,7 @@ fun StatsAndResetCard(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(tr(language, "بازنشانی آمار بازی", "Reset Game Stats"))
+                Text(tr(language, "بازنشانی آمار و کارنامه بازی", "Reset Game Report & Stats"))
             }
         }
     }
@@ -642,13 +616,13 @@ fun StatsAndResetCard(
     if (showResetStatsDialog) {
         AlertDialog(
             onDismissRequest = { showResetStatsDialog = false },
-            title = { Text(tr(language, "بازنشانی آمار", "Reset Stats")) },
+            title = { Text(tr(language, "بازنشانی آمار و کارنامه", "Reset Report & Stats")) },
             text = {
                 Text(
                     tr(
                         language,
-                        "آیا مطمئن هستید که می‌خواهید آمار بردها و بهترین امتیاز خود را صفر کنید؟",
-                        "Are you sure you want to reset your win count and high scores?",
+                        "آیا مطمئن هستید که می‌خواهید آمار برد، تساوی، باخت و تحلیل حروف کارنامه خود را صفر کنید؟",
+                        "Are you sure you want to reset wins, draws, losses, scores, and your letter report card?",
                     ),
                 )
             },
@@ -678,8 +652,8 @@ fun StatsAndResetCard(
                 Text(
                     tr(
                         language,
-                        "فونت، اندازه متن، پالت رنگی، گوشه کارت‌ها و بلندی صدا به حالت پیش‌فرض بازمی‌گردند (آمار بازی حفظ می‌شود).",
-                        "Font, text size, color palette, corner style, and audio levels will reset to defaults (game stats remain safe).",
+                        "فونت، اندازه متن، پالت رنگی، گوشه کارت‌ها و بلندی صدا به حالت پیش‌فرض بازمی‌گردند (آمار و کارنامه حفظ می‌شود).",
+                        "Font, text size, color palette, corner style, and audio levels will reset to defaults (game report & stats remain safe).",
                     ),
                 )
             },
@@ -699,39 +673,5 @@ fun StatsAndResetCard(
                 }
             },
         )
-    }
-}
-
-@Composable
-private fun StatBadgeBox(
-    value: String,
-    label: String,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-        modifier = modifier,
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }

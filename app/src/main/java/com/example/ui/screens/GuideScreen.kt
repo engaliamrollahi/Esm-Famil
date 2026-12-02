@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Language
@@ -84,9 +85,9 @@ import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
-import com.example.ui.theme.AmirzaWoodInk
-import com.example.ui.theme.AmirzaWoodLip
-import com.example.ui.theme.AmirzaWoodTop
+import com.example.ui.theme.CarvedWoodInk
+import com.example.ui.theme.CarvedWoodLip
+import com.example.ui.theme.CarvedWoodTop
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.LapisBlue
 import com.example.ui.theme.PersianTeal
@@ -234,7 +235,7 @@ private fun HowToPlaySection(lang: com.example.model.AppLanguage) {
     )
     GuideStepCard(
         stepNumber = 2,
-        title = tr("گردونه حروف آمیرزا و نمایش حرف هدف", "Spinning Letter Wheel & Target Letter"),
+        title = tr("گردونه حروف و نمایش حرف هدف", "Spinning Letter Wheel & Target Letter"),
         description = tr(
             "با زدن دکمه شروع، گردونه حرف می‌چرخد و حرف (یا دو حرف در حالت هیبرید) قفل می‌شود. زمان انتخابی شما از ۶۰ ثانیه تا بدون زمان شمارش معکوس را آغاز می‌کند.",
             "Tap Start to spin the letter wheel and lock in the round letter (or two letters in Hybrid). Your chosen timer counts down.",
@@ -243,7 +244,7 @@ private fun HowToPlaySection(lang: com.example.model.AppLanguage) {
     )
     GuideStepCard(
         stepNumber = 3,
-        title = tr("پر کردن ۲۰ بخش + لامپ نکته آمیرزا", "Fill All 20 Categories + Hint Bulb"),
+        title = tr("پر کردن ۲۰ بخش + لامپ نکته هوشمند", "Fill All 20 Categories + Hint Bulb"),
         description = tr(
             "در تمام ۲۰ بخش (${Category.entries.joinToString(tr("، ", ", ")) { it.title(lang) }}) کلمه مناسب بنویسید. اگر گیر افتادید، با زدن دکمه «نکته» روی هر کارت راهنمایی بگیرید.",
             "Enter answers across all 20 categories (${Category.entries.joinToString(", ") { it.title(lang) }}). Tap Hint on any card for a clue.",
@@ -384,7 +385,7 @@ private fun ScoringAndRefereeSection() {
 @Composable
 private fun GameVariantsSection(lang: com.example.model.AppLanguage) {
     Text(
-        text = tr("توضیح کامل تمام ۶ حالت بازی با مثال", "All 6 Game Variants with Examples"),
+        text = tr("توضیح کامل تمام ۷ حالت بازی با مثال", "All 7 Game Variants with Examples"),
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.ExtraBold,
         color = MaterialTheme.colorScheme.primary,
@@ -405,6 +406,14 @@ private fun GameVariantsSection(lang: com.example.model.AppLanguage) {
             tr(
                 "حالت هیبرید (دو حرف همزمان): در هر دور دو حرف مختلف (مثلاً «م» و «ر») فعال می‌شوند و می‌توانید پاسخ هر بخش را با هر کدام که راحت‌تر است بنویسید!\nمثال («م / ر»): اسم «مریم» یا «رضا» هر دو صحیح هستند.",
                 "Hybrid (2 letters at once): two Persian letters (e.g. «م» & «ر») are active simultaneously — answer any category with either!\nExample: «مریم» or «رضا» both count.",
+            ),
+        ),
+        Triple(
+            GameVariant.CHALLENGER,
+            Color(0xFFE11D48) to Icons.Rounded.EmojiEvents,
+            tr(
+                "حالت چلنجر (دو حرف اجباری): مثل هیبرید دو حرف تصادفی یا به انتخاب شما مشخص می‌شود، اما هر کلمه حتماً باید شامل هر دو حرف باشد (در هر جای کلمه و با هر ترتیبی، بدون نیاز به پشت سر هم بودن).\nمثال برای «ا» و «ب»: «آبتین» یا «مهتاب» یا «بابک» صحیح است، اما «آرمین» یا «بهروز» غلط!",
+                "Challenger (Both Letters Required): 2 random or user-chosen letters are locked, and every word must contain BOTH letters anywhere in any position or order.\nExample («ا» & «ب»): «آبتین» or «بابک» is valid, whereas «آرمین» or «بهروز» is rejected!",
             ),
         ),
         Triple(
@@ -820,8 +829,8 @@ private fun GuideStepCard(
         ) {
             Surface(
                 shape = CircleShape,
-                color = AmirzaWoodTop,
-                border = BorderStroke(1.5.dp, AmirzaWoodLip),
+                color = CarvedWoodTop,
+                border = BorderStroke(1.5.dp, CarvedWoodLip),
                 modifier = Modifier.size(36.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -829,7 +838,7 @@ private fun GuideStepCard(
                         text = formatNum(stepNumber),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = AmirzaWoodInk,
+                        color = CarvedWoodInk,
                     )
                 }
             }

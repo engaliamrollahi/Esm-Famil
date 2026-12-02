@@ -108,7 +108,7 @@ import com.example.ui.components.LocalNetworkLobbyCard
 import com.example.ui.components.OfflineCacheStatusPill
 import com.example.ui.components.OnlineLobbyCard
 import com.example.ui.components.PlayerAvatarBadge
-import com.example.ui.components.QuizHudTopBar
+import com.example.ui.components.RoyalHudTopBar
 import com.example.ui.components.SectionCrownHeader
 import com.example.ui.components.bouncyPressScale
 import com.example.ui.localization.badge
@@ -220,8 +220,8 @@ fun HomeSetupScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Quiz of Kings Style Top Currency & Crown HUD Strip
-            QuizHudTopBar(
+            // Royal Top Currency & Crown HUD Strip
+            RoyalHudTopBar(
                 level = levelInfo.level,
                 careerScore = stats.totalCareerScore,
                 winStreak = stats.currentWinStreak,
@@ -229,7 +229,7 @@ fun HomeSetupScreen(
                 onOpenAchievements = onOpenAchievements,
             )
 
-            // Amirza + Quiz of Kings Hero Arena Banner
+            // Royal Hero Arena Banner
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -254,7 +254,7 @@ fun HomeSetupScreen(
                             .height(190.dp),
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.img_amirza_quiz_hero),
+                            painter = painterResource(id = R.drawable.img_royal_arena_hero),
                             contentDescription = tr("تصویر تالار بازی اسم فامیل", "Esm Famil royal arena illustration"),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
@@ -272,7 +272,7 @@ fun HomeSetupScreen(
                                 ),
                         )
 
-                        // Floating Amirza-style Carved Wood Tiles Trio in top-end corner
+                        // Floating Carved Wood Tiles Trio in top-end corner
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             modifier = Modifier
@@ -337,7 +337,7 @@ fun HomeSetupScreen(
                 }
             }
 
-            // Player Profile & Crown Rank Card (Quiz-of-Kings Medallion Style)
+            // Player Profile & Crown Rank Card (Royal Medallion Style)
             Game3DSurfaceCard(
                 borderColor = RoyalGold.copy(alpha = 0.55f),
                 lipColor = RoyalGoldLip.copy(alpha = 0.28f),
@@ -599,7 +599,7 @@ fun HomeSetupScreen(
                 }
             }
 
-            // 3 Quiz-of-Kings Duel Mode Cards
+            // 3 Duel Mode Cards
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionCrownHeader(
                     title = tr("انتخاب میدان رقابت", "Choose Arena Mode"),
@@ -886,6 +886,7 @@ fun HomeSetupScreen(
                                     val accent = when (variant) {
                                         GameVariant.CLASSIC -> EmeraldPlay
                                         GameVariant.HYBRID -> LapisBlue
+                                        GameVariant.CHALLENGER -> Color(0xFFE11D48)
                                         GameVariant.TURBO -> Color(0xFFE07A16)
                                         GameVariant.REVERSE -> Color(0xFF7C3AED)
                                         GameVariant.FINGLISH -> PersianTeal
@@ -894,6 +895,7 @@ fun HomeSetupScreen(
                                     val variantIcon = when (variant) {
                                         GameVariant.CLASSIC -> Icons.Rounded.Spellcheck
                                         GameVariant.HYBRID -> Icons.Rounded.LooksTwo
+                                        GameVariant.CHALLENGER -> Icons.Rounded.EmojiEvents
                                         GameVariant.TURBO -> Icons.Rounded.Bolt
                                         GameVariant.REVERSE -> Icons.Rounded.SwapHoriz
                                         GameVariant.FINGLISH -> Icons.Rounded.Translate
@@ -994,6 +996,9 @@ fun HomeSetupScreen(
                                         }
                                     }
                                 }
+                                if (rowVariants.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
                             }
                         }
                     }
@@ -1053,6 +1058,9 @@ fun HomeSetupScreen(
                         val isTurbo = settings.gameVariant == GameVariant.TURBO
                         val letterLabel = when {
                             isTurbo -> tr("حرف تصادفی", "Random letter")
+                            settings.gameVariant.usesDualLetters() && settings.letterPickMode == LetterPickMode.MANUAL_CHOICE ->
+                                tr("حرف «${settings.manualLetter}» و «${settings.manualSecondaryLetter}»", "Letters «${settings.manualLetter}» & «${settings.manualSecondaryLetter}»")
+                            settings.gameVariant == GameVariant.CHALLENGER -> tr("۲ حرف اجباری در کلمه", "2 required letters")
                             settings.gameVariant == GameVariant.HYBRID -> tr("۲ حرف همزمان", "2 simultaneous letters")
                             settings.letterPickMode == LetterPickMode.MANUAL_CHOICE -> tr("حرف «${settings.manualLetter}»", "Letter «${settings.manualLetter}»")
                             else -> tr("${formatNum(settings.selectedLetters.size)} حرف مجاز", "${formatNum(settings.selectedLetters.size)} letters")
@@ -1100,7 +1108,7 @@ fun HomeSetupScreen(
                 }
             }
 
-            // Giant Quiz-of-Kings 3D Beveled Shimmering Start Game CTA
+            // Giant 3D Beveled Shimmering Start Game CTA
             val canStartAi = selectedGameMode == GameMode.AI
             val canStartLocalHost = selectedGameMode == GameMode.LOCAL_NETWORK &&
                 localLobbyState.status == LocalConnectionStatus.CONNECTED &&

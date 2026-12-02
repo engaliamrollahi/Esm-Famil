@@ -75,11 +75,17 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.rounded.SportsEsports
+import com.example.R
 import com.example.model.AppLanguage
 import com.example.model.Category
 import com.example.model.Category.*
@@ -89,10 +95,10 @@ import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
-import com.example.ui.theme.AmirzaWoodInk
-import com.example.ui.theme.AmirzaWoodLip
-import com.example.ui.theme.AmirzaWoodMid
-import com.example.ui.theme.AmirzaWoodTop
+import com.example.ui.theme.CarvedWoodInk
+import com.example.ui.theme.CarvedWoodLip
+import com.example.ui.theme.CarvedWoodMid
+import com.example.ui.theme.CarvedWoodTop
 import com.example.ui.theme.LapisBlue
 import com.example.ui.theme.PersianTeal
 import com.example.ui.theme.RoyalGold
@@ -261,7 +267,7 @@ fun LanguageQuickToggleButton(
 }
 
 /**
- * Amirza-style 3D carved golden-wood letter tile with bottom lip, inner rim,
+ * 3D carved golden-wood letter tile with bottom lip, inner rim,
  * and spring flip-bounce animation whenever [letter] changes.
  */
 @Composable
@@ -324,7 +330,7 @@ fun LetterTileBadge(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(tileCorner))
-                .background(AmirzaWoodLip),
+                .background(CarvedWoodLip),
         )
         // Carved wooden face
         Box(
@@ -334,7 +340,7 @@ fun LetterTileBadge(
                 .clip(RoundedCornerShape(tileCorner))
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(AmirzaWoodTop, AmirzaWoodMid)
+                        colors = listOf(CarvedWoodTop, CarvedWoodMid)
                     )
                 )
                 .border(
@@ -347,7 +353,7 @@ fun LetterTileBadge(
         ) {
             Text(
                 text = letter,
-                color = AmirzaWoodInk,
+                color = CarvedWoodInk,
                 fontSize = (size.value * 0.47f).sp,
                 fontWeight = FontWeight.ExtraBold,
             )
@@ -412,6 +418,45 @@ fun avatarIcon(avatar: PlayerAvatar): ImageVector {
         PlayerAvatar.ADULT_WOMAN,
         PlayerAvatar.ELDER_MAN,
         PlayerAvatar.ELDER_WOMAN -> Icons.Rounded.Face
+        PlayerAvatar.GAME_SPARTAN,
+        PlayerAvatar.GAME_WITCHER,
+        PlayerAvatar.GAME_ASSASSIN,
+        PlayerAvatar.GAME_OUTLAW,
+        PlayerAvatar.GAME_RAIDER,
+        PlayerAvatar.GAME_AGENT,
+        PlayerAvatar.GAME_SAMURAI,
+        PlayerAvatar.GAME_SORCERESS,
+        PlayerAvatar.GAME_CYBER_SOLDIER,
+        PlayerAvatar.GAME_SOULS_KNIGHT,
+        PlayerAvatar.GAME_NEON_DUELIST,
+        PlayerAvatar.GAME_TREASURE_HUNTER -> Icons.Rounded.SportsEsports
+    }
+}
+
+@DrawableRes
+fun avatarDrawableRes(avatar: PlayerAvatar): Int? {
+    return when (avatar) {
+        PlayerAvatar.KID_BOY -> R.drawable.img_avatar_kid_boy
+        PlayerAvatar.KID_GIRL -> R.drawable.img_avatar_kid_girl
+        PlayerAvatar.TEEN_BOY -> R.drawable.img_avatar_teen_boy
+        PlayerAvatar.TEEN_GIRL -> R.drawable.img_avatar_teen_girl
+        PlayerAvatar.ADULT_MAN -> R.drawable.img_avatar_adult_man
+        PlayerAvatar.ADULT_WOMAN -> R.drawable.img_avatar_adult_woman
+        PlayerAvatar.ELDER_MAN -> R.drawable.img_avatar_elder_man
+        PlayerAvatar.ELDER_WOMAN -> R.drawable.img_avatar_elder_woman
+        PlayerAvatar.GAME_SPARTAN -> R.drawable.img_avatar_game_spartan
+        PlayerAvatar.GAME_WITCHER -> R.drawable.img_avatar_game_witcher
+        PlayerAvatar.GAME_ASSASSIN -> R.drawable.img_avatar_game_assassin
+        PlayerAvatar.GAME_OUTLAW -> R.drawable.img_avatar_game_outlaw
+        PlayerAvatar.GAME_RAIDER -> R.drawable.img_avatar_game_raider
+        PlayerAvatar.GAME_AGENT -> R.drawable.img_avatar_game_agent
+        PlayerAvatar.GAME_SAMURAI -> R.drawable.img_avatar_game_samurai
+        PlayerAvatar.GAME_SORCERESS -> R.drawable.img_avatar_game_sorceress
+        PlayerAvatar.GAME_CYBER_SOLDIER -> R.drawable.img_avatar_game_cyber_soldier
+        PlayerAvatar.GAME_SOULS_KNIGHT -> R.drawable.img_avatar_game_souls_knight
+        PlayerAvatar.GAME_NEON_DUELIST -> R.drawable.img_avatar_game_neon_duelist
+        PlayerAvatar.GAME_TREASURE_HUNTER -> R.drawable.img_avatar_game_treasure_hunter
+        else -> null
     }
 }
 
@@ -429,271 +474,72 @@ fun badgeIcon(badge: HonorBadge): ImageVector {
 }
 
 /**
- * Custom vector illustration for the 8 preset human avatars:
- * Kid, Teen, Adult, Elder in Male & Female variants, all with white/fair skin and black hair.
+ * 3D sculpted metallic emblem medallion used for classic crest avatars.
  */
 @Composable
-fun CharacterAvatarCanvas(
+private fun EmblemMedallion3D(
     avatar: PlayerAvatar,
-    modifier: Modifier = Modifier,
+    size: Dp,
+    useOpponentPalette: Boolean,
+    contentDesc: String,
 ) {
-    val bgTop: Color
-    val bgBottom: Color
-    val shirtColor: Color
-    when (avatar) {
-        PlayerAvatar.KID_BOY -> {
-            bgTop = Color(0xFF4CC9F0); bgBottom = Color(0xFF2563EB); shirtColor = Color(0xFF22C55E)
-        }
-        PlayerAvatar.KID_GIRL -> {
-            bgTop = Color(0xFFF472B6); bgBottom = Color(0xFFDB2777); shirtColor = Color(0xFFA855F7)
-        }
-        PlayerAvatar.TEEN_BOY -> {
-            bgTop = Color(0xFF38BDF8); bgBottom = Color(0xFF0F766E); shirtColor = Color(0xFF1D4ED8)
-        }
-        PlayerAvatar.TEEN_GIRL -> {
-            bgTop = Color(0xFFFB7185); bgBottom = Color(0xFF9333EA); shirtColor = Color(0xFFEC4899)
-        }
-        PlayerAvatar.ADULT_MAN -> {
-            bgTop = Color(0xFF3B82F6); bgBottom = Color(0xFF1E3A8A); shirtColor = Color(0xFF0F172A)
-        }
-        PlayerAvatar.ADULT_WOMAN -> {
-            bgTop = Color(0xFFF59E0B); bgBottom = Color(0xFFB45309); shirtColor = Color(0xFF7C3AED)
-        }
-        PlayerAvatar.ELDER_MAN -> {
-            bgTop = Color(0xFF14B8A6); bgBottom = Color(0xFF115E59); shirtColor = Color(0xFF475569)
-        }
-        else -> {
-            bgTop = Color(0xFFA78BFA); bgBottom = Color(0xFF5B21B6); shirtColor = Color(0xFFBE185D)
-        }
+    val paletteColors = when {
+        useOpponentPalette -> listOf(Color(0xFF38BDF8), LapisBlue, Color(0xFF0F172A))
+        avatar == PlayerAvatar.PEN_MASTER -> listOf(Color(0xFFFDE68A), SaffronGold, Color(0xFF92400E))
+        avatar == PlayerAvatar.CROWN -> listOf(Color(0xFFFCD34D), Color(0xFFD97706), Color(0xFF78350F))
+        avatar == PlayerAvatar.SCHOLAR -> listOf(Color(0xFF5EEAD4), PersianTeal, Color(0xFF134E4A))
+        avatar == PlayerAvatar.EXPLORER -> listOf(Color(0xFF93C5FD), LapisBlue, Color(0xFF1E3A8A))
+        avatar == PlayerAvatar.LION -> listOf(Color(0xFFFCA5A5), Color(0xFFDC2626), Color(0xFF7F1D1D))
+        avatar == PlayerAvatar.LIGHTNING -> listOf(Color(0xFFC4B5FD), Color(0xFF7C3AED), Color(0xFF3B0764))
+        else -> listOf(SaffronGoldLight, SaffronGold, RoyalGoldLip)
     }
 
-    val skinTone = Color(0xFFFCE3D2) // Fair / white skin
-    val skinShade = Color(0xFFF3C8B2)
-    val blackHair = Color(0xFF18181B) // Rich black hair
-    val hairHighlight = Color(0xFF27272A)
-    val cheekColor = Color(0xFFF48FB1).copy(alpha = 0.5f)
-
-    androidx.compose.foundation.Canvas(modifier = modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        val cx = w / 2f
-
-        // Backdrop
-        drawRect(brush = Brush.verticalGradient(listOf(bgTop, bgBottom)))
-
-        val isKid = avatar == PlayerAvatar.KID_BOY || avatar == PlayerAvatar.KID_GIRL
-        val isTeen = avatar == PlayerAvatar.TEEN_BOY || avatar == PlayerAvatar.TEEN_GIRL
-        val isAdult = avatar == PlayerAvatar.ADULT_MAN || avatar == PlayerAvatar.ADULT_WOMAN
-        val isElder = avatar == PlayerAvatar.ELDER_MAN || avatar == PlayerAvatar.ELDER_WOMAN
-        val isFemale = avatar == PlayerAvatar.KID_GIRL || avatar == PlayerAvatar.TEEN_GIRL ||
-            avatar == PlayerAvatar.ADULT_WOMAN || avatar == PlayerAvatar.ELDER_WOMAN
-
-        val headY = if (isKid) h * 0.48f else h * 0.45f
-        val headR = if (isKid) w * 0.27f else w * 0.245f
-
-        // Shoulders & shirt
-        drawCircle(
-            color = shirtColor,
-            radius = w * 0.34f,
-            center = androidx.compose.ui.geometry.Offset(cx, h * 0.94f),
-        )
-        // Collar detail
-        drawCircle(
-            color = skinTone,
-            radius = w * 0.085f,
-            center = androidx.compose.ui.geometry.Offset(cx, headY + headR * 0.92f),
-        )
-
-        // Back layer black hair for female characters
-        if (isFemale) {
-            when {
-                avatar == PlayerAvatar.KID_GIRL -> {
-                    // Cute twin black pigtails + colorful ties
-                    drawCircle(blackHair, radius = headR * 0.48f, center = androidx.compose.ui.geometry.Offset(cx - headR * 0.98f, headY + headR * 0.12f))
-                    drawCircle(blackHair, radius = headR * 0.48f, center = androidx.compose.ui.geometry.Offset(cx + headR * 0.98f, headY + headR * 0.12f))
-                    drawCircle(Color(0xFFFFD166), radius = headR * 0.16f, center = androidx.compose.ui.geometry.Offset(cx - headR * 0.72f, headY - headR * 0.08f))
-                    drawCircle(Color(0xFFFFD166), radius = headR * 0.16f, center = androidx.compose.ui.geometry.Offset(cx + headR * 0.72f, headY - headR * 0.08f))
-                }
-                avatar == PlayerAvatar.ELDER_WOMAN -> {
-                    // Top classic black bun
-                    drawCircle(blackHair, radius = headR * 0.45f, center = androidx.compose.ui.geometry.Offset(cx, headY - headR * 1.15f))
-                }
-                else -> {
-                    // Long black hair framing shoulders
-                    drawRoundRect(
-                        color = blackHair,
-                        topLeft = androidx.compose.ui.geometry.Offset(cx - headR * 1.12f, headY - headR * 0.75f),
-                        size = androidx.compose.ui.geometry.Size(headR * 2.24f, headR * 2.15f),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(headR * 0.85f, headR * 0.85f),
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.radialGradient(
+                    colors = paletteColors,
+                )
+            ),
+    ) {
+        // 3D specular gloss dome at top
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.42f),
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.28f),
+                        )
                     )
-                }
-            }
-        }
-
-        // Ears
-        drawCircle(skinShade, radius = headR * 0.22f, center = androidx.compose.ui.geometry.Offset(cx - headR * 0.96f, headY + headR * 0.08f))
-        drawCircle(skinShade, radius = headR * 0.22f, center = androidx.compose.ui.geometry.Offset(cx + headR * 0.96f, headY + headR * 0.08f))
-
-        // Fair/white skin face
-        drawCircle(
-            color = skinTone,
-            radius = headR,
-            center = androidx.compose.ui.geometry.Offset(cx, headY),
+                ),
         )
-
-        // Rosy cheeks (extra prominent for kids)
-        val cheekR = if (isKid) headR * 0.19f else headR * 0.13f
-        drawCircle(cheekColor, radius = cheekR, center = androidx.compose.ui.geometry.Offset(cx - headR * 0.52f, headY + headR * 0.22f))
-        drawCircle(cheekColor, radius = cheekR, center = androidx.compose.ui.geometry.Offset(cx + headR * 0.52f, headY + headR * 0.22f))
-
-        // Front black hair styling by age & gender
-        if (!isFemale) {
-            // Top hair cap in crisp black
-            drawArc(
-                color = blackHair,
-                startAngle = 185f,
-                sweepAngle = 170f,
-                useCenter = true,
-                topLeft = androidx.compose.ui.geometry.Offset(cx - headR * 1.03f, headY - headR * 1.12f),
-                size = androidx.compose.ui.geometry.Size(headR * 2.06f, headR * 1.35f),
-            )
-            if (isKid) {
-                // Playful black cowlick curl
-                drawCircle(blackHair, radius = headR * 0.28f, center = androidx.compose.ui.geometry.Offset(cx + headR * 0.2f, headY - headR * 0.92f))
-            } else if (isTeen) {
-                // Stylish swept fringe in black
-                drawOval(
-                    color = hairHighlight,
-                    topLeft = androidx.compose.ui.geometry.Offset(cx - headR * 0.72f, headY - headR * 1.02f),
-                    size = androidx.compose.ui.geometry.Size(headR * 1.38f, headR * 0.48f),
-                )
-            }
-        } else {
-            // Swept black bangs / crown
-            drawArc(
-                color = blackHair,
-                startAngle = 180f,
-                sweepAngle = 180f,
-                useCenter = true,
-                topLeft = androidx.compose.ui.geometry.Offset(cx - headR * 1.02f, headY - headR * 1.06f),
-                size = androidx.compose.ui.geometry.Size(headR * 2.04f, headR * 1.25f),
-            )
-            if (isTeen) {
-                // Sporty bright headband over black hair
-                drawArc(
-                    color = Color(0xFF38BDF8),
-                    startAngle = 195f,
-                    sweepAngle = 150f,
-                    useCenter = false,
-                    topLeft = androidx.compose.ui.geometry.Offset(cx - headR * 0.96f, headY - headR * 0.96f),
-                    size = androidx.compose.ui.geometry.Size(headR * 1.92f, headR * 1.0f),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.04f),
-                )
-            }
-        }
-
-        // Eyes & black eyebrows
-        val eyeY = headY - headR * 0.02f
-        val eyeOffset = headR * 0.36f
-        val eyeR = if (isKid) headR * 0.135f else headR * 0.11f
-        drawCircle(blackHair, radius = eyeR, center = androidx.compose.ui.geometry.Offset(cx - eyeOffset, eyeY))
-        drawCircle(blackHair, radius = eyeR, center = androidx.compose.ui.geometry.Offset(cx + eyeOffset, eyeY))
-        // Eye sparkle
-        drawCircle(Color.White, radius = eyeR * 0.36f, center = androidx.compose.ui.geometry.Offset(cx - eyeOffset + eyeR * 0.25f, eyeY - eyeR * 0.25f))
-        drawCircle(Color.White, radius = eyeR * 0.36f, center = androidx.compose.ui.geometry.Offset(cx + eyeOffset + eyeR * 0.25f, eyeY - eyeR * 0.25f))
-
-        // Black eyebrows
-        drawLine(
-            color = blackHair,
-            start = androidx.compose.ui.geometry.Offset(cx - eyeOffset - headR * 0.14f, eyeY - headR * 0.22f),
-            end = androidx.compose.ui.geometry.Offset(cx - eyeOffset + headR * 0.14f, eyeY - headR * 0.24f),
-            strokeWidth = w * 0.028f,
-            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        // Subtle 3D icon depth shadow
+        Icon(
+            imageVector = avatarIcon(avatar),
+            contentDescription = null,
+            tint = Color.Black.copy(alpha = 0.35f),
+            modifier = Modifier
+                .size(size * 0.54f)
+                .offset(y = 2.dp),
         )
-        drawLine(
-            color = blackHair,
-            start = androidx.compose.ui.geometry.Offset(cx + eyeOffset - headR * 0.14f, eyeY - headR * 0.24f),
-            end = androidx.compose.ui.geometry.Offset(cx + eyeOffset + headR * 0.14f, eyeY - headR * 0.22f),
-            strokeWidth = w * 0.028f,
-            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        Icon(
+            imageVector = avatarIcon(avatar),
+            contentDescription = contentDesc,
+            tint = Color.White,
+            modifier = Modifier.size(size * 0.54f),
         )
-
-        // Facial traits by age (beard/mustache for adult man, glasses & smile lines for elders)
-        if (avatar == PlayerAvatar.ADULT_MAN) {
-            // Groomed short black beard & mustache
-            drawArc(
-                color = blackHair,
-                startAngle = 15f,
-                sweepAngle = 150f,
-                useCenter = false,
-                topLeft = androidx.compose.ui.geometry.Offset(cx - headR * 0.72f, headY + headR * 0.1f),
-                size = androidx.compose.ui.geometry.Size(headR * 1.44f, headR * 0.85f),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = headR * 0.22f, cap = androidx.compose.ui.graphics.StrokeCap.Round),
-            )
-        }
-        if (avatar == PlayerAvatar.ELDER_MAN) {
-            // Classic black mustache
-            drawRoundRect(
-                color = blackHair,
-                topLeft = androidx.compose.ui.geometry.Offset(cx - headR * 0.34f, headY + headR * 0.24f),
-                size = androidx.compose.ui.geometry.Size(headR * 0.68f, headR * 0.15f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(headR * 0.1f, headR * 0.1f),
-            )
-        }
-        if (isElder) {
-            // Reading glasses
-            val glassR = headR * 0.24f
-            val glassColor = Color(0xFF475569)
-            drawCircle(
-                color = glassColor,
-                radius = glassR,
-                center = androidx.compose.ui.geometry.Offset(cx - eyeOffset, eyeY),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.026f),
-            )
-            drawCircle(
-                color = glassColor,
-                radius = glassR,
-                center = androidx.compose.ui.geometry.Offset(cx + eyeOffset, eyeY),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.026f),
-            )
-            drawLine(
-                color = glassColor,
-                start = androidx.compose.ui.geometry.Offset(cx - eyeOffset + glassR, eyeY),
-                end = androidx.compose.ui.geometry.Offset(cx + eyeOffset - glassR, eyeY),
-                strokeWidth = w * 0.024f,
-            )
-            // Subtle forehead wisdom crease
-            drawLine(
-                color = skinShade,
-                start = androidx.compose.ui.geometry.Offset(cx - headR * 0.26f, headY - headR * 0.45f),
-                end = androidx.compose.ui.geometry.Offset(cx + headR * 0.26f, headY - headR * 0.45f),
-                strokeWidth = w * 0.018f,
-                cap = androidx.compose.ui.graphics.StrokeCap.Round,
-            )
-        }
-
-        // Smile
-        val smileColor = if (isFemale && !isKid) Color(0xFFC2185B) else Color(0xFF7F1D1D)
-        drawArc(
-            color = smileColor,
-            startAngle = 20f,
-            sweepAngle = 140f,
-            useCenter = false,
-            topLeft = androidx.compose.ui.geometry.Offset(cx - headR * 0.3f, headY + headR * 0.26f),
-            size = androidx.compose.ui.geometry.Size(headR * 0.6f, headR * 0.34f),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.03f, cap = androidx.compose.ui.graphics.StrokeCap.Round),
-        )
-        if (isAdult && isFemale) {
-            // Golden earrings
-            drawCircle(RoyalGold, radius = headR * 0.1f, center = androidx.compose.ui.geometry.Offset(cx - headR * 0.96f, headY + headR * 0.3f))
-            drawCircle(RoyalGold, radius = headR * 0.1f, center = androidx.compose.ui.geometry.Offset(cx + headR * 0.96f, headY + headR * 0.3f))
-        }
     }
 }
 
 /**
- * Quiz-of-Kings style circular avatar medallion with golden bezel ring.
- * Supports custom uploaded photo (Base64), Google profile URL, 8 human characters, and 6 classic icons.
+ * Royal 3D circular avatar medallion with sculpted golden bezel ring & gloss highlight.
+ * Supports custom uploaded photo (Base64), Google profile URL, 20 3D studio portraits
+ * (8 human characters + 12 famous game heroes), and 6 3D sculpted classic crests.
  */
 @Composable
 fun PlayerAvatarBadge(
@@ -708,41 +554,48 @@ fun PlayerAvatarBadge(
     val decodedBitmap = remember(photoBase64) {
         com.example.data.ProfilePhotoHelper.decodeBase64Image(photoBase64)
     }
-    val innerGradient = if (useOpponentPalette) {
-        listOf(LapisBlue, PersianTeal)
-    } else {
-        listOf(SaffronGold, SaffronGoldLight)
-    }
+    val drawableRes = remember(avatar) { avatarDrawableRes(avatar) }
     val ringBrush = Brush.linearGradient(
-        colors = listOf(RoyalGoldTop, RoyalGold, RoyalGoldLip)
+        colors = if (useOpponentPalette) {
+            listOf(Color(0xFF93C5FD), LapisBlue, Color(0xFF1E3A8A))
+        } else {
+            listOf(Color(0xFFFFF3C4), RoyalGoldTop, RoyalGold, RoyalGoldLip)
+        }
     )
+    val shadowColor = if (useOpponentPalette) {
+        Color(0xFF0F172A).copy(alpha = 0.48f)
+    } else {
+        RoyalGoldLip.copy(alpha = 0.62f)
+    }
+    val borderWidth = (size.value * 0.055f).coerceIn(2f, 3.5f).dp
+    val lipOffset = (size.value * 0.045f).coerceIn(1.5f, 3.5f).dp
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier = modifier.size(size),
+        modifier = modifier.size(width = size, height = size + lipOffset),
     ) {
-        // Subtle 3D drop shadow rim
+        // 3D pedestal drop shadow lip
         Box(
             modifier = Modifier
                 .size(size)
-                .offset(y = 2.dp)
+                .offset(y = lipOffset)
                 .clip(CircleShape)
-                .background(RoyalGoldLip.copy(alpha = 0.55f)),
+                .background(shadowColor),
         )
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(size)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(colors = innerGradient))
-                .border(width = 2.5.dp, brush = ringBrush, shape = CircleShape),
+                .background(Color(0xFF1E293B))
+                .border(width = borderWidth, brush = ringBrush, shape = CircleShape),
         ) {
             when {
                 decodedBitmap != null -> {
-                    androidx.compose.foundation.Image(
+                    Image(
                         bitmap = decodedBitmap,
                         contentDescription = tr("تصویر پروفایل", "Profile photo"),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().clip(CircleShape),
                     )
                 }
@@ -750,22 +603,39 @@ fun PlayerAvatarBadge(
                     coil.compose.AsyncImage(
                         model = photoUrl,
                         contentDescription = tr("عکس گوگل", "Google profile photo"),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().clip(CircleShape),
                     )
                 }
-                avatar.isHumanCharacter -> {
-                    CharacterAvatarCanvas(
-                        avatar = avatar,
+                drawableRes != null -> {
+                    Image(
+                        painter = painterResource(id = drawableRes),
+                        contentDescription = avatar.title(lang),
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().clip(CircleShape),
+                    )
+                    // Subtle 3D glass rim depth over portrait
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = 0.14f),
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.18f),
+                                    )
+                                )
+                            ),
                     )
                 }
                 else -> {
-                    Icon(
-                        imageVector = avatarIcon(avatar),
-                        contentDescription = avatar.title(lang),
-                        tint = Color.White,
-                        modifier = Modifier.size(size * 0.52f),
+                    EmblemMedallion3D(
+                        avatar = avatar,
+                        size = size,
+                        useOpponentPalette = useOpponentPalette,
+                        contentDesc = avatar.title(lang),
                     )
                 }
             }

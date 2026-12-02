@@ -193,7 +193,7 @@ fun RoundResultScreen(
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             LetterTileBadge(letter = roundResult.targetLetter, size = 44.dp)
-                            if (roundResult.gameVariant == GameVariant.HYBRID && !roundResult.secondaryTargetLetter.isNullOrBlank()) {
+                            if (roundResult.gameVariant.usesDualLetters() && !roundResult.secondaryTargetLetter.isNullOrBlank()) {
                                 LetterTileBadge(letter = roundResult.secondaryTargetLetter, size = 44.dp)
                             } else if (englishMapped != null) {
                                 LetterTileBadge(letter = englishMapped, size = 44.dp)
@@ -205,6 +205,8 @@ fun RoundResultScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 val headerLetterSummary = when {
+                                    roundResult.gameVariant == GameVariant.CHALLENGER && !roundResult.secondaryTargetLetter.isNullOrBlank() ->
+                                        "«${roundResult.targetLetter}» + «${roundResult.secondaryTargetLetter}»"
                                     roundResult.gameVariant == GameVariant.HYBRID && !roundResult.secondaryTargetLetter.isNullOrBlank() ->
                                         "«${roundResult.targetLetter}» / «${roundResult.secondaryTargetLetter}»"
                                     englishMapped != null ->
@@ -434,7 +436,7 @@ fun RoundResultScreen(
                         }
                     }
 
-                    // Multi-player Leaderboard Card OR 2-Player Quiz-of-Kings VS Round Scoreboard Card
+                    // Multi-player Leaderboard Card OR 2-Player Royal VS Round Scoreboard Card
                     if (roundResult.participants.size > 1) {
                         item {
                             MultiPlayerRoundStandingsCard(
@@ -842,6 +844,10 @@ fun RoundResultScreen(
                                                 GameVariant.HYBRID -> tr(
                                                     "با «${roundResult.targetLetter}» یا «${roundResult.secondaryTargetLetter.orEmpty()}» شروع نشده",
                                                     "Must start with «${roundResult.targetLetter}» or «${roundResult.secondaryTargetLetter.orEmpty()}»",
+                                                )
+                                                GameVariant.CHALLENGER -> tr(
+                                                    "هر دو حرف «${roundResult.targetLetter}» و «${roundResult.secondaryTargetLetter.orEmpty()}» در کلمه نیست",
+                                                    "Must contain both «${roundResult.targetLetter}» & «${roundResult.secondaryTargetLetter.orEmpty()}»",
                                                 )
                                                 GameVariant.REVERSE -> tr(
                                                     "برعکس‌شده باید با «${roundResult.targetLetter}» شروع شود",

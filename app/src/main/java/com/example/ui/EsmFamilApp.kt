@@ -89,6 +89,7 @@ import com.example.model.GameSettings
 import com.example.model.LocalCacheStatus
 import com.example.model.LocalLobbyState
 import com.example.model.OnlineLobbyState
+import com.example.model.PlayerAnalyticsState
 import com.example.ui.components.DailyLeaderboardDialog
 import com.example.ui.components.PersianTileBackdrop
 import com.example.ui.localization.tr
@@ -143,6 +144,7 @@ fun EsmFamilApp(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
+    val analytics by viewModel.analytics.collectAsStateWithLifecycle()
     val selectedGameMode by viewModel.selectedGameMode.collectAsStateWithLifecycle()
     val localLobbyState by viewModel.localLobbyState.collectAsStateWithLifecycle()
     val onlineLobbyState by viewModel.onlineLobbyState.collectAsStateWithLifecycle()
@@ -281,6 +283,7 @@ fun EsmFamilApp(
                         viewModel = viewModel,
                         settings = settings,
                         stats = stats,
+                        analytics = analytics,
                         selectedGameMode = selectedGameMode,
                         localLobbyState = localLobbyState,
                         onlineLobbyState = onlineLobbyState,
@@ -320,6 +323,7 @@ private fun MainHubScaffold(
     viewModel: EsmFamilViewModel,
     settings: GameSettings,
     stats: AppStats,
+    analytics: PlayerAnalyticsState,
     selectedGameMode: GameMode,
     localLobbyState: LocalLobbyState,
     onlineLobbyState: OnlineLobbyState,
@@ -574,6 +578,7 @@ private fun MainHubScaffold(
                                 SettingsScreen(
                                     settings = settings,
                                     stats = stats,
+                                    analytics = analytics,
                                     onSetSoundEnabled = viewModel::setSoundEnabled,
                                     onSetSoundEffectPack = viewModel::setSoundEffectPack,
                                     onTestSoundTap = { viewModel.soundManager.playTap() },
@@ -604,6 +609,7 @@ private fun MainHubScaffold(
                                     onSetBotDifficulty = viewModel::setBotDifficulty,
                                     onSetLetterPickMode = viewModel::setLetterPickMode,
                                     onSetManualLetter = viewModel::setManualLetter,
+                                    onSetManualSecondaryLetter = viewModel::setManualSecondaryLetter,
                                     onToggleLetter = viewModel::toggleLetterSelection,
                                     onSelectAllLetters = viewModel::selectAllLetters,
                                     onSelectPopularLetters = viewModel::selectPopularLetters,

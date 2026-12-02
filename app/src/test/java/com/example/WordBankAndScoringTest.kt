@@ -262,4 +262,65 @@ class WordBankAndScoringTest {
         assertFalse(wrongGirl.isPlayerValid)
         assertEquals(0, wrongGirl.playerScore)
     }
+
+    @Test
+    fun `challenger mode requires both letters anywhere regardless of position or order`() {
+        assertTrue(PersianTextHelper.containsAllTargetLetters("آبتین", "ا", "ب"))
+        assertTrue(PersianTextHelper.containsAllTargetLetters("ابتین", "ا", "ب"))
+        assertTrue(PersianTextHelper.containsAllTargetLetters("بابک", "ا", "ب"))
+        assertTrue(PersianTextHelper.containsAllTargetLetters("مهتاب", "م", "ت"))
+        assertFalse(PersianTextHelper.containsAllTargetLetters("آرمین", "ا", "ب"))
+        assertFalse(PersianTextHelper.containsAllTargetLetters("بهروز", "ا", "ب"))
+
+        val evals = RoundEvaluator.evaluateTwoPlayers(
+            targetLetter = "ا",
+            secondaryTargetLetter = "ب",
+            gameVariant = GameVariant.CHALLENGER,
+            localAnswers = mapOf(
+                Category.BOY_NAME to "آبتین",
+                Category.GIRL_NAME to "مهتاب",
+                Category.ANIMAL to "آرمین",
+                Category.FRUIT to "بهروز",
+            ),
+            opponentAnswers = mapOf(
+                Category.BOY_NAME to "آبتین",
+                Category.GIRL_NAME to "زینب",
+            ),
+        )
+
+        val sharedBoy = evals.first { it.category == Category.BOY_NAME }
+        assertTrue(sharedBoy.startsWithCorrectLetter)
+        assertTrue(sharedBoy.isPlayerValid)
+        assertTrue(sharedBoy.isSharedAnswer)
+        assertEquals(5, sharedBoy.playerScore)
+
+        val validNonAdjacentGirl = evals.first { it.category == Category.GIRL_NAME }
+        assertTrue(validNonAdjacentGirl.startsWithCorrectLetter)
+        assertTrue(validNonAdjacentGirl.isPlayerValid)
+        assertEquals(10, validNonAdjacentGirl.playerScore)
+
+        val missingSecond = evals.first { it.category == Category.ANIMAL }
+        assertFalse(missingSecond.startsWithCorrectLetter)
+        assertFalse(missingSecond.isPlayerValid)
+        assertEquals(0, missingSecond.playerScore)
+
+        val missingFirst = evals.first { it.category == Category.FRUIT }
+        assertFalse(missingFirst.startsWithCorrectLetter)
+        assertFalse(missingFirst.isPlayerValid)
+        assertEquals(0, missingFirst.playerScore)
+
+        val botEvals = RoundEvaluator.evaluateAgainstBot(
+            targetLetter = "ا",
+            secondaryTargetLetter = "ب",
+            gameVariant = GameVariant.CHALLENGER,
+            playerAnswers = mapOf(Category.BOY_NAME to "آبتین"),
+            difficulty = BotDifficulty.HARD,
+        )
+        assertEquals(Category.entries.size, botEvals.size)
+        assertTrue(botEvals.first { it.category == Category.BOY_NAME }.isPlayerValid)
+
+        val partner = WordBank.pickChallengerPartner("ا", PERSIAN_ALPHABET.filter { it != "ا" })
+        assertNotNull(partner)
+        assertTrue(partner != "ا")
+    }
 }

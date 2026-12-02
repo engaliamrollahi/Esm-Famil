@@ -33,9 +33,11 @@ import com.example.model.GameVariant
 import com.example.model.HonorBadge
 import com.example.model.LetterPickMode
 import com.example.model.LocalCacheStatus
+import com.example.model.MatchOutcome
 import com.example.model.MatchProgressionDelta
 import com.example.model.MusicTrack
 import com.example.model.PERSIAN_ALPHABET
+import com.example.model.PlayerAnalyticsState
 import com.example.model.PlayerAvatar
 import com.example.model.REFEREE_AUTO
 import com.example.model.RoundResult
@@ -58,6 +60,7 @@ class SettingsRepository(private val context: Context) {
         val BOT_DIFFICULTY = stringPreferencesKey("bot_difficulty")
         val LETTER_PICK_MODE = stringPreferencesKey("letter_pick_mode")
         val MANUAL_LETTER = stringPreferencesKey("manual_letter")
+        val MANUAL_SECONDARY_LETTER = stringPreferencesKey("manual_secondary_letter")
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         val MUSIC_ENABLED = booleanPreferencesKey("music_enabled")
         val MUSIC_TRACK = stringPreferencesKey("music_track")
@@ -87,12 +90,15 @@ class SettingsRepository(private val context: Context) {
         val GOOGLE_PHOTO_URL = stringPreferencesKey("google_photo_url")
         val TOTAL_GAMES = intPreferencesKey("total_games")
         val TOTAL_WINS = intPreferencesKey("total_wins")
+        val TOTAL_DRAWS = intPreferencesKey("total_draws")
+        val TOTAL_LOSSES = intPreferencesKey("total_losses")
         val TOTAL_CAREER_SCORE = intPreferencesKey("total_career_score")
         val HIGH_SCORE = intPreferencesKey("high_score")
         val CURRENT_WIN_STREAK = intPreferencesKey("current_win_streak")
         val BEST_WIN_STREAK = intPreferencesKey("best_win_streak")
         val HARD_WINS = intPreferencesKey("hard_wins")
         val PERFECT_ROUNDS = intPreferencesKey("perfect_rounds")
+        val ANALYTICS_DATA = stringPreferencesKey("analytics_data")
 
         val ACH_LETTER_WINS = stringPreferencesKey("ach_letter_wins")
         val ACH_CATEGORY_PERFECTS = stringPreferencesKey("ach_category_perfects")
@@ -144,6 +150,7 @@ class SettingsRepository(private val context: Context) {
                 LetterPickMode.entries.find { it.name == name }
             } ?: LetterPickMode.RANDOM_FROM_SELECTED,
             manualLetter = prefs[Keys.MANUAL_LETTER]?.takeIf { it in PERSIAN_ALPHABET } ?: "م",
+            manualSecondaryLetter = prefs[Keys.MANUAL_SECONDARY_LETTER]?.takeIf { it in PERSIAN_ALPHABET } ?: "ب",
             soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
             musicEnabled = prefs[Keys.MUSIC_ENABLED] ?: true,
             musicTrack = prefs[Keys.MUSIC_TRACK]?.let { id ->
@@ -187,6 +194,10 @@ class SettingsRepository(private val context: Context) {
 
     val statsFlow: Flow<AppStats> = context.dataStore.data.map { prefs ->
         readStatsFromPrefs(prefs)
+    }
+
+    val analyticsFlow: Flow<PlayerAnalyticsState> = context.dataStore.data.map { prefs ->
+        PlayerAnalyticsState.decode(prefs[Keys.ANALYTICS_DATA])
     }
 
     val achievementTrackerFlow: Flow<AchievementTrackerState> = context.dataStore.data.map { prefs ->
@@ -256,6 +267,8 @@ class SettingsRepository(private val context: Context) {
             googlePhotoUrl = prefs[Keys.GOOGLE_PHOTO_URL] ?: "",
             totalGamesPlayed = prefs[Keys.TOTAL_GAMES] ?: 0,
             totalWins = prefs[Keys.TOTAL_WINS] ?: 0,
+            totalDraws = prefs[Keys.TOTAL_DRAWS] ?: 0,
+            totalLosses = prefs[Keys.TOTAL_LOSSES] ?: 0,
             totalCareerScore = prefs[Keys.TOTAL_CAREER_SCORE] ?: 0,
             highScore = prefs[Keys.HIGH_SCORE] ?: 0,
             currentWinStreak = prefs[Keys.CURRENT_WIN_STREAK] ?: 0,
@@ -284,6 +297,7 @@ class SettingsRepository(private val context: Context) {
                     LetterPickMode.entries.find { it.name == name }
                 } ?: LetterPickMode.RANDOM_FROM_SELECTED,
                 manualLetter = prefs[Keys.MANUAL_LETTER]?.takeIf { it in PERSIAN_ALPHABET } ?: "م",
+                manualSecondaryLetter = prefs[Keys.MANUAL_SECONDARY_LETTER]?.takeIf { it in PERSIAN_ALPHABET } ?: "ب",
                 soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
                 musicEnabled = prefs[Keys.MUSIC_ENABLED] ?: true,
                 musicTrack = prefs[Keys.MUSIC_TRACK]?.let { id ->
@@ -331,6 +345,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.BOT_DIFFICULTY] = updated.botDifficulty.name
             prefs[Keys.LETTER_PICK_MODE] = updated.letterPickMode.name
             prefs[Keys.MANUAL_LETTER] = updated.manualLetter
+            prefs[Keys.MANUAL_SECONDARY_LETTER] = updated.manualSecondaryLetter
             prefs[Keys.SOUND_ENABLED] = updated.soundEnabled
             prefs[Keys.MUSIC_ENABLED] = updated.musicEnabled
             prefs[Keys.MUSIC_TRACK] = updated.musicTrack.id
@@ -435,19 +450,30 @@ class SettingsRepository(private val context: Context) {
         difficulty: BotDifficulty,
         perfectRoundsEarned: Int,
         gameMode: GameMode = GameMode.AI,
+        outcome: MatchOutcome = if (won) MatchOutcome.WIN else MatchOutcome.LOSS,
+        matchElapsedSeconds: Int = 0,
+        gameVariant: GameVariant = GameVariant.CLASSIC,
     ): MatchProgressionDelta {
         var delta: MatchProgressionDelta? = null
+        val resolvedOutcome = if (won) MatchOutcome.WIN else outcome
+        val isWin = resolvedOutcome == MatchOutcome.WIN
         context.dataStore.edit { prefs ->
             val oldStats = readStatsFromPrefs(prefs)
             val oldLevel = oldStats.levelInfo
             val oldBadges = oldStats.unlockedBadges.toSet()
 
-            val winBonus = if (won) 50 else 0
+            val winBonus = if (isWin) 50 else 0
             val earnedCareer = playerScore.coerceAtLeast(0) + winBonus
-            val nextWins = if (won) oldStats.totalWins + 1 else oldStats.totalWins
-            val nextStreak = if (won) oldStats.currentWinStreak + 1 else 0
+            val nextWins = if (isWin) oldStats.totalWins + 1 else oldStats.totalWins
+            val nextDraws = if (resolvedOutcome == MatchOutcome.DRAW) oldStats.totalDraws + 1 else oldStats.totalDraws
+            val nextLosses = if (resolvedOutcome == MatchOutcome.LOSS) oldStats.totalLosses + 1 else oldStats.totalLosses
+            val nextStreak = when (resolvedOutcome) {
+                MatchOutcome.WIN -> oldStats.currentWinStreak + 1
+                MatchOutcome.DRAW -> oldStats.currentWinStreak
+                MatchOutcome.LOSS -> 0
+            }
             val nextBestStreak = maxOf(oldStats.bestWinStreak, nextStreak)
-            val nextHardWins = if (won && gameMode == GameMode.AI && difficulty == BotDifficulty.HARD) {
+            val nextHardWins = if (isWin && gameMode == GameMode.AI && difficulty == BotDifficulty.HARD) {
                 oldStats.hardWins + 1
             } else {
                 oldStats.hardWins
@@ -458,6 +484,8 @@ class SettingsRepository(private val context: Context) {
 
             prefs[Keys.TOTAL_GAMES] = oldStats.totalGamesPlayed + 1
             prefs[Keys.TOTAL_WINS] = nextWins
+            prefs[Keys.TOTAL_DRAWS] = nextDraws
+            prefs[Keys.TOTAL_LOSSES] = nextLosses
             prefs[Keys.TOTAL_CAREER_SCORE] = nextCareerScore
             prefs[Keys.HIGH_SCORE] = nextHighScore
             prefs[Keys.CURRENT_WIN_STREAK] = nextStreak
@@ -466,9 +494,20 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.PERFECT_ROUNDS] = nextPerfectRounds
             prefs[Keys.PROGRESS_PENDING_SYNC] = true
 
+            val currentAnalytics = PlayerAnalyticsState.decode(prefs[Keys.ANALYTICS_DATA])
+            val updatedAnalytics = PlayerReportAnalyzer.applyMatchMetrics(
+                current = currentAnalytics,
+                matchElapsedSeconds = matchElapsedSeconds,
+                gameMode = gameMode,
+                gameVariant = gameVariant,
+            )
+            prefs[Keys.ANALYTICS_DATA] = updatedAnalytics.encode()
+
             val newStats = oldStats.copy(
                 totalGamesPlayed = oldStats.totalGamesPlayed + 1,
                 totalWins = nextWins,
+                totalDraws = nextDraws,
+                totalLosses = nextLosses,
                 totalCareerScore = nextCareerScore,
                 highScore = nextHighScore,
                 currentWinStreak = nextStreak,
@@ -494,6 +533,25 @@ class SettingsRepository(private val context: Context) {
             newLevel = AppStats().levelInfo,
             newlyUnlockedBadges = emptyList(),
         )
+    }
+
+    suspend fun recordRoundAnalytics(
+        roundResult: RoundResult,
+        elapsedSeconds: Int,
+        triggeredByPeerStop: Boolean,
+        timedOut: Boolean,
+    ) {
+        context.dataStore.edit { prefs ->
+            val currentAnalytics = PlayerAnalyticsState.decode(prefs[Keys.ANALYTICS_DATA])
+            val updated = PlayerReportAnalyzer.applyRoundMetrics(
+                current = currentAnalytics,
+                roundResult = roundResult,
+                elapsedSeconds = elapsedSeconds,
+                triggeredByPeerStop = triggeredByPeerStop,
+                timedOut = timedOut,
+            )
+            prefs[Keys.ANALYTICS_DATA] = updated.encode()
+        }
     }
 
     suspend fun recordRoundAchievements(
@@ -621,12 +679,15 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs[Keys.TOTAL_GAMES] = 0
             prefs[Keys.TOTAL_WINS] = 0
+            prefs[Keys.TOTAL_DRAWS] = 0
+            prefs[Keys.TOTAL_LOSSES] = 0
             prefs[Keys.TOTAL_CAREER_SCORE] = 0
             prefs[Keys.HIGH_SCORE] = 0
             prefs[Keys.CURRENT_WIN_STREAK] = 0
             prefs[Keys.BEST_WIN_STREAK] = 0
             prefs[Keys.HARD_WINS] = 0
             prefs[Keys.PERFECT_ROUNDS] = 0
+            prefs[Keys.ANALYTICS_DATA] = ""
             prefs[Keys.ACH_LETTER_WINS] = ""
             prefs[Keys.ACH_CATEGORY_PERFECTS] = ""
             prefs[Keys.ACH_ALL_CATEGORIES_ROUNDS] = 0

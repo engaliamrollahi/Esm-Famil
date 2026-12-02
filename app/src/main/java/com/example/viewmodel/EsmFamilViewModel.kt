@@ -16,6 +16,7 @@ import com.example.data.DailyChallengeEngine
 import com.example.data.ProfilePhotoHelper
 import com.example.data.RoundEvaluator
 import com.example.data.SettingsRepository
+import com.example.data.WordBank
 import com.example.games.PlayGamesManager
 import com.example.games.PlayGamesState
 import com.example.model.AchievementDefinition
@@ -45,6 +46,7 @@ import com.example.model.LocalConnectionStatus
 import com.example.model.LocalLobbyState
 import com.example.model.LocalRole
 import com.example.model.LocalTransportType
+import com.example.model.MatchOutcome
 import com.example.model.MatchSummary
 import com.example.model.MultiplayerParticipant
 import com.example.model.MusicTrack
@@ -53,6 +55,7 @@ import com.example.model.OnlineRoomStatus
 import com.example.model.PERSIAN_ALPHABET
 import com.example.model.POPULAR_LETTERS
 import com.example.model.PersianTextHelper
+import com.example.model.PlayerAnalyticsState
 import com.example.model.PlayerAvatar
 import com.example.model.REFEREE_AUTO
 import com.example.model.REFEREE_SELF
@@ -100,6 +103,9 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
 
     val stats: StateFlow<AppStats> = repository.statsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppStats())
+
+    val analytics: StateFlow<PlayerAnalyticsState> = repository.analyticsFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PlayerAnalyticsState())
 
     val cachedCategories: StateFlow<List<CachedCategoryDescriptor>> = repository.cachedCategoriesFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.buildDefaultCategoryDescriptors())
@@ -241,6 +247,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
 
     private var matchStatsRecorded = false
     private var activeMatchTotalRounds = 3
+    private var activeRoundStartedAtMs = 0L
 
     // Local multiplayer synchronization buffers keyed by round number
     private var pendingLocalRound: ActiveRoundState? = null
@@ -248,6 +255,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     private val completedLocalSubmissionsByRound = mutableMapOf<Int, Map<String, Map<Category, String>>>()
     private val completedLocalParticipantsByRound = mutableMapOf<Int, List<MultiplayerParticipant>>()
     private val localVerdictsByRound = mutableMapOf<Int, MutableMap<String, Boolean>>()
+    private val localPeerStoppedRounds = mutableSetOf<Int>()
     private var localLastStopNoticeRound = -1
 
     // Online tracking buffers
@@ -1067,6 +1075,14 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 val refereeDisplay = resolveRefereeName(room.selectedRefereeId, room.refereeName, updatedParticipantsWithTotals)
                 val isReferee = room.selectedRefereeId == myUid
 
+                val activeSnap = _activeRound.value
+                val onlineElapsedSeconds = if (activeSnap != null && activeSnap.totalDurationSeconds > 0) {
+                    (activeSnap.totalDurationSeconds - activeSnap.remainingSeconds).coerceAtLeast(1)
+                } else if (activeRoundStartedAtMs > 0L) {
+                    ((System.currentTimeMillis() - activeRoundStartedAtMs) / 1000L).toInt().coerceAtLeast(1)
+                } else {
+                    0
+                }
                 val roundResult = RoundResult(
                     roundNumber = room.roundNumber,
                     totalRounds = room.totalRounds,
@@ -1085,10 +1101,10 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     localPlayerId = myUid,
                     participants = updatedParticipantsWithTotals,
                     verdicts = room.verdicts,
+                    elapsedSeconds = onlineElapsedSeconds,
                 )
 
                 val isFirstArrivalForRound = _completedRounds.value.none { it.roundNumber == room.roundNumber }
-                val activeSnap = _activeRound.value
                 _activeRound.value = null
                 _currentRoundResult.value = roundResult
                 _completedRounds.update { list ->
@@ -1100,11 +1116,21 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 }
 
                 if (isFirstArrivalForRound) {
+                    val byPeerStop = room.stoppedByUid.isNotBlank() && room.stoppedByUid != myUid
+                    val onlineTimedOut = (activeSnap?.totalDurationSeconds ?: 0) > 0 &&
+                        (activeSnap?.remainingSeconds ?: 1) <= 0 &&
+                        room.stoppedByUid.isBlank()
                     viewModelScope.launch {
                         val newlyUnlocked = repository.recordRoundAchievements(
                             roundResult = roundResult,
                             remainingSecondsAtStop = activeSnap?.remainingSeconds ?: 0,
-                            triggeredByPeerStop = room.stoppedByUid.isNotBlank() && room.stoppedByUid != myUid,
+                            triggeredByPeerStop = byPeerStop,
+                        )
+                        repository.recordRoundAnalytics(
+                            roundResult = roundResult,
+                            elapsedSeconds = onlineElapsedSeconds,
+                            triggeredByPeerStop = byPeerStop,
+                            timedOut = onlineTimedOut,
                         )
                         announceUnlockedAchievements(newlyUnlocked)
                     }
@@ -1252,10 +1278,22 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     fun setManualLetter(letter: String) {
         soundManager.playTap()
         viewModelScope.launch {
-            repository.updateSettings {
-                it.copy(
+            repository.updateSettings { current ->
+                current.copy(
                     manualLetter = letter,
-                    selectedLetters = it.selectedLetters + letter,
+                    selectedLetters = current.selectedLetters + letter,
+                )
+            }
+        }
+    }
+
+    fun setManualSecondaryLetter(letter: String) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { current ->
+                current.copy(
+                    manualSecondaryLetter = letter,
+                    selectedLetters = current.selectedLetters + letter,
                 )
             }
         }
@@ -1486,8 +1524,13 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
         val effectiveDuration = effectiveDurationForVariant(currentSettings, variant)
         val firstLetter = pickNextLetter(currentSettings, emptyList(), forceRandom = variant == GameVariant.TURBO)
-        val secondLetter = if (variant == GameVariant.HYBRID) {
-            pickSecondaryLetter(currentSettings, primaryLetter = firstLetter, usedLetters = emptyList())
+        val secondLetter = if (variant.usesDualLetters()) {
+            pickSecondaryLetter(
+                currentSettings = currentSettings,
+                primaryLetter = firstLetter,
+                usedLetters = emptyList(),
+                variant = variant,
+            )
         } else {
             null
         }
@@ -1803,8 +1846,13 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         val effectiveDuration = effectiveDurationForVariant(currentSettings, variant)
         val used = prevRounds.flatMap { listOfNotNull(it.targetLetter, it.secondaryTargetLetter) }
         val nextLetter = pickNextLetter(currentSettings, used, forceRandom = variant == GameVariant.TURBO)
-        val nextSecondLetter = if (variant == GameVariant.HYBRID) {
-            pickSecondaryLetter(currentSettings, primaryLetter = nextLetter, usedLetters = used)
+        val nextSecondLetter = if (variant.usesDualLetters()) {
+            pickSecondaryLetter(
+                currentSettings = currentSettings,
+                primaryLetter = nextLetter,
+                usedLetters = used,
+                variant = variant,
+            )
         } else {
             null
         }
@@ -1960,6 +2008,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         completedLocalSubmissionsByRound.clear()
         completedLocalParticipantsByRound.clear()
         localVerdictsByRound.clear()
+        localPeerStoppedRounds.clear()
         localLastStopNoticeRound = -1
         localSyncManager.setWaitingForOpponentAnswers(false)
         if (!keepOnlineRoom) {
@@ -1988,13 +2037,26 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         currentSettings: GameSettings,
         primaryLetter: String,
         usedLetters: List<String>,
+        variant: GameVariant = GameVariant.HYBRID,
     ): String {
+        if (
+            variant != GameVariant.TURBO &&
+            currentSettings.letterPickMode == LetterPickMode.MANUAL_CHOICE &&
+            currentSettings.manualSecondaryLetter in PERSIAN_ALPHABET &&
+            currentSettings.manualSecondaryLetter != primaryLetter
+        ) {
+            return currentSettings.manualSecondaryLetter
+        }
         val selectedPool = currentSettings.selectedLetters
             .filter { it in PERSIAN_ALPHABET && it != primaryLetter }
             .ifEmpty { PERSIAN_ALPHABET.filter { it != primaryLetter } }
         val unused = selectedPool.filterNot { it in usedLetters }
         val candidates = unused.ifEmpty { selectedPool }
-        return candidates.random()
+        return if (variant == GameVariant.CHALLENGER) {
+            WordBank.pickChallengerPartner(primaryLetter, candidates) ?: candidates.random()
+        } else {
+            candidates.random()
+        }
     }
 
     private fun startRound(
@@ -2047,6 +2109,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             dailyDateKey = dailyDateKey,
         )
         _activeRound.value = initialRound
+        activeRoundStartedAtMs = System.currentTimeMillis()
         if (gameMode == GameMode.AI) {
             viewModelScope.launch { repository.saveActiveRoundDraft(initialRound) }
         }
@@ -2169,9 +2232,12 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         )
         val elapsedSeconds = if (round.totalDurationSeconds > 0) {
             (round.totalDurationSeconds - round.remainingSeconds).coerceAtLeast(1)
+        } else if (activeRoundStartedAtMs > 0L) {
+            ((System.currentTimeMillis() - activeRoundStartedAtMs) / 1000L).toInt().coerceAtLeast(1)
         } else {
             0
         }
+        val roundTimedOut = round.totalDurationSeconds > 0 && round.remainingSeconds <= 0
         val isSelfRef = round.selectedRefereeId == REFEREE_SELF
         val result = RoundResult(
             roundNumber = round.roundNumber,
@@ -2204,6 +2270,12 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 roundResult = result,
                 remainingSecondsAtStop = round.remainingSeconds,
                 triggeredByPeerStop = triggeredByPeerStop,
+            )
+            repository.recordRoundAnalytics(
+                roundResult = result,
+                elapsedSeconds = elapsedSeconds,
+                triggeredByPeerStop = triggeredByPeerStop,
+                timedOut = roundTimedOut,
             )
             announceUnlockedAchievements(newlyUnlocked)
             if (round.isDailyChallenge && round.dailyDateKey.isNotBlank()) {
@@ -2347,6 +2419,15 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             .values
             .maxOrNull() ?: 0
         val isLocalRef = localRound.selectedRefereeId == myId
+        val lanElapsedSeconds = if (localRound.totalDurationSeconds > 0) {
+            (localRound.totalDurationSeconds - localRound.remainingSeconds).coerceAtLeast(1)
+        } else if (activeRoundStartedAtMs > 0L) {
+            ((System.currentTimeMillis() - activeRoundStartedAtMs) / 1000L).toInt().coerceAtLeast(1)
+        } else {
+            0
+        }
+        val lanByPeerStop = localRound.roundNumber in localPeerStoppedRounds
+        val lanTimedOut = localRound.totalDurationSeconds > 0 && localRound.remainingSeconds <= 0 && !lanByPeerStop
 
         val result = RoundResult(
             roundNumber = localRound.roundNumber,
@@ -2366,6 +2447,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             localPlayerId = myId,
             participants = updatedParticipants,
             verdicts = verdicts.toMap(),
+            elapsedSeconds = lanElapsedSeconds,
         )
 
         _activeRound.value = null
@@ -2382,7 +2464,13 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             val newlyUnlocked = repository.recordRoundAchievements(
                 roundResult = result,
                 remainingSecondsAtStop = localRound.remainingSeconds,
-                triggeredByPeerStop = false,
+                triggeredByPeerStop = lanByPeerStop,
+            )
+            repository.recordRoundAnalytics(
+                roundResult = result,
+                elapsedSeconds = lanElapsedSeconds,
+                triggeredByPeerStop = lanByPeerStop,
+                timedOut = lanTimedOut,
             )
             announceUnlockedAchievements(newlyUnlocked)
         }
@@ -2434,6 +2522,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             is SyncMessage.StopPressed -> {
                 val active = _activeRound.value
                 if (active != null && active.gameMode == GameMode.LOCAL_NETWORK && active.roundNumber == message.roundNumber) {
+                    localPeerStoppedRounds.add(message.roundNumber)
                     if (localLastStopNoticeRound != message.roundNumber) {
                         localLastStopNoticeRound = message.roundNumber
                         val who = message.byPlayerName.ifBlank { active.opponentName }
@@ -2682,13 +2771,24 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
 
         val myId = rounds.lastOrNull()?.localPlayerId ?: "local"
-        val didWin = if (standings.size >= 2) {
+        val matchOutcome = if (standings.size >= 2) {
             val topScore = standings.first().totalScore
             val myScore = standings.firstOrNull { it.id == myId }?.totalScore ?: playerTotal
-            myScore > 0 && myScore == topScore && standings.count { it.totalScore == topScore } == 1
+            val topCount = standings.count { it.totalScore == topScore }
+            when {
+                myScore == topScore && topCount == 1 && myScore > 0 -> MatchOutcome.WIN
+                myScore == topScore -> MatchOutcome.DRAW
+                else -> MatchOutcome.LOSS
+            }
         } else {
-            playerTotal > botTotal
+            when {
+                playerTotal > botTotal -> MatchOutcome.WIN
+                playerTotal == botTotal -> MatchOutcome.DRAW
+                else -> MatchOutcome.LOSS
+            }
         }
+        val didWin = matchOutcome == MatchOutcome.WIN
+        val totalMatchElapsed = rounds.sumOf { it.elapsedSeconds }
 
         _matchSummary.value = MatchSummary(
             rounds = rounds,
@@ -2711,6 +2811,9 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     difficulty = currentDiff,
                     perfectRoundsEarned = perfectCount,
                     gameMode = mode,
+                    outcome = matchOutcome,
+                    matchElapsedSeconds = totalMatchElapsed,
+                    gameVariant = variant,
                 )
                 val newlyUnlocked = repository.recordMatchAchievements(
                     rounds = rounds,

@@ -2,7 +2,7 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Warm Persian Parchment, Royal Teal & Quiz-of-Kings / Amirza Game Palette
+// Warm Persian Parchment & Royal Teal Game Palette
 val PersianTeal = Color(0xFF0E5A6D)
 val PersianTealLight = Color(0xFF1D7A92)
 val PersianTealDark = Color(0xFF073440)
@@ -25,7 +25,7 @@ val InkDark = Color(0xFF1A212B)
 val InkMuted = Color(0xFF56616E)
 val OutlineWarm = Color(0xFFD8C5A3)
 
-// Dark Theme Tokens (Quiz of Kings Midnight Royal Navy & Warm Gold)
+// Dark Theme Tokens (Midnight Royal Navy & Warm Gold)
 val DeepInkBg = Color(0xFF0E1626)
 val DeepInkSurface = Color(0xFF172338)
 val DeepInkSurfaceVariant = Color(0xFF22334F)
@@ -36,7 +36,7 @@ val CreamTextDark = Color(0xFFF0F4FA)
 val MutedTextDark = Color(0xFFA9B7CC)
 val OutlineDark = Color(0xFF33486B)
 
-// Quiz of Kings & Amirza 3D Game Accent Tokens
+// Royal 3D Game Accent Tokens
 val RoyalNavy = Color(0xFF162D56)
 val RoyalNavyDark = Color(0xFF0D1D3B)
 val LapisBlue = Color(0xFF1E56A0)
@@ -53,11 +53,11 @@ val RoyalGoldLip = Color(0xFFB36A00)
 val RubyAction = Color(0xFFE03E52)
 val RubyActionLip = Color(0xFF991B2C)
 
-val AmirzaWoodTop = Color(0xFFFBE2A6)
-val AmirzaWoodMid = Color(0xFFE5AE58)
-val AmirzaWoodLip = Color(0xFF8E5216)
-val AmirzaWoodInk = Color(0xFF3A1E04)
-val AmirzaParchment = Color(0xFFFAF0D9)
+val CarvedWoodTop = Color(0xFFFBE2A6)
+val CarvedWoodMid = Color(0xFFE5AE58)
+val CarvedWoodLip = Color(0xFF8E5216)
+val CarvedWoodInk = Color(0xFF3A1E04)
+val RoyalParchment = Color(0xFFFAF0D9)
 
 // Semantic Score Tokens
 val ScoreTenGreen = Color(0xFF168A56)

@@ -77,9 +77,9 @@ import com.example.ui.localization.formatDuration
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
-import com.example.ui.theme.AmirzaWoodInk
-import com.example.ui.theme.AmirzaWoodLip
-import com.example.ui.theme.AmirzaWoodTop
+import com.example.ui.theme.CarvedWoodInk
+import com.example.ui.theme.CarvedWoodLip
+import com.example.ui.theme.CarvedWoodTop
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.LapisBlue
 import kotlin.math.roundToInt
@@ -446,6 +446,7 @@ fun GameplayRulesCard(
     onSetRoundsCount: (Int) -> Unit,
     onToggleLetter: (String) -> Unit,
     onSetManualLetter: (String) -> Unit,
+    onSetManualSecondaryLetter: (String) -> Unit = {},
     onSelectAllLetters: () -> Unit,
     onSelectPopularLetters: () -> Unit,
 ) {
@@ -585,20 +586,28 @@ fun GameplayRulesCard(
             }
         }
 
+        val isDualManual = settings.letterPickMode == LetterPickMode.MANUAL_CHOICE &&
+            settings.gameVariant.usesDualLetters()
+        var editingSecondManualLetter by remember(isDualManual) { mutableStateOf(false) }
+
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val titleText = if (settings.letterPickMode == LetterPickMode.RANDOM_FROM_SELECTED) {
-                    tr(
+                val titleText = when {
+                    settings.letterPickMode == LetterPickMode.RANDOM_FROM_SELECTED -> tr(
                         language,
                         "حروف مجاز الفبا (${formatNum(settings.selectedLetters.size)}):",
                         "Allowed Letters (${settings.selectedLetters.size}):",
                     )
-                } else {
-                    tr(
+                    isDualManual -> tr(
+                        language,
+                        "دو حرف دستی (${settings.gameVariant.title(language)}): «${settings.manualLetter}» و «${settings.manualSecondaryLetter}»",
+                        "Manual Dual Letters (${settings.gameVariant.title(language)}): «${settings.manualLetter}» & «${settings.manualSecondaryLetter}»",
+                    )
+                    else -> tr(
                         language,
                         "حرف دستی انتخابی: «${settings.manualLetter}»",
                         "Manual Letter: «${settings.manualLetter}»",
@@ -621,6 +630,48 @@ fun GameplayRulesCard(
                 }
             }
 
+            if (isDualManual) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = !editingSecondManualLetter,
+                        onClick = { editingSecondManualLetter = false },
+                        label = {
+                            Text(
+                                tr(
+                                    language,
+                                    "حرف اول: «${settings.manualLetter}»",
+                                    "1st Letter: «${settings.manualLetter}»",
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("manual_primary_letter_pill"),
+                    )
+                    FilterChip(
+                        selected = editingSecondManualLetter,
+                        onClick = { editingSecondManualLetter = true },
+                        label = {
+                            Text(
+                                tr(
+                                    language,
+                                    "حرف دوم: «${settings.manualSecondaryLetter}»",
+                                    "2nd Letter: «${settings.manualSecondaryLetter}»",
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("manual_secondary_letter_pill"),
+                    )
+                }
+            }
+
             val rows = remember { PERSIAN_ALPHABET.chunked(8) }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 rows.forEach { rowLetters ->
@@ -629,10 +680,13 @@ fun GameplayRulesCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         rowLetters.forEach { letter ->
-                            val isSelected = if (settings.letterPickMode == LetterPickMode.RANDOM_FROM_SELECTED) {
-                                letter in settings.selectedLetters
-                            } else {
-                                letter == settings.manualLetter
+                            val isSelected = when {
+                                settings.letterPickMode == LetterPickMode.RANDOM_FROM_SELECTED ->
+                                    letter in settings.selectedLetters
+                                isDualManual ->
+                                    letter == settings.manualLetter || letter == settings.manualSecondaryLetter
+                                else ->
+                                    letter == settings.manualLetter
                             }
                             SettingsAlphabetCell(
                                 letter = letter,
@@ -640,8 +694,14 @@ fun GameplayRulesCard(
                                 onClick = {
                                     if (settings.letterPickMode == LetterPickMode.RANDOM_FROM_SELECTED) {
                                         onToggleLetter(letter)
+                                    } else if (isDualManual && editingSecondManualLetter) {
+                                        if (letter != settings.manualLetter) {
+                                            onSetManualSecondaryLetter(letter)
+                                        }
                                     } else {
-                                        onSetManualLetter(letter)
+                                        if (!isDualManual || letter != settings.manualSecondaryLetter) {
+                                            onSetManualLetter(letter)
+                                        }
                                     }
                                 },
                                 modifier = Modifier
@@ -741,7 +801,7 @@ private fun SettingsAlphabetCell(
         label = "alpha_scale_$letter",
     )
     val bgColor by animateColorAsState(
-        targetValue = if (selected) AmirzaWoodTop else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+        targetValue = if (selected) CarvedWoodTop else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
         animationSpec = tween(180),
         label = "alpha_bg_$letter",
     )
@@ -752,7 +812,7 @@ private fun SettingsAlphabetCell(
         color = bgColor,
         border = BorderStroke(
             width = if (selected) 1.8.dp else 1.dp,
-            color = if (selected) AmirzaWoodLip else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+            color = if (selected) CarvedWoodLip else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
         ),
         shadowElevation = if (selected) 3.dp else 0.dp,
         modifier = modifier
@@ -768,7 +828,7 @@ private fun SettingsAlphabetCell(
                 text = letter,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.ExtraBold,
-                color = if (selected) AmirzaWoodInk else MaterialTheme.colorScheme.onSurface,
+                color = if (selected) CarvedWoodInk else MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
         }

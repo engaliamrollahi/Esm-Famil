@@ -82,10 +82,10 @@ import com.example.ui.localization.formatClockText
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
-import com.example.ui.theme.AmirzaWoodInk
-import com.example.ui.theme.AmirzaWoodLip
-import com.example.ui.theme.AmirzaWoodMid
-import com.example.ui.theme.AmirzaWoodTop
+import com.example.ui.theme.CarvedWoodInk
+import com.example.ui.theme.CarvedWoodLip
+import com.example.ui.theme.CarvedWoodMid
+import com.example.ui.theme.CarvedWoodTop
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.EmeraldPlayLip
 import com.example.ui.theme.EmeraldPlayTop
@@ -161,7 +161,7 @@ fun PersianTileBackdrop(
 }
 
 /**
- * Quiz-of-Kings signature 3D glossy beveled button with bottom depth lip,
+ * Signature 3D glossy beveled button with bottom depth lip,
  * press-down offset physics, and optional animated shine sweep.
  */
 @Composable
@@ -306,7 +306,7 @@ fun Game3DButton(
 }
 
 /**
- * Tactile beveled Amirza/Quiz-of-Kings card container with subtle bottom rim lip.
+ * Tactile beveled 3D card container with subtle bottom rim lip.
  */
 @Composable
 fun Game3DSurfaceCard(
@@ -347,10 +347,10 @@ fun Game3DSurfaceCard(
 }
 
 /**
- * Quiz-of-Kings style top currency / crown level / streak HUD bar.
+ * Royal top currency / crown level / streak HUD bar.
  */
 @Composable
-fun QuizHudTopBar(
+fun RoyalHudTopBar(
     level: Int,
     careerScore: Int,
     winStreak: Int,
@@ -470,10 +470,10 @@ private fun HudResourcePill(
 }
 
 /**
- * Quiz-of-Kings style VS Duel Arena banner showing Player vs Opponent + target letter + round badge.
+ * Royal VS Duel Arena banner showing Player vs Opponent + target letter + round badge.
  */
 @Composable
-fun QuizDuelArenaBanner(
+fun RoyalDuelArenaBanner(
     playerName: String,
     playerAvatar: PlayerAvatar,
     opponentName: String,
@@ -551,7 +551,7 @@ fun QuizDuelArenaBanner(
                         }
                     }
 
-                    // Center VS + Amirza Carved Letter Tile(s)
+                    // Center VS + Carved Letter Tile(s)
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -572,7 +572,7 @@ fun QuizDuelArenaBanner(
                                     ),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = AmirzaWoodInk,
+                                    color = CarvedWoodInk,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
                                 )
                             }
@@ -596,7 +596,15 @@ fun QuizDuelArenaBanner(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             LetterTileBadge(letter = targetLetter, size = 42.dp)
-                            if (gameVariant == GameVariant.HYBRID && !secondaryTargetLetter.isNullOrBlank()) {
+                            if (gameVariant.usesDualLetters() && !secondaryTargetLetter.isNullOrBlank()) {
+                                if (gameVariant == GameVariant.CHALLENGER) {
+                                    Text(
+                                        text = "+",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = RoyalGoldTop,
+                                    )
+                                }
                                 LetterTileBadge(letter = secondaryTargetLetter, size = 42.dp)
                             } else if (englishMappedLetter != null) {
                                 Text(
@@ -692,7 +700,7 @@ fun QuizDuelArenaBanner(
 }
 
 /**
- * Quiz-of-Kings circular countdown ring with smooth color transitions & under-15s urgency pulse.
+ * Circular countdown ring with smooth color transitions & under-15s urgency pulse.
  */
 @Composable
 fun CircularCountdownRing(
@@ -778,10 +786,10 @@ fun CircularCountdownRing(
 }
 
 /**
- * Amirza-inspired spinning letter wheel reveal strip when a new round begins.
+ * Spinning letter wheel reveal strip when a new round begins.
  */
 @Composable
-fun AmirzaLetterRouletteBanner(
+fun LetterRouletteBanner(
     roundNumber: Int,
     targetLetter: String,
     secondaryTargetLetter: String? = null,
@@ -820,6 +828,10 @@ fun AmirzaLetterRouletteBanner(
             "حالت هیبرید: با «$targetLetter» یا «${secondaryTargetLetter.orEmpty()}» همزمان بنویسید!",
             "Hybrid Mode: write words starting with «$targetLetter» or «${secondaryTargetLetter.orEmpty()}»!",
         )
+        GameVariant.CHALLENGER -> tr(
+            "حالت چلنجر: هر کلمه حتماً باید شامل هر دو حرف «$targetLetter» و «${secondaryTargetLetter.orEmpty()}» در هر جای کلمه باشد!",
+            "Challenger Mode: every word must contain BOTH «$targetLetter» & «${secondaryTargetLetter.orEmpty()}» anywhere in any order!",
+        )
         GameVariant.TURBO -> tr(
             "حالت توربو ۶۰ ثانیه: حرف تصادفی «$targetLetter» قفل شد — بشتابید!",
             "Turbo 60s Blitz: random letter «$targetLetter» locked — hurry!",
@@ -840,7 +852,7 @@ fun AmirzaLetterRouletteBanner(
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = AmirzaWoodTop.copy(alpha = 0.28f),
+        color = CarvedWoodTop.copy(alpha = 0.28f),
         border = BorderStroke(1.2.dp, RoyalGold.copy(alpha = 0.65f)),
         modifier = modifier
             .fillMaxWidth()
@@ -869,7 +881,7 @@ fun AmirzaLetterRouletteBanner(
                 )
                 Text(
                     text = if (isSpinning) {
-                        tr("چرخ حرف آمیرزا در حال انتخاب...", "Spinning Amirza letter wheel...")
+                        tr("گردونه حرف در حال چرخش...", "Spinning letter wheel...")
                     } else {
                         lockedHeadline
                     },
@@ -884,30 +896,30 @@ fun AmirzaLetterRouletteBanner(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Brush.verticalGradient(listOf(AmirzaWoodTop, AmirzaWoodMid)))
-                        .border(1.2.dp, AmirzaWoodLip, RoundedCornerShape(10.dp)),
+                        .background(Brush.verticalGradient(listOf(CarvedWoodTop, CarvedWoodMid)))
+                        .border(1.2.dp, CarvedWoodLip, RoundedCornerShape(10.dp)),
                 ) {
                     Text(
                         text = displayedLetter,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = AmirzaWoodInk,
+                        color = CarvedWoodInk,
                     )
                 }
-                if (gameVariant == GameVariant.HYBRID && !secondaryTargetLetter.isNullOrBlank()) {
+                if (gameVariant.usesDualLetters() && !secondaryTargetLetter.isNullOrBlank()) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(34.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(Brush.verticalGradient(listOf(AmirzaWoodTop, AmirzaWoodMid)))
-                            .border(1.2.dp, AmirzaWoodLip, RoundedCornerShape(10.dp)),
+                            .background(Brush.verticalGradient(listOf(CarvedWoodTop, CarvedWoodMid)))
+                            .border(1.2.dp, CarvedWoodLip, RoundedCornerShape(10.dp)),
                     ) {
                         Text(
                             text = secondaryTargetLetter,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = AmirzaWoodInk,
+                            color = CarvedWoodInk,
                         )
                     }
                 } else if (englishMappedLetter != null) {

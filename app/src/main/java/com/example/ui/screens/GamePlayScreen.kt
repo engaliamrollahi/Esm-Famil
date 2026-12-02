@@ -97,12 +97,12 @@ import com.example.model.GameMode
 import com.example.model.GameVariant
 import com.example.model.PlayerAvatar
 import com.example.ui.components.All20CompletedCelebrationBanner
-import com.example.ui.components.AmirzaLetterRouletteBanner
 import com.example.ui.components.CircularCountdownRing
 import com.example.ui.components.ConfettiCelebrationOverlay
 import com.example.ui.components.Game3DButton
+import com.example.ui.components.LetterRouletteBanner
 import com.example.ui.components.PersianTileBackdrop
-import com.example.ui.components.QuizDuelArenaBanner
+import com.example.ui.components.RoyalDuelArenaBanner
 import com.example.ui.components.categoryIcon
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatNum
@@ -110,8 +110,8 @@ import com.example.ui.localization.localizedOpponentName
 import com.example.ui.localization.localizedPlayerName
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
-import com.example.ui.theme.AmirzaWoodInk
-import com.example.ui.theme.AmirzaWoodTop
+import com.example.ui.theme.CarvedWoodInk
+import com.example.ui.theme.CarvedWoodTop
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.RoyalGoldTop
@@ -337,8 +337,8 @@ fun GamePlayScreen(
 
                     val peerParticipant = roundState.participants.firstOrNull { it.id != roundState.localPlayerId }
                     val playerCount = roundState.participants.size.coerceAtLeast(2)
-                    // Quiz-of-Kings VS Duel Header with Amirza Letter Tile
-                    QuizDuelArenaBanner(
+                    // Royal VS Duel Header with Carved Letter Tile
+                    RoyalDuelArenaBanner(
                         playerName = displayPlayer,
                         playerAvatar = playerAvatar,
                         opponentName = displayOpponent,
@@ -435,8 +435,8 @@ fun GamePlayScreen(
                         .widthIn(max = 720.dp)
                         .fillMaxSize(),
                 ) {
-                    item(key = "amirza_roulette_${roundState.roundNumber}_${roundState.targetLetter}_${roundState.gameVariant.id}") {
-                        AmirzaLetterRouletteBanner(
+                    item(key = "letter_roulette_${roundState.roundNumber}_${roundState.targetLetter}_${roundState.gameVariant.id}") {
+                        LetterRouletteBanner(
                             roundNumber = roundState.roundNumber,
                             targetLetter = roundState.targetLetter,
                             secondaryTargetLetter = roundState.secondaryTargetLetter,
@@ -591,6 +591,26 @@ fun GamePlayScreen(
                                                             "با «${roundState.targetLetter}» یا «${roundState.secondaryTargetLetter.orEmpty()}»",
                                                             "Use «${roundState.targetLetter}» or «${roundState.secondaryTargetLetter.orEmpty()}»",
                                                         )
+                                                    }
+                                                    GameVariant.CHALLENGER -> {
+                                                        val sec = roundState.secondaryTargetLetter.orEmpty()
+                                                        if (startsCorrect) {
+                                                            tr(
+                                                                "شامل «${roundState.targetLetter}» و «$sec» ✓",
+                                                                "Has «${roundState.targetLetter}» & «$sec» ✓",
+                                                            )
+                                                        } else if (liveCheck.previewText == "BOTH") {
+                                                            tr(
+                                                                "هر دو حرف «${roundState.targetLetter}» و «$sec» لازم است",
+                                                                "Needs both «${roundState.targetLetter}» & «$sec»",
+                                                            )
+                                                        } else {
+                                                            val missing = liveCheck.previewText ?: sec
+                                                            tr(
+                                                                "حرف «$missing» هم باید باشد",
+                                                                "Also needs «$missing»",
+                                                            )
+                                                        }
                                                     }
                                                     GameVariant.REVERSE -> if (startsCorrect) {
                                                         tr("وارانه ✓ (${liveCheck.previewText.orEmpty()})", "Rev ✓ (${liveCheck.previewText.orEmpty()})")
@@ -762,6 +782,14 @@ fun GamePlayScreen(
                                                         "English hint («$enL»): «$prefix...»",
                                                     )
                                                 }
+                                                GameVariant.CHALLENGER -> {
+                                                    val prefix = word.take(if (word.length <= 2) 1 else 2)
+                                                    val sec = roundState.secondaryTargetLetter.orEmpty()
+                                                    tr(
+                                                        "راهنما برای «${roundState.targetLetter}» + «$sec»: «$prefix...»",
+                                                        "Hint for «${roundState.targetLetter}» + «$sec»: «$prefix...»",
+                                                    )
+                                                }
                                                 else -> {
                                                     val prefix = word.take(if (word.length <= 2) 1 else 2)
                                                     tr(
@@ -791,6 +819,13 @@ fun GamePlayScreen(
                                                     tr(
                                                         "تقلب • ${category.titleFa} با «$enL»: $word",
                                                         "Cheat • ${category.title(lang)} («$enL»): $word",
+                                                    )
+                                                }
+                                                GameVariant.CHALLENGER -> {
+                                                    val sec = roundState.secondaryTargetLetter.orEmpty()
+                                                    tr(
+                                                        "تقلب • ${category.titleFa} («${roundState.targetLetter}» و «$sec»): $word",
+                                                        "Cheat • ${category.title(lang)} («${roundState.targetLetter}» + «$sec»): $word",
                                                     )
                                                 }
                                                 else -> tr(
@@ -833,6 +868,10 @@ fun GamePlayScreen(
                                     GameVariant.HYBRID -> tr(
                                         "${category.titleFa} با «${roundState.targetLetter}» یا «${roundState.secondaryTargetLetter.orEmpty()}»...",
                                         "${category.title(lang)} with «${roundState.targetLetter}» or «${roundState.secondaryTargetLetter.orEmpty()}»...",
+                                    )
+                                    GameVariant.CHALLENGER -> tr(
+                                        "${category.titleFa} شامل هر دو حرف «${roundState.targetLetter}» و «${roundState.secondaryTargetLetter.orEmpty()}»...",
+                                        "${category.title(lang)} containing both «${roundState.targetLetter}» & «${roundState.secondaryTargetLetter.orEmpty()}»...",
                                     )
                                     GameVariant.REVERSE -> tr(
                                         "${category.titleFa} برعکس (مثلاً علی ← یلع)...",

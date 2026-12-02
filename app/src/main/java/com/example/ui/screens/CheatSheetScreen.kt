@@ -66,9 +66,9 @@ import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
-import com.example.ui.theme.AmirzaWoodInk
-import com.example.ui.theme.AmirzaWoodLip
-import com.example.ui.theme.AmirzaWoodTop
+import com.example.ui.theme.CarvedWoodInk
+import com.example.ui.theme.CarvedWoodLip
+import com.example.ui.theme.CarvedWoodTop
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.PersianTeal
 import com.example.ui.theme.RoyalGold
@@ -302,10 +302,10 @@ fun CheatSheetScreen(
                             selectedLetter = letter
                         },
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) AmirzaWoodTop else MaterialTheme.colorScheme.surface,
+                        color = if (isSelected) CarvedWoodTop else MaterialTheme.colorScheme.surface,
                         border = BorderStroke(
                             if (isSelected) 2.dp else 1.dp,
-                            if (isSelected) AmirzaWoodLip else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                            if (isSelected) CarvedWoodLip else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
                         ),
                         shadowElevation = if (isSelected) 3.dp else 0.dp,
                         modifier = Modifier
@@ -317,7 +317,7 @@ fun CheatSheetScreen(
                                 text = letter,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (isSelected) AmirzaWoodInk else MaterialTheme.colorScheme.onSurface,
+                                color = if (isSelected) CarvedWoodInk else MaterialTheme.colorScheme.onSurface,
                             )
                         }
                     }
