@@ -18,6 +18,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MILESTONES,
             iconKind = AchievementIconKind.STAR,
             target = 1,
+            difficulty = AchievementDifficulty.EASY,
+            coinReward = 25,
             progressSelector = { stats, _ -> stats.totalGamesPlayed },
         ),
         AchievementDefinition(
@@ -29,6 +31,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MILESTONES,
             iconKind = AchievementIconKind.STAR,
             target = 5,
+            difficulty = AchievementDifficulty.MEDIUM,
+            coinReward = 75,
             progressSelector = { stats, _ -> stats.totalGamesPlayed },
         ),
         AchievementDefinition(
@@ -40,6 +44,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MILESTONES,
             iconKind = AchievementIconKind.STAR,
             target = 15,
+            difficulty = AchievementDifficulty.HARD,
+            coinReward = 150,
             progressSelector = { stats, _ -> stats.totalGamesPlayed },
         ),
         AchievementDefinition(
@@ -51,6 +57,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MILESTONES,
             iconKind = AchievementIconKind.DIAMOND,
             target = 50,
+            difficulty = AchievementDifficulty.EPIC,
+            coinReward = 300,
             progressSelector = { stats, _ -> stats.totalGamesPlayed },
         ),
         AchievementDefinition(
@@ -62,6 +70,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MILESTONES,
             iconKind = AchievementIconKind.TROPHY,
             target = 1,
+            difficulty = AchievementDifficulty.EASY,
+            coinReward = 40,
             progressSelector = { stats, _ -> stats.totalWins },
         ),
         AchievementDefinition(
@@ -73,6 +83,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MILESTONES,
             iconKind = AchievementIconKind.TROPHY,
             target = 3,
+            difficulty = AchievementDifficulty.MEDIUM,
+            coinReward = 75,
             progressSelector = { stats, _ -> stats.totalWins },
         ),
         AchievementDefinition(
@@ -84,6 +96,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MILESTONES,
             iconKind = AchievementIconKind.TROPHY,
             target = 5,
+            difficulty = AchievementDifficulty.MEDIUM,
+            coinReward = 100,
             progressSelector = { stats, _ -> stats.totalWins },
         ),
         AchievementDefinition(
@@ -95,6 +109,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MILESTONES,
             iconKind = AchievementIconKind.CROWN,
             target = 10,
+            difficulty = AchievementDifficulty.HARD,
+            coinReward = 150,
             progressSelector = { stats, _ -> stats.totalWins },
         ),
         AchievementDefinition(
@@ -106,6 +122,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MILESTONES,
             iconKind = AchievementIconKind.CROWN,
             target = 25,
+            difficulty = AchievementDifficulty.EPIC,
+            coinReward = 250,
             progressSelector = { stats, _ -> stats.totalWins },
         ),
         AchievementDefinition(
@@ -117,6 +135,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MILESTONES,
             iconKind = AchievementIconKind.CROWN,
             target = 50,
+            difficulty = AchievementDifficulty.EPIC,
+            coinReward = 350,
             progressSelector = { stats, _ -> stats.totalWins },
         ),
         AchievementDefinition(
@@ -128,6 +148,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MILESTONES,
             iconKind = AchievementIconKind.DIAMOND,
             target = 100,
+            difficulty = AchievementDifficulty.LEGENDARY,
+            coinReward = 550,
             progressSelector = { stats, _ -> stats.totalWins },
         ),
         AchievementDefinition(
@@ -139,6 +161,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MILESTONES,
             iconKind = AchievementIconKind.FLAME,
             target = 2,
+            difficulty = AchievementDifficulty.EASY,
+            coinReward = 50,
             progressSelector = { stats, _ -> stats.bestWinStreak },
         ),
         AchievementDefinition(
@@ -150,6 +174,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MILESTONES,
             iconKind = AchievementIconKind.FLAME,
             target = 5,
+            difficulty = AchievementDifficulty.HARD,
+            coinReward = 180,
             progressSelector = { stats, _ -> stats.bestWinStreak },
         ),
         AchievementDefinition(
@@ -161,6 +187,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MILESTONES,
             iconKind = AchievementIconKind.FLAME,
             target = 10,
+            difficulty = AchievementDifficulty.EPIC,
+            coinReward = 350,
             progressSelector = { stats, _ -> stats.bestWinStreak },
         ),
         AchievementDefinition(
@@ -172,6 +200,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MILESTONES,
             iconKind = AchievementIconKind.SHIELD,
             target = 1,
+            difficulty = AchievementDifficulty.EASY,
+            coinReward = 40,
             progressSelector = { _, tracker -> tracker.localGamesPlayed },
         ),
         AchievementDefinition(
@@ -183,6 +213,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MILESTONES,
             iconKind = AchievementIconKind.TROPHY,
             target = 5,
+            difficulty = AchievementDifficulty.HARD,
+            coinReward = 150,
             progressSelector = { _, tracker -> tracker.localWins },
         ),
     )
@@ -213,6 +245,11 @@ object AchievementsCatalog {
         } else {
             "Win $targetWins rounds playing with letter «$letter»"
         }
+        val (letterDifficulty, letterCoins) = when {
+            letter == "ا" -> AchievementDifficulty.HARD to 150
+            letter in POPULAR_LETTERS -> AchievementDifficulty.MEDIUM to 75
+            else -> AchievementDifficulty.EASY to 50
+        }
         AchievementDefinition(
             id = "letter_$idx",
             titleFa = titleFa,
@@ -222,6 +259,8 @@ object AchievementsCatalog {
             group = AchievementGroup.LETTERS,
             iconKind = AchievementIconKind.LETTER,
             target = targetWins,
+            difficulty = letterDifficulty,
+            coinReward = letterCoins,
             badgeText = letter,
             progressSelector = { _, tracker -> tracker.winsForLetter(letter) },
         )
@@ -260,6 +299,8 @@ object AchievementsCatalog {
             group = AchievementGroup.CATEGORIES,
             iconKind = AchievementIconKind.CATEGORY,
             target = 5,
+            difficulty = AchievementDifficulty.MEDIUM,
+            coinReward = 80,
             categoryRef = meta.category,
             progressSelector = { _, tracker -> tracker.perfectsForCategory(meta.category) },
         )
@@ -275,6 +316,8 @@ object AchievementsCatalog {
             group = AchievementGroup.PRECISION,
             iconKind = AchievementIconKind.CROWN,
             target = 1,
+            difficulty = AchievementDifficulty.MEDIUM,
+            coinReward = 100,
             progressSelector = { _, tracker -> tracker.allCategoriesRounds },
         ),
         AchievementDefinition(
@@ -286,6 +329,8 @@ object AchievementsCatalog {
             group = AchievementGroup.PRECISION,
             iconKind = AchievementIconKind.DIAMOND,
             target = 3,
+            difficulty = AchievementDifficulty.HARD,
+            coinReward = 200,
             progressSelector = { _, tracker -> tracker.allCategoriesRounds },
         ),
         AchievementDefinition(
@@ -297,6 +342,8 @@ object AchievementsCatalog {
             group = AchievementGroup.PRECISION,
             iconKind = AchievementIconKind.STAR,
             target = 100,
+            difficulty = AchievementDifficulty.EASY,
+            coinReward = 50,
             progressSelector = { _, tracker -> tracker.bestRoundScore },
         ),
         AchievementDefinition(
@@ -308,6 +355,8 @@ object AchievementsCatalog {
             group = AchievementGroup.PRECISION,
             iconKind = AchievementIconKind.TROPHY,
             target = 150,
+            difficulty = AchievementDifficulty.MEDIUM,
+            coinReward = 100,
             progressSelector = { _, tracker -> tracker.bestRoundScore },
         ),
         AchievementDefinition(
@@ -319,6 +368,8 @@ object AchievementsCatalog {
             group = AchievementGroup.PRECISION,
             iconKind = AchievementIconKind.DIAMOND,
             target = 200,
+            difficulty = AchievementDifficulty.EPIC,
+            coinReward = 300,
             progressSelector = { _, tracker -> tracker.bestRoundScore },
         ),
         AchievementDefinition(
@@ -330,6 +381,8 @@ object AchievementsCatalog {
             group = AchievementGroup.PRECISION,
             iconKind = AchievementIconKind.BOLT,
             target = 1,
+            difficulty = AchievementDifficulty.MEDIUM,
+            coinReward = 80,
             progressSelector = { _, tracker -> tracker.fastStopWins30s },
         ),
         AchievementDefinition(
@@ -341,6 +394,8 @@ object AchievementsCatalog {
             group = AchievementGroup.PRECISION,
             iconKind = AchievementIconKind.BOLT,
             target = 1,
+            difficulty = AchievementDifficulty.HARD,
+            coinReward = 160,
             progressSelector = { _, tracker -> tracker.fastStopWins60s },
         ),
         AchievementDefinition(
@@ -352,6 +407,8 @@ object AchievementsCatalog {
             group = AchievementGroup.PRECISION,
             iconKind = AchievementIconKind.FLAME,
             target = 1,
+            difficulty = AchievementDifficulty.MEDIUM,
+            coinReward = 90,
             progressSelector = { _, tracker -> tracker.closeWins },
         ),
         AchievementDefinition(
@@ -363,6 +420,8 @@ object AchievementsCatalog {
             group = AchievementGroup.PRECISION,
             iconKind = AchievementIconKind.CROWN,
             target = 1,
+            difficulty = AchievementDifficulty.HARD,
+            coinReward = 150,
             progressSelector = { _, tracker -> tracker.blowoutWins },
         ),
         AchievementDefinition(
@@ -374,6 +433,8 @@ object AchievementsCatalog {
             group = AchievementGroup.PRECISION,
             iconKind = AchievementIconKind.SHIELD,
             target = 1,
+            difficulty = AchievementDifficulty.HARD,
+            coinReward = 180,
             progressSelector = { _, tracker -> tracker.cleanSweepMatches },
         ),
         AchievementDefinition(
@@ -385,6 +446,8 @@ object AchievementsCatalog {
             group = AchievementGroup.PRECISION,
             iconKind = AchievementIconKind.BOOK,
             target = 10,
+            difficulty = AchievementDifficulty.EASY,
+            coinReward = 30,
             progressSelector = { _, tracker -> tracker.verifiedWordBankWords },
         ),
         AchievementDefinition(
@@ -396,6 +459,8 @@ object AchievementsCatalog {
             group = AchievementGroup.PRECISION,
             iconKind = AchievementIconKind.BOOK,
             target = 100,
+            difficulty = AchievementDifficulty.MEDIUM,
+            coinReward = 100,
             progressSelector = { _, tracker -> tracker.verifiedWordBankWords },
         ),
         AchievementDefinition(
@@ -407,6 +472,8 @@ object AchievementsCatalog {
             group = AchievementGroup.PRECISION,
             iconKind = AchievementIconKind.BOOK,
             target = 500,
+            difficulty = AchievementDifficulty.EPIC,
+            coinReward = 300,
             progressSelector = { _, tracker -> tracker.verifiedWordBankWords },
         ),
         AchievementDefinition(
@@ -418,6 +485,8 @@ object AchievementsCatalog {
             group = AchievementGroup.PRECISION,
             iconKind = AchievementIconKind.STAR,
             target = 50,
+            difficulty = AchievementDifficulty.MEDIUM,
+            coinReward = 80,
             progressSelector = { _, tracker -> tracker.uniqueTenPointAnswers },
         ),
         AchievementDefinition(
@@ -429,6 +498,8 @@ object AchievementsCatalog {
             group = AchievementGroup.PRECISION,
             iconKind = AchievementIconKind.DIAMOND,
             target = 250,
+            difficulty = AchievementDifficulty.HARD,
+            coinReward = 220,
             progressSelector = { _, tracker -> tracker.uniqueTenPointAnswers },
         ),
         AchievementDefinition(
@@ -440,6 +511,8 @@ object AchievementsCatalog {
             group = AchievementGroup.PRECISION,
             iconKind = AchievementIconKind.SHIELD,
             target = 1,
+            difficulty = AchievementDifficulty.MEDIUM,
+            coinReward = 90,
             progressSelector = { _, tracker -> tracker.noMistakeRounds },
         ),
     )
@@ -454,6 +527,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MASTERY,
             iconKind = AchievementIconKind.SHIELD,
             target = 1,
+            difficulty = AchievementDifficulty.EASY,
+            coinReward = 30,
             progressSelector = { _, tracker -> tracker.easyAiWins },
         ),
         AchievementDefinition(
@@ -465,6 +540,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MASTERY,
             iconKind = AchievementIconKind.SHIELD,
             target = 5,
+            difficulty = AchievementDifficulty.MEDIUM,
+            coinReward = 75,
             progressSelector = { _, tracker -> tracker.easyAiWins },
         ),
         AchievementDefinition(
@@ -476,6 +553,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MASTERY,
             iconKind = AchievementIconKind.SHIELD,
             target = 1,
+            difficulty = AchievementDifficulty.EASY,
+            coinReward = 50,
             progressSelector = { _, tracker -> tracker.mediumAiWins },
         ),
         AchievementDefinition(
@@ -487,6 +566,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MASTERY,
             iconKind = AchievementIconKind.TROPHY,
             target = 10,
+            difficulty = AchievementDifficulty.HARD,
+            coinReward = 150,
             progressSelector = { _, tracker -> tracker.mediumAiWins },
         ),
         AchievementDefinition(
@@ -498,6 +579,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MASTERY,
             iconKind = AchievementIconKind.CROWN,
             target = 1,
+            difficulty = AchievementDifficulty.MEDIUM,
+            coinReward = 100,
             progressSelector = { stats, tracker -> maxOf(stats.hardWins, tracker.hardAiWins) },
         ),
         AchievementDefinition(
@@ -509,6 +592,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MASTERY,
             iconKind = AchievementIconKind.CROWN,
             target = 5,
+            difficulty = AchievementDifficulty.HARD,
+            coinReward = 200,
             progressSelector = { stats, tracker -> maxOf(stats.hardWins, tracker.hardAiWins) },
         ),
         AchievementDefinition(
@@ -520,6 +605,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MASTERY,
             iconKind = AchievementIconKind.DIAMOND,
             target = 15,
+            difficulty = AchievementDifficulty.EPIC,
+            coinReward = 350,
             progressSelector = { stats, tracker -> maxOf(stats.hardWins, tracker.hardAiWins) },
         ),
         AchievementDefinition(
@@ -531,6 +618,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MASTERY,
             iconKind = AchievementIconKind.STAR,
             target = 250,
+            difficulty = AchievementDifficulty.MEDIUM,
+            coinReward = 75,
             progressSelector = { stats, tracker -> maxOf(stats.highScore, tracker.bestMatchScore) },
         ),
         AchievementDefinition(
@@ -542,6 +631,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MASTERY,
             iconKind = AchievementIconKind.TROPHY,
             target = 400,
+            difficulty = AchievementDifficulty.HARD,
+            coinReward = 150,
             progressSelector = { stats, tracker -> maxOf(stats.highScore, tracker.bestMatchScore) },
         ),
         AchievementDefinition(
@@ -553,6 +644,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MASTERY,
             iconKind = AchievementIconKind.DIAMOND,
             target = 600,
+            difficulty = AchievementDifficulty.EPIC,
+            coinReward = 300,
             progressSelector = { stats, tracker -> maxOf(stats.highScore, tracker.bestMatchScore) },
         ),
         AchievementDefinition(
@@ -564,6 +657,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MASTERY,
             iconKind = AchievementIconKind.STAR,
             target = 500,
+            difficulty = AchievementDifficulty.EASY,
+            coinReward = 40,
             progressSelector = { stats, _ -> stats.totalCareerScore },
         ),
         AchievementDefinition(
@@ -575,6 +670,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MASTERY,
             iconKind = AchievementIconKind.TROPHY,
             target = 2000,
+            difficulty = AchievementDifficulty.MEDIUM,
+            coinReward = 100,
             progressSelector = { stats, _ -> stats.totalCareerScore },
         ),
         AchievementDefinition(
@@ -586,6 +683,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MASTERY,
             iconKind = AchievementIconKind.CROWN,
             target = 5000,
+            difficulty = AchievementDifficulty.HARD,
+            coinReward = 180,
             progressSelector = { stats, _ -> stats.totalCareerScore },
         ),
         AchievementDefinition(
@@ -597,6 +696,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MASTERY,
             iconKind = AchievementIconKind.CROWN,
             target = 10000,
+            difficulty = AchievementDifficulty.EPIC,
+            coinReward = 300,
             progressSelector = { stats, _ -> stats.totalCareerScore },
         ),
         AchievementDefinition(
@@ -608,6 +709,8 @@ object AchievementsCatalog {
             group = AchievementGroup.MASTERY,
             iconKind = AchievementIconKind.DIAMOND,
             target = 25000,
+            difficulty = AchievementDifficulty.LEGENDARY,
+            coinReward = 550,
             progressSelector = { stats, _ -> stats.totalCareerScore },
         ),
     )
@@ -621,6 +724,8 @@ object AchievementsCatalog {
         group = AchievementGroup.MASTERY,
         iconKind = AchievementIconKind.DIAMOND,
         target = 50,
+        difficulty = AchievementDifficulty.LEGENDARY,
+        coinReward = 500,
         progressSelector = { stats, tracker ->
             baseDefinitions.count { def -> def.progressSelector(stats, tracker) >= def.target }
         },

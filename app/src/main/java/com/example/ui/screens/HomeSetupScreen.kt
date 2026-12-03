@@ -87,6 +87,7 @@ import com.example.data.DailyChallengeEngine
 import com.example.model.AppStats
 import com.example.model.DailyChallengeUiState
 import com.example.model.DiscoveredPeer
+import com.example.model.EnergyState
 import com.example.model.GameMode
 import com.example.model.GameSettings
 import com.example.model.GameVariant
@@ -98,9 +99,11 @@ import com.example.model.LocalRole
 import com.example.model.LocalTransportType
 import com.example.model.OnlineLobbyState
 import com.example.model.OnlineRoomStatus
+import com.example.model.PlayerGender
 import com.example.model.REFEREE_AUTO
 import com.example.model.REFEREE_SELF
 import com.example.ui.components.DailyChallengeHomeCard
+import com.example.ui.components.DailyCoffeeEnergyBarCard
 import com.example.ui.components.Game3DButton
 import com.example.ui.components.Game3DSurfaceCard
 import com.example.ui.components.LetterTileBadge
@@ -174,6 +177,8 @@ fun HomeSetupScreen(
     onStartDailyChallenge: () -> Unit = {},
     onOpenDailyLeaderboard: () -> Unit = {},
     onSyncOfflineProgress: () -> Unit = {},
+    energyState: EnergyState = EnergyState(),
+    onOpenTiredDialog: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
@@ -227,6 +232,15 @@ fun HomeSetupScreen(
                 winStreak = stats.currentWinStreak,
                 onOpenProfile = onOpenProfile,
                 onOpenAchievements = onOpenAchievements,
+                coins = stats.coins,
+                energyRemaining = energyState.clampedEnergy,
+                energyMax = energyState.maxEnergy,
+                onEnergyClick = onOpenTiredDialog,
+            )
+
+            DailyCoffeeEnergyBarCard(
+                energyState = energyState,
+                onOpenTiredDialog = onOpenTiredDialog,
             )
 
             // Royal Hero Arena Banner
@@ -378,6 +392,42 @@ fun HomeSetupScreen(
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.ExtraBold,
                                     )
+                                    val ageVal = stats.effectiveAgeYears
+                                    val hasDemographicContext = stats.gender != PlayerGender.UNSPECIFIED || ageVal != null
+                                    if (hasDemographicContext) {
+                                        val greetingFa = buildString {
+                                            append("خوش آمدید ")
+                                            when (stats.gender) {
+                                                PlayerGender.MALE -> append("جناب ")
+                                                PlayerGender.FEMALE -> append("بانو ")
+                                                PlayerGender.UNSPECIFIED -> Unit
+                                            }
+                                            append(localizedPlayerName(stats.playerName, lang))
+                                            if (ageVal != null) {
+                                                append(" • ${formatNum(ageVal)} ساله")
+                                            }
+                                        }
+                                        val greetingEn = buildString {
+                                            append("Welcome ")
+                                            when (stats.gender) {
+                                                PlayerGender.MALE -> append("Mr. ")
+                                                PlayerGender.FEMALE -> append("Ms. ")
+                                                PlayerGender.UNSPECIFIED -> Unit
+                                            }
+                                            append(localizedPlayerName(stats.playerName, lang))
+                                            if (ageVal != null) {
+                                                append(" • Age $ageVal")
+                                            }
+                                        }
+                                        Text(
+                                            text = tr(lang, greetingFa, greetingEn),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = PersianTeal,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            modifier = Modifier.testTag("home_personalized_greeting"),
+                                        )
+                                    }
                                     if (stats.googleEmail.isNotBlank()) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,

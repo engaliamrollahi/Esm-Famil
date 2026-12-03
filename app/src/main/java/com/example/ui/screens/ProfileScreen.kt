@@ -29,9 +29,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -39,20 +41,29 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.Female
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Login
+import androidx.compose.material.icons.rounded.Male
 import androidx.compose.material.icons.rounded.MilitaryTech
+import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Wc
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -64,7 +75,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -75,13 +88,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.AppStats
 import com.example.model.HonorBadge
+import com.example.model.JalaliDate
 import com.example.model.LevelProgression
+import com.example.model.PersianCalendarHelper
 import com.example.model.PlayerAvatar
+import com.example.model.PlayerGender
 import com.example.ui.components.PlayerAvatarBadge
 import com.example.ui.components.avatarIcon
 import com.example.ui.components.badgeIcon
@@ -109,6 +126,7 @@ import com.example.ui.theme.ScoreTenGreenBg
 fun ProfileScreen(
     stats: AppStats,
     onUpdateProfile: (String, PlayerAvatar, Boolean) -> Unit,
+    onUpdateDemographics: (PlayerGender, String, Int?) -> Unit = { _, _, _ -> },
     onGoogleSignIn: (Context, Boolean) -> Unit = { _, _ -> },
     onApplyGoogleProfile: () -> Unit = {},
     onGoogleSignOut: () -> Unit = {},
@@ -260,6 +278,35 @@ fun ProfileScreen(
                                             color = CarvedWoodInk,
                                         )
                                     }
+                                }
+                                val parsedJalali = remember(stats.birthDateJalali) {
+                                    PersianCalendarHelper.parseJalaliDate(stats.birthDateJalali)
+                                }
+                                val displayAge = stats.effectiveAgeYears
+                                if (stats.gender != PlayerGender.UNSPECIFIED || parsedJalali != null || displayAge != null) {
+                                    val summaryParts = buildList {
+                                        if (stats.gender != PlayerGender.UNSPECIFIED) {
+                                            add(stats.gender.title(lang))
+                                        }
+                                        if (parsedJalali != null) {
+                                            add(
+                                                tr(
+                                                    "متولد ${parsedJalali.formatForDisplay(lang)}",
+                                                    "Born ${parsedJalali.formatForDisplay(lang)}",
+                                                )
+                                            )
+                                        }
+                                        if (displayAge != null) {
+                                            add(tr("${formatNum(displayAge)} ساله", "${formatNum(displayAge)} yrs"))
+                                        }
+                                    }
+                                    Text(
+                                        text = summaryParts.joinToString(" • "),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = RoyalGoldTop.copy(alpha = 0.95f),
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.testTag("profile_hero_demographics"),
+                                    )
                                 }
                             }
                         }
@@ -563,6 +610,12 @@ fun ProfileScreen(
                 }
             }
 
+            // Gender, Solar Hijri Birth Date & Age-to-Today Card
+            PersonalDemographicsCard(
+                stats = stats,
+                onSaveDemographics = onUpdateDemographics,
+            )
+
             // Redesigned 3D Character & Famous Video Game Hero Avatars Showcase
             Card(
                 shape = RoundedCornerShape(22.dp),
@@ -724,6 +777,56 @@ fun ProfileScreen(
                     accent = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.weight(1f),
                 )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = RoyalGold.copy(alpha = 0.14f),
+                border = BorderStroke(1.3.dp, RoyalGold.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_coins_card"),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MonetizationOn,
+                            contentDescription = tr("سکه طلا", "Gold Coins"),
+                            tint = RoyalGold,
+                            modifier = Modifier.size(26.dp),
+                        )
+                        Column {
+                            Text(
+                                text = tr("موجودی سکه طلا", "Gold Coins Balance"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = tr(
+                                    "برد: ۱۰۰ • تساوی: ۵۰ • باخت: ۱۰ • هر امتیاز: ۱ + اچیومنت",
+                                    "Win: 100 • Draw: 50 • Loss: 10 • 1/pt + Achievements",
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Text(
+                        text = tr("${formatNum(stats.coins)} سکه", "${formatNum(stats.coins)}"),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = RoyalGold,
+                    )
+                }
             }
 
             // 100 Achievements & Google Play Games Card
@@ -920,13 +1023,520 @@ fun ProfileScreen(
         EditProfileDialog(
             initialName = stats.playerName,
             initialAvatar = stats.avatar,
+            initialGender = stats.gender,
+            initialBirthDateJalali = stats.birthDateJalali,
+            initialAgeYears = stats.effectiveAgeYears,
             onDismiss = { showEditDialog = false },
-            onSave = { name, avatar, clearPhoto ->
+            onSave = { name, avatar, clearPhoto, gender, birthJalali, ageYears ->
                 onUpdateProfile(name, avatar, clearPhoto)
+                onUpdateDemographics(gender, birthJalali, ageYears)
                 showEditDialog = false
             },
         )
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PersonalDemographicsCard(
+    stats: AppStats,
+    onSaveDemographics: (PlayerGender, String, Int?) -> Unit,
+) {
+    val lang = currentAppLanguage()
+    var selectedGender by remember(stats.gender) { mutableStateOf(stats.gender) }
+    var birthInput by remember(stats.birthDateJalali) { mutableStateOf(stats.birthDateJalali) }
+    var ageInput by remember(stats.effectiveAgeYears, stats.birthDateJalali) {
+        mutableStateOf(stats.effectiveAgeYears?.toString().orEmpty())
+    }
+    var showJalaliPicker by remember { mutableStateOf(false) }
+
+    val parsedJalali = remember(birthInput) { PersianCalendarHelper.parseJalaliDate(birthInput) }
+    val parsedGregorianFallback = remember(birthInput) {
+        if (parsedJalali == null) PersianCalendarHelper.parseGregorianDate(birthInput) else null
+    }
+    val convertedFromGregorian = remember(parsedGregorianFallback) {
+        parsedGregorianFallback?.let { (gy, gm, gd) ->
+            PersianCalendarHelper.gregorianToJalali(gy, gm, gd)
+        }
+    }
+    val todayJalali = remember { PersianCalendarHelper.todayJalali() }
+
+    LaunchedEffect(parsedJalali) {
+        if (parsedJalali != null) {
+            ageInput = PersianCalendarHelper.calculateAgeYears(parsedJalali, todayJalali).toString()
+        }
+    }
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.2.dp, PersianTeal.copy(alpha = 0.5f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("profile_demographics_card"),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = PersianTeal.copy(alpha = 0.14f),
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Wc,
+                            contentDescription = null,
+                            tint = PersianTeal,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = tr("جنسیت، سن و تاریخ تولد شمسی", "Gender, Age & Solar Hijri Birth Date"),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = tr(
+                            "به دلیل محدودیت امنیتی گوگل برای دسترسی به تولد و جنسیت، مشخصات را اینجا وارد کنید تا تاریخ میلادی به شمسی و سن تا امروز خودکار محاسبه شود",
+                            "Because Google restricts automatic birthday/gender access, enter details below to convert Gregorian to Solar Hijri and calculate current age",
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            // Gender Chips
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = tr("جنسیت:", "Gender:"),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    PlayerGender.entries.forEach { gender ->
+                        val isSelected = selectedGender == gender
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = {
+                                selectedGender = gender
+                                val effectiveBirth = parsedJalali?.toCanonicalString() ?: ""
+                                val effectiveAge = parsedJalali?.let {
+                                    PersianCalendarHelper.calculateAgeYears(it, todayJalali)
+                                } ?: ageInput.toIntOrNull()?.takeIf { it in 1..120 }
+                                onSaveDemographics(gender, effectiveBirth, effectiveAge)
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = when (gender) {
+                                        PlayerGender.MALE -> Icons.Rounded.Male
+                                        PlayerGender.FEMALE -> Icons.Rounded.Female
+                                        PlayerGender.UNSPECIFIED -> Icons.Rounded.Person
+                                    },
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = gender.title(lang),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = PersianTeal.copy(alpha = 0.2f),
+                                selectedLabelColor = PersianTeal,
+                            ),
+                            modifier = Modifier.testTag("profile_gender_chip_${gender.id}"),
+                        )
+                    }
+                }
+            }
+
+            // Solar Hijri Birth Date + Auto Calculated Age Box
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                OutlinedTextField(
+                    value = birthInput,
+                    onValueChange = { raw ->
+                        birthInput = PersianCalendarHelper.normalizeDigitsToLatin(raw).take(12)
+                    },
+                    label = { Text(tr("تاریخ تولد شمسی", "Birth Date (Jalali)")) },
+                    placeholder = { Text("1375/06/15") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    supportingText = {
+                        val helperText = when {
+                            parsedJalali != null -> tr(
+                                "${formatNum(parsedJalali.day)} ${PersianCalendarHelper.monthName(parsedJalali.month, lang)} ${formatNum(parsedJalali.year)}",
+                                "${parsedJalali.day} ${PersianCalendarHelper.monthName(parsedJalali.month, lang)} ${parsedJalali.year}",
+                            )
+                            convertedFromGregorian != null -> tr(
+                                "میلادی ← شمسی: ${convertedFromGregorian.formatForDisplay(lang)}",
+                                "Gregorian → Jalali: ${convertedFromGregorian.formatForDisplay(lang)}",
+                            )
+                            birthInput.isNotBlank() -> tr(
+                                "فرمت صحیح: سال/ماه/روز (مثلاً 1375/06/15)",
+                                "Format: YYYY/MM/DD (e.g. 1375/06/15)",
+                            )
+                            else -> tr(
+                                "تقویم شمسی یا تاریخ میلادی (خودکار تبدیل می‌شود)",
+                                "Solar Hijri or Gregorian (auto-converts)",
+                            )
+                        }
+                        Text(helperText, style = MaterialTheme.typography.labelSmall)
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1.45f)
+                        .testTag("profile_birth_date_input"),
+                )
+
+                OutlinedTextField(
+                    value = ageInput,
+                    onValueChange = { raw ->
+                        val digits = PersianCalendarHelper.normalizeDigitsToLatin(raw)
+                            .filter(Char::isDigit)
+                            .take(3)
+                        if (parsedJalali == null) {
+                            ageInput = digits
+                        }
+                    },
+                    readOnly = parsedJalali != null,
+                    label = { Text(tr("سن تا امروز", "Age (yrs)")) },
+                    placeholder = { Text(tr("مثلاً ۲۵", "e.g. 25")) },
+                    suffix = {
+                        if (ageInput.isNotBlank()) {
+                            Text(tr("سال", "yrs"), style = MaterialTheme.typography.labelSmall)
+                        }
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    supportingText = {
+                        Text(
+                            text = if (parsedJalali != null) {
+                                tr("محاسبه خودکار", "Auto-calculated")
+                            } else {
+                                tr("بر اساس سال", "In years")
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(0.95f)
+                        .testTag("profile_age_box"),
+                )
+            }
+
+            if (convertedFromGregorian != null) {
+                Button(
+                    onClick = {
+                        birthInput = convertedFromGregorian.toCanonicalString()
+                        val computedAge = PersianCalendarHelper.calculateAgeYears(convertedFromGregorian, todayJalali)
+                        ageInput = computedAge.toString()
+                        onSaveDemographics(selectedGender, convertedFromGregorian.toCanonicalString(), computedAge)
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = LapisBlue),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("profile_convert_gregorian_button"),
+                ) {
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = tr(
+                            "تبدیل تاریخ میلادی به شمسی (${convertedFromGregorian.formatForDisplay(lang)}) و ذخیره",
+                            "Convert Gregorian to Solar Hijri (${convertedFromGregorian.formatForDisplay(lang)}) & Save",
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = { showJalaliPicker = true },
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("profile_open_jalali_picker_button"),
+                ) {
+                    Icon(Icons.Rounded.Cake, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = tr("انتخاب تاریخ شمسی", "Pick Jalali Date"),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        val finalJalali = parsedJalali?.toCanonicalString()
+                            ?: convertedFromGregorian?.toCanonicalString()
+                            ?: ""
+                        val finalAge = if (finalJalali.isNotBlank()) {
+                            PersianCalendarHelper.calculateAgeFromJalaliString(finalJalali, todayJalali)
+                        } else {
+                            ageInput.toIntOrNull()?.takeIf { it in 1..120 }
+                        }
+                        if (finalJalali.isNotBlank()) {
+                            birthInput = finalJalali
+                            ageInput = finalAge?.toString().orEmpty()
+                        }
+                        onSaveDemographics(selectedGender, finalJalali, finalAge)
+                    },
+                    enabled = birthInput.isBlank() || parsedJalali != null || convertedFromGregorian != null,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PersianTeal),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("profile_save_demographics_button"),
+                ) {
+                    Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = tr("ثبت مشخصات", "Save Details"),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = LapisBlue.copy(alpha = 0.08f),
+                border = BorderStroke(1.dp, LapisBlue.copy(alpha = 0.25f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PrivacyTip,
+                        contentDescription = null,
+                        tint = LapisBlue,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = tr(
+                            "حریم خصوصی: جنسیت و سن فقط در لحن دیالوگ‌ها و خوشامدگویی برنامه اثر دارند و هیچ تأثیری روی گیم‌پلی یا امتیازدهی ندارند.",
+                            "Privacy: Gender & age only personalize in-app dialogues & greetings—zero effect on gameplay or scoring.",
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+
+    if (showJalaliPicker) {
+        SolarHijriDatePickerDialog(
+            initialDate = parsedJalali ?: JalaliDate(1375, 1, 1),
+            onDismiss = { showJalaliPicker = false },
+            onConfirm = { picked ->
+                val canonical = picked.toCanonicalString()
+                val age = PersianCalendarHelper.calculateAgeYears(picked, todayJalali)
+                birthInput = canonical
+                ageInput = age.toString()
+                onSaveDemographics(selectedGender, canonical, age)
+                showJalaliPicker = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun SolarHijriDatePickerDialog(
+    initialDate: JalaliDate,
+    onDismiss: () -> Unit,
+    onConfirm: (JalaliDate) -> Unit,
+) {
+    val lang = currentAppLanguage()
+    val today = remember { PersianCalendarHelper.todayJalali() }
+    val years = remember(today.year) { (today.year downTo 1300).toList() }
+    var selectedYear by remember { mutableIntStateOf(initialDate.year.coerceIn(1300, today.year)) }
+    var selectedMonth by remember { mutableIntStateOf(initialDate.month.coerceIn(1, 12)) }
+    val maxDay = PersianCalendarHelper.daysInJalaliMonth(selectedYear, selectedMonth)
+    var selectedDay by remember { mutableIntStateOf(initialDate.day.coerceIn(1, maxDay)) }
+    if (selectedDay > maxDay) selectedDay = maxDay
+
+    var yearExpanded by remember { mutableStateOf(false) }
+    var monthExpanded by remember { mutableStateOf(false) }
+    var dayExpanded by remember { mutableStateOf(false) }
+
+    val previewDate = JalaliDate(selectedYear, selectedMonth, selectedDay)
+    val previewAge = PersianCalendarHelper.calculateAgeYears(previewDate, today)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("انتخاب تاریخ تولد شمسی", "Select Solar Hijri Birth Date")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = tr(
+                        "تاریخ انتخاب‌شده: ${previewDate.formatForDisplay(lang)} (${previewDayLabel(previewDate, lang)})",
+                        "Selected: ${previewDate.formatForDisplay(lang)}",
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = PersianTeal,
+                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = RoyalGold.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = tr(
+                            "سن محاسبه‌شده تا امروز: ${formatNum(previewAge)} سال",
+                            "Calculated age today: ${formatNum(previewAge)} years",
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        OutlinedButton(
+                            onClick = { yearExpanded = true },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(tr("سال ${formatNum(selectedYear)}", "$selectedYear"), style = MaterialTheme.typography.labelMedium)
+                        }
+                        DropdownMenu(
+                            expanded = yearExpanded,
+                            onDismissRequest = { yearExpanded = false },
+                        ) {
+                            years.forEach { y ->
+                                DropdownMenuItem(
+                                    text = { Text(formatNum(y)) },
+                                    onClick = {
+                                        selectedYear = y
+                                        yearExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Box(modifier = Modifier.weight(1.2f)) {
+                        OutlinedButton(
+                            onClick = { monthExpanded = true },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                PersianCalendarHelper.monthName(selectedMonth, lang),
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = monthExpanded,
+                            onDismissRequest = { monthExpanded = false },
+                        ) {
+                            (1..12).forEach { m ->
+                                DropdownMenuItem(
+                                    text = { Text("${formatNum(m)} - ${PersianCalendarHelper.monthName(m, lang)}") },
+                                    onClick = {
+                                        selectedMonth = m
+                                        monthExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Box(modifier = Modifier.weight(0.8f)) {
+                        OutlinedButton(
+                            onClick = { dayExpanded = true },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(tr("روز ${formatNum(selectedDay)}", "$selectedDay"), style = MaterialTheme.typography.labelMedium)
+                        }
+                        DropdownMenu(
+                            expanded = dayExpanded,
+                            onDismissRequest = { dayExpanded = false },
+                        ) {
+                            (1..maxDay).forEach { d ->
+                                DropdownMenuItem(
+                                    text = { Text(formatNum(d)) },
+                                    onClick = {
+                                        selectedDay = d
+                                        dayExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(previewDate) },
+                modifier = Modifier.testTag("jalali_picker_confirm"),
+            ) {
+                Text(tr("تأیید و ثبت سن", "Confirm"))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(tr("انصراف", "Cancel"))
+            }
+        },
+    )
+}
+
+private fun previewDayLabel(date: JalaliDate, language: com.example.model.AppLanguage): String {
+    return "${date.day} ${PersianCalendarHelper.monthName(date.month, language)} ${date.year}"
 }
 
 @Composable
@@ -1058,6 +1668,43 @@ private fun HonorBadgeCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = RoyalGold.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.4f)),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MonetizationOn,
+                                contentDescription = null,
+                                tint = RoyalGold,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                text = tr(
+                                    "+${formatNum(badge.coinReward)} سکه",
+                                    "+${formatNum(badge.coinReward)} coins",
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                    Text(
+                        text = tr(badge.difficulty.titleFa, badge.difficulty.titleEn),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
@@ -1209,17 +1856,43 @@ private fun Avatar3DGrid(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EditProfileDialog(
     initialName: String,
     initialAvatar: PlayerAvatar,
+    initialGender: PlayerGender,
+    initialBirthDateJalali: String,
+    initialAgeYears: Int?,
     onDismiss: () -> Unit,
-    onSave: (String, PlayerAvatar, Boolean) -> Unit,
+    onSave: (String, PlayerAvatar, Boolean, PlayerGender, String, Int?) -> Unit,
 ) {
+    val lang = currentAppLanguage()
+    val todayJalali = remember { PersianCalendarHelper.todayJalali() }
     var nameInput by remember { mutableStateOf(initialName) }
     var selectedAvatar by remember { mutableStateOf(initialAvatar) }
+    var selectedGender by remember { mutableStateOf(initialGender) }
+    var birthInput by remember { mutableStateOf(initialBirthDateJalali) }
+    var ageInput by remember { mutableStateOf(initialAgeYears?.toString().orEmpty()) }
     var avatarChanged by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(AvatarCategoryFilter.ALL) }
+
+    val parsedJalali = remember(birthInput) { PersianCalendarHelper.parseJalaliDate(birthInput) }
+    val convertedGreg = remember(birthInput) {
+        if (parsedJalali == null) {
+            PersianCalendarHelper.parseGregorianDate(birthInput)?.let { (y, m, d) ->
+                PersianCalendarHelper.gregorianToJalali(y, m, d)
+            }
+        } else {
+            null
+        }
+    }
+    LaunchedEffect(parsedJalali, convertedGreg) {
+        val activeDate = parsedJalali ?: convertedGreg
+        if (activeDate != null) {
+            ageInput = PersianCalendarHelper.calculateAgeYears(activeDate, todayJalali).toString()
+        }
+    }
 
     val humanAvatars = remember { PlayerAvatar.entries.filter { it.isHumanCharacter } }
     val gameAvatars = remember { PlayerAvatar.entries.filter { it.isGameCharacter } }
@@ -1227,7 +1900,7 @@ private fun EditProfileDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr("ویرایش نام و آواتار سه‌بعدی", "Edit Name & 3D Avatar")) },
+        title = { Text(tr("ویرایش پروفایل و مشخصات", "Edit Profile & Personal Info")) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -1243,6 +1916,47 @@ private fun EditProfileDialog(
                         .fillMaxWidth()
                         .testTag("profile_name_input"),
                 )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    PlayerGender.entries.forEach { g ->
+                        FilterChip(
+                            selected = selectedGender == g,
+                            onClick = { selectedGender = g },
+                            label = { Text(g.title(lang), style = MaterialTheme.typography.labelSmall) },
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = birthInput,
+                        onValueChange = { birthInput = PersianCalendarHelper.normalizeDigitsToLatin(it).take(12) },
+                        label = { Text(tr("تولد شمسی", "Birth (Jalali)")) },
+                        placeholder = { Text("1375/06/15") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1.4f),
+                    )
+                    OutlinedTextField(
+                        value = ageInput,
+                        onValueChange = {
+                            if (parsedJalali == null && convertedGreg == null) {
+                                ageInput = PersianCalendarHelper.normalizeDigitsToLatin(it).filter(Char::isDigit).take(3)
+                            }
+                        },
+                        readOnly = parsedJalali != null || convertedGreg != null,
+                        label = { Text(tr("سن", "Age")) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(0.75f),
+                    )
+                }
                 AvatarFilterRow(
                     selected = filter,
                     onSelect = { filter = it },
@@ -1308,7 +2022,15 @@ private fun EditProfileDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(nameInput, selectedAvatar, avatarChanged) },
+                onClick = {
+                    val resolvedBirth = (parsedJalali ?: convertedGreg)?.toCanonicalString() ?: ""
+                    val resolvedAge = if (resolvedBirth.isNotBlank()) {
+                        PersianCalendarHelper.calculateAgeFromJalaliString(resolvedBirth, todayJalali)
+                    } else {
+                        ageInput.toIntOrNull()?.takeIf { it in 1..120 }
+                    }
+                    onSave(nameInput, selectedAvatar, avatarChanged, selectedGender, resolvedBirth, resolvedAge)
+                },
                 modifier = Modifier.testTag("save_profile_button"),
             ) {
                 Text(tr("ذخیره", "Save"))

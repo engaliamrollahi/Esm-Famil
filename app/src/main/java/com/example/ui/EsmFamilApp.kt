@@ -78,12 +78,16 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.ai.AiTtsController
+import com.example.ai.GeminiTextAssistUiState
 import com.example.ai.GeminiWordFinderUiState
+import com.example.ai.rememberAiTtsController
 import com.example.games.PlayGamesState
 import com.example.model.AchievementProgress
 import com.example.model.AppLanguage
 import com.example.model.AppStats
 import com.example.model.DailyChallengeUiState
+import com.example.model.EnergyState
 import com.example.model.GameMode
 import com.example.model.GameSettings
 import com.example.model.LocalCacheStatus
@@ -92,6 +96,7 @@ import com.example.model.OnlineLobbyState
 import com.example.model.PlayerAnalyticsState
 import com.example.ui.components.DailyLeaderboardDialog
 import com.example.ui.components.PersianTileBackdrop
+import com.example.ui.components.TiredEnergyDialog
 import com.example.ui.localization.tr
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AchievementsScreen
@@ -158,10 +163,20 @@ fun EsmFamilApp(
     val localCacheStatus by viewModel.localCacheStatus.collectAsStateWithLifecycle()
     val geminiWordFinderState by viewModel.geminiWordFinderState.collectAsStateWithLifecycle()
     val geminiJudgeState by viewModel.geminiJudgeState.collectAsStateWithLifecycle()
+    val geminiReportCoachState by viewModel.geminiReportCoachState.collectAsStateWithLifecycle()
+    val geminiGuideState by viewModel.geminiGuideState.collectAsStateWithLifecycle()
+    val geminiSettingsState by viewModel.geminiSettingsState.collectAsStateWithLifecycle()
+    val geminiSoloHelperState by viewModel.geminiSoloHelperState.collectAsStateWithLifecycle()
+    val aboutFeaturesAiState by viewModel.aboutFeaturesAiState.collectAsStateWithLifecycle()
+    val aboutChangelogAiState by viewModel.aboutChangelogAiState.collectAsStateWithLifecycle()
+    val aboutPrivacyAiState by viewModel.aboutPrivacyAiState.collectAsStateWithLifecycle()
+    val energyState by viewModel.energyState.collectAsStateWithLifecycle()
+    val showTiredEnergyDialog by viewModel.showTiredEnergyDialog.collectAsStateWithLifecycle()
     var showDailyLeaderboardDialog by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
+    val ttsController = rememberAiTtsController()
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
@@ -200,11 +215,16 @@ fun EsmFamilApp(
         cornerStyle = settings.cornerStyle,
         reduceAnimations = settings.reduceAnimations,
         hapticsEnabled = settings.hapticsEnabled,
+        aiAutoReadAloud = settings.aiAutoReadAloud,
     ) {
         val currentStage = when {
             activeRound != null -> AppScreenStage.GAMEPLAY
             roundResult != null -> AppScreenStage.RESULT
             else -> AppScreenStage.HUB
+        }
+
+        LaunchedEffect(currentStage) {
+            ttsController.stop()
         }
 
         AnimatedContent(
@@ -239,6 +259,24 @@ fun EsmFamilApp(
                             confirmBeforeStop = settings.confirmBeforeStop,
                             hapticsEnabled = settings.hapticsEnabled,
                             reduceAnimations = settings.reduceAnimations,
+                            geminiSoloHelperState = geminiSoloHelperState,
+                            onAskGeminiSoloHelper = viewModel::askGeminiSoloHelper,
+                            onClearGeminiSoloHelper = viewModel::clearGeminiSoloHelper,
+                            onHintUsed = { letter, sec ->
+                                viewModel.recordHintOrCheatUsage(
+                                    isCheat = false,
+                                    targetLetter = letter,
+                                    secondaryLetter = sec,
+                                )
+                            },
+                            onCheatUsed = { letter, sec ->
+                                viewModel.recordHintOrCheatUsage(
+                                    isCheat = true,
+                                    targetLetter = letter,
+                                    secondaryLetter = sec,
+                                )
+                            },
+                            ttsController = ttsController,
                         )
                     }
                 }
@@ -261,6 +299,7 @@ fun EsmFamilApp(
                             geminiJudgeState = geminiJudgeState,
                             onJudgeRoundWithGemini = viewModel::judgeCurrentRoundWithGemini,
                             onApplyGeminiVerdicts = viewModel::applyGeminiVerdictsToCurrentRound,
+                            ttsController = ttsController,
                             onToggleValidity = viewModel::toggleCategoryValidity,
                             onToggleAnswerVerdict = viewModel::toggleCategoryAnswerVerdict,
                             onNextRound = viewModel::startNextRound,
@@ -291,7 +330,15 @@ fun EsmFamilApp(
                         playGamesState = playGamesState,
                         dailyChallengeState = dailyChallengeState,
                         localCacheStatus = localCacheStatus,
+                        energyState = energyState,
                         geminiWordFinderState = geminiWordFinderState,
+                        geminiReportCoachState = geminiReportCoachState,
+                        geminiGuideState = geminiGuideState,
+                        geminiSettingsState = geminiSettingsState,
+                        aboutFeaturesAiState = aboutFeaturesAiState,
+                        aboutChangelogAiState = aboutChangelogAiState,
+                        aboutPrivacyAiState = aboutPrivacyAiState,
+                        ttsController = ttsController,
                         onOpenDailyLeaderboard = {
                             viewModel.refreshDailyLeaderboard(showLoading = true)
                             showDailyLeaderboardDialog = true
@@ -315,6 +362,19 @@ fun EsmFamilApp(
                 onDismiss = { showDailyLeaderboardDialog = false },
             )
         }
+
+        if (showTiredEnergyDialog) {
+            TiredEnergyDialog(
+                playerName = stats.playerName,
+                playerGender = stats.gender,
+                onRestAndCloseApp = {
+                    viewModel.dismissTiredEnergyDialog()
+                    activity?.finishAffinity()
+                },
+                onDrinkEnergyRefill = viewModel::refillEnergyWithDrink,
+                onDismiss = viewModel::dismissTiredEnergyDialog,
+            )
+        }
     }
 }
 
@@ -331,7 +391,15 @@ private fun MainHubScaffold(
     playGamesState: PlayGamesState,
     dailyChallengeState: DailyChallengeUiState,
     localCacheStatus: LocalCacheStatus,
+    energyState: EnergyState,
     geminiWordFinderState: GeminiWordFinderUiState,
+    geminiReportCoachState: GeminiTextAssistUiState,
+    geminiGuideState: GeminiTextAssistUiState,
+    geminiSettingsState: GeminiTextAssistUiState,
+    aboutFeaturesAiState: GeminiTextAssistUiState,
+    aboutChangelogAiState: GeminiTextAssistUiState,
+    aboutPrivacyAiState: GeminiTextAssistUiState,
+    ttsController: AiTtsController,
     onOpenDailyLeaderboard: () -> Unit,
     activity: Activity?,
     snackbarHostState: SnackbarHostState,
@@ -339,6 +407,10 @@ private fun MainHubScaffold(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: MainTab.HOME.route
+
+    LaunchedEffect(currentRoute) {
+        ttsController.stop()
+    }
 
     val scope = rememberCoroutineScope()
     val unlockedAchievementsCount = remember(achievementsProgress) {
@@ -522,6 +594,8 @@ private fun MainHubScaffold(
                                     onStartDailyChallenge = viewModel::startDailyChallenge,
                                     onOpenDailyLeaderboard = onOpenDailyLeaderboard,
                                     onSyncOfflineProgress = viewModel::syncPendingOfflineProgress,
+                                    energyState = energyState,
+                                    onOpenTiredDialog = viewModel::openTiredEnergyDialog,
                                 )
                             }
                             composable(MainTab.CHEAT_SHEET.route) {
@@ -536,6 +610,7 @@ private fun MainHubScaffold(
                                     onAskGeminiWords = viewModel::suggestWordsWithGemini,
                                     onStreamGeminiTips = viewModel::streamLetterCoachWithGemini,
                                     onClearGeminiWords = viewModel::clearGeminiWordFinder,
+                                    ttsController = ttsController,
                                 )
                             }
                             composable(MainTab.PROFILE.route) {
@@ -544,10 +619,13 @@ private fun MainHubScaffold(
                                     onUpdateProfile = { name, avatar, clearPhoto ->
                                         viewModel.updateProfile(name, avatar, clearPhoto)
                                     },
+                                    onUpdateDemographics = viewModel::updateProfileDemographics,
                                     onGoogleSignIn = { ctx, applyProfile ->
                                         viewModel.signInWithGoogle(activity ?: ctx, applyProfileFromGoogle = applyProfile)
                                     },
-                                    onApplyGoogleProfile = viewModel::applyGoogleProfileDetails,
+                                    onApplyGoogleProfile = {
+                                        viewModel.applyGoogleProfileDetails(activity)
+                                    },
                                     onGoogleSignOut = viewModel::signOutGoogle,
                                     onPickPhoto = viewModel::savePickedPhoto,
                                     onClearCustomPhoto = viewModel::clearCustomPhoto,
@@ -572,6 +650,10 @@ private fun MainHubScaffold(
                                             snackbarHostState.showSnackbar(msg)
                                         }
                                     },
+                                    geminiGuideState = geminiGuideState,
+                                    onAskGeminiGuide = viewModel::askGeminiGuide,
+                                    onClearGeminiGuide = viewModel::clearGeminiGuide,
+                                    ttsController = ttsController,
                                 )
                             }
                             composable(MainTab.SETTINGS.route) {
@@ -619,6 +701,20 @@ private fun MainHubScaffold(
                                             snackbarHostState.showSnackbar(msg)
                                         }
                                     },
+                                    geminiReportCoachState = geminiReportCoachState,
+                                    onAnalyzeReportWithGemini = viewModel::analyzeReportCardWithGemini,
+                                    onClearGeminiReportCoach = viewModel::clearGeminiReportCoach,
+                                    geminiSettingsState = geminiSettingsState,
+                                    onAskGeminiSettings = viewModel::askGeminiSettingsAdvisor,
+                                    onClearGeminiSettings = viewModel::clearGeminiSettingsAdvisor,
+                                    onSetAiEnabled = viewModel::setAiEnabled,
+                                    onSetAiModelPreset = viewModel::setAiModelPreset,
+                                    onSetAiThinkingPreset = viewModel::setAiThinkingPreset,
+                                    onSetAiResponseStyle = viewModel::setAiResponseStyle,
+                                    onSetAiCreativity = viewModel::setAiCreativity,
+                                    onSetAiAutoReadAloud = viewModel::setAiAutoReadAloud,
+                                    onResetAiSettingsDefaults = viewModel::resetAiSettingsDefaults,
+                                    ttsController = ttsController,
                                 )
                             }
                             composable(MainTab.ABOUT.route) {
@@ -628,6 +724,17 @@ private fun MainHubScaffold(
                                             snackbarHostState.showSnackbar(msg)
                                         }
                                     },
+                                    aboutFeaturesAiState = aboutFeaturesAiState,
+                                    aboutChangelogAiState = aboutChangelogAiState,
+                                    aboutPrivacyAiState = aboutPrivacyAiState,
+                                    onSummarizeFeaturesWithGemini = viewModel::summarizeAboutFeaturesWithGemini,
+                                    onClearFeaturesAi = viewModel::clearAboutFeaturesAi,
+                                    onSummarizeChangelogWithGemini = viewModel::summarizeAboutChangelogWithGemini,
+                                    onPredictNextVersionWithGemini = viewModel::predictNextVersionWithGemini,
+                                    onClearChangelogAi = viewModel::clearAboutChangelogAi,
+                                    onSummarizePrivacyWithGemini = viewModel::summarizeAboutPrivacyWithGemini,
+                                    onClearPrivacyAi = viewModel::clearAboutPrivacyAi,
+                                    ttsController = ttsController,
                                 )
                             }
                             composable(ROUTE_ACHIEVEMENTS) {

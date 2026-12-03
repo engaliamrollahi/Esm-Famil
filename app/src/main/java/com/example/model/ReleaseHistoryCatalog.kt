@@ -1,0 +1,150 @@
+package com.example.model
+
+import java.util.Calendar
+import java.util.TimeZone
+import kotlin.math.roundToInt
+
+data class VersionChangeEntry(
+    val version: Int,
+    val releaseGregorianDate: String,
+    val titleFa: String,
+    val titleEn: String,
+    val summaryFa: String,
+    val summaryEn: String,
+) {
+    fun localizedDate(language: AppLanguage): String {
+        val parsed = PersianCalendarHelper.parseGregorianDate(releaseGregorianDate)
+            ?: return releaseGregorianDate
+        val (gy, gm, gd) = parsed
+        return when (language) {
+            AppLanguage.PERSIAN -> PersianCalendarHelper.gregorianToJalali(gy, gm, gd).formatForDisplay(AppLanguage.PERSIAN)
+            AppLanguage.ENGLISH -> releaseGregorianDate
+        }
+    }
+}
+
+data class ReleaseCadenceStats(
+    val latestVersion: Int,
+    val latestDateFa: String,
+    val latestDateEn: String,
+    val activeDaysCount: Int,
+    val avgUpdatesPerDay: Float,
+    val avgHoursBetweenUpdates: Float,
+    val recentThreeAvgDays: Float,
+    val recentFiveAvgDays: Float,
+    val estimatedNextDateFa: String,
+    val estimatedNextDateEn: String,
+    val recentEntriesSummary: String,
+)
+
+object ReleaseHistoryCatalog {
+
+    val entries: List<VersionChangeEntry> = listOf(
+        // Day 1: 2026-12-01 (۱۴۰۵/۰۹/۱۰)
+        VersionChangeEntry(1, "2026-12-01", "انتشار اولیه بازی اسم فامیل", "Initial Esm Famil Release", "طراحی ۲۰ دسته‌بندی کامل، ۳۲ حرف الفبای فارسی، تایمر و رقابت با ربات هوشمند.", "Built 20 categories, 32 Persian letters, round timer, and AI Bot competition."),
+        VersionChangeEntry(2, "2026-12-01", "بانک لغات و بخش تقلب و راهنما", "Word Bank, Cheat Sheet & Guide", "اضافه شدن بانک مثال‌ها برای تمام حروف، آموزش قوانین و داوری خودکار امتیازها.", "Added full word-bank examples, scoring guide, and automated answer refereeing."),
+        VersionChangeEntry(3, "2026-12-01", "رقابت محلی و پروفایل بازیکن", "Local Multiplayer & Profile", "افزودن بازی دونفره با وای‌فای و بلوتوث، سطح‌بندی بازیکن، نشان‌ها و آمار دائمی.", "Added local Wi-Fi/Bluetooth multiplayer, player levels, badges, and persistent stats."),
+        VersionChangeEntry(4, "2026-12-01", "موسیقی پس‌زمینه و دو‌زبانه‌سازی", "Background Music & English UI", "افزودن آهنگ ملایم پس‌زمینه و ترجمه کامل انگلیسی در سراسر برنامه.", "Added soothing background music and full English localization."),
+        VersionChangeEntry(5, "2026-12-01", "بازطراحی صفحه درباره", "About Screen Redesign", "انتقال تب «درباره» به نوار اصلی کنار تنظیمات و افزودن معرفی سازنده با تصویر.", "Moved About tab next to Settings in main navigation with creator showcase."),
+        VersionChangeEntry(6, "2026-12-01", "آماده‌سازی انتشار در گوگل‌پلی", "Google Play Bundling Fix", "بهینه‌سازی پیکربندی امضا و ساختار نسخه انتشار (AAB) برای گوگل پلی کنسول.", "Adjusted release signing and AAB bundle configuration for Play Console."),
+        VersionChangeEntry(7, "2026-12-01", "تنظیم شماره نسخه کنسول", "Play Console Version Alignment", "هماهنگ‌سازی شماره نسخه و شناسه‌های بیلد برای انتشار بدون خطا.", "Aligned version code and build metadata for clean Play Console uploads."),
+        VersionChangeEntry(8, "2026-12-01", "رفع خطای وضعیت MediaPlayer", "MediaPlayer State Fix", "برطرف شدن خطای setAudioAttributes در وضعیت نادرست هنگام پخش و توقف موسیقی.", "Fixed MediaPlayerNative state 8 audio-attributes lifecycle error."),
+        VersionChangeEntry(9, "2026-12-01", "تالار ۱۰۰ اچیومنت", "100 Achievements Hall", "ساخت صفحه جدید اچیومنت‌ها با ۱۰۰ دستاورد متنوع، فیلتر و نوار پیشرفت کلی.", "Added Achievements grid tracking 100 distinct milestones with search & filters."),
+        VersionChangeEntry(10, "2026-12-01", "اتصال به گوگل پلی گیمز", "Google Play Games Sync", "افزودن اتصال و همگام‌سازی اچیومنت‌ها با سرویس Google Play Games v2.", "Integrated Google Play Games v2 sign-in and cloud achievement syncing."),
+        VersionChangeEntry(11, "2026-12-01", "بهبود آیکون و هویت بصری", "Visual Polish & Icon Update", "به‌روزرسانی آیکون سازگار (Adaptive Icon) و بهبود رنگ‌بندی تم‌های روشن و تاریک.", "Updated adaptive launcher icon and polished light/dark theme contrast."),
+
+        // Day 2: 2026-12-02 (۱۴۰۵/۰۹/۱۱)
+        VersionChangeEntry(12, "2026-12-02", "بهبود پایداری شبکه محلی", "Local Sync Stability", "رفع باگ‌های همگام‌سازی دکمه استاپ و بهبود کشف هم‌تیمی در شبکه محلی.", "Improved local network discovery and synchronized stop-round handling."),
+        VersionChangeEntry(13, "2026-12-02", "بازگردانی آیکون اصلی اسم فامیل", "Classic Esm Famil Icon Restored", "بازگرداندن آیکون کلاسیک و اختصاصی اسم فامیل با طراحی فیروزه‌ای و طلایی.", "Restored the signature teal-and-gold Esm Famil adaptive launcher icon."),
+        VersionChangeEntry(14, "2026-12-02", "بهبود چگالی و ناوبری صفحات", "Navigation & Layout Polish", "تنظیم فاصله‌گذاری استاندارد و بهینه‌سازی نمایش در گوشی‌ها و تبلت‌ها.", "Refined Material 3 spacing and responsive tablet NavigationRail layouts."),
+        VersionChangeEntry(15, "2026-12-02", "خلوت‌سازی منو، افکت‌ها و انیمیشن‌ها", "Minimal Home, SFX & Animations", "انتقال تنظیمات، زبان و بخش‌های اضافه از منو به تنظیمات، حذف درباره از تنظیمات، افزودن آهنگ‌ها، افکت‌های برد/باخت و انیمیشن‌های جذاب.", "Decluttered Home menu, moved settings/rules out, added selectable music/SFX packs and win/lose animations."),
+        VersionChangeEntry(16, "2026-12-02", "بهبود عیب‌یابی گوگل پلی گیمز", "Play Games Diagnostics Update", "نمایش کد خطای دقیق، بررسی نصب Play Games، نمایش شناسه بازی و پشتیبانی از PLAY_GAMES_PROJECT_ID.", "Added detailed Play Games error diagnostics, package check, and Secrets project ID support."),
+        VersionChangeEntry(17, "2026-12-02", "تغییرات اخیر و ۲۰+ آهنگ و افکت", "Changelog & 20+ Audio Library", "افزودن تاریخچه تغییرات اخیر (نسخه ۱ تا ۱۷) در بخش درباره و اضافه شدن ۲۰ آهنگ متنوع بدون کپی‌رایت (شاد، ملایم، راک، پیانو و...) و ۸ بسته افکت صوتی.", "Added full changelog in About and expanded audio library to 20 multi-genre royalty-free music tracks & 8 SFX packs."),
+        VersionChangeEntry(18, "2026-12-02", "طراحی سلطنتی و کاشی‌های چوبی حروف", "Royal Arena & Wood Tile Redesign", "بازطراحی کامل ظاهر برنامه با دکمه‌های سه‌بعدی، کاشی‌های چوبی حروف، گردونه حرف، لامپ نکته هوشمند و نوار دوئل زنده.", "Full visual & animation overhaul featuring 3D beveled buttons, carved wood letter tiles, spinning letter wheel, smart hint bulb & live VS duel arena."),
+        VersionChangeEntry(19, "2026-12-02", "حالت‌های جدید هیبرید، توربو، وارانه، فینگلیش و انگلیسی", "5 New Game Variants", "افزودن ۵ سبک بازی جدید: هیبرید (دو حرف همزمان)، توربو (۱ دقیقه‌ای رندوم)، وارانه (نوشتن برعکس)، فینگلیش (تبدیل خودکار به فارسی) و انگلیسی (تبدیل الفبای فارسی به حروف انگلیسی).", "Added 5 new gameplay variants: Hybrid (2 simultaneous letters), Turbo (60s random), Reverse (backwards words), Finglish (auto-converted to Persian), and English letter mapping."),
+        VersionChangeEntry(20, "2026-12-02", "آنلاین ابری، ۱۲ نفره شبکه محلی، گوگل پروفایل و بازطراحی درباره", "Cloud Online, 12P LAN, Google Profile & About Redesign", "راه‌اندازی بازی آنلاین ابری، ارتقای شبکه محلی تا ۱۲ بازیکن، انتخاب داور، ورود با گوگل، آپلود عکس و آواتارهای آماده، منوهای کشویی ویژگی‌ها و تغییرات در درباره به همراه گوگل‌پلی و گیت‌هاب.", "Launched Cloud Online rooms, 12-player LAN, pre-match Referee selection, Google profile photo/avatars, plus accordion Highlights & Changelog in About with Google Play & GitHub links."),
+        VersionChangeEntry(21, "2026-12-02", "اشتراک‌گذاری برنامه و خروجی فایل APK / XAPK / AAB", "App Sharing & APK/XAPK/AAB Export", "افزودن گزینه اشتراک‌گذاری برنامه در تنظیمات با ارسال مستقیم (شیر ایت، کویک‌شیر و...)، ذخیره خودکار فایل نصبی در سه فرمت APK، XAPK و AAB داخل پوشه دانلود و بهینه‌سازی حافظه و بایندر.", "Added Share App in Settings with direct sharing (Quick Share/nearby apps), automatic saving to Downloads in APK, XAPK, and AAB formats, and binder/storage stability fixes."),
+        VersionChangeEntry(22, "2026-12-02", "حافظه آفلاین DataStore، جشن ۲۰/۲۰ و چالش روزانه جهانی", "Offline-First Cache, 20/20 Confetti & Daily Challenge", "افزودن کش محلی DataStore برای بازی بدون اینترنت و همگام‌سازی خودکار پیشرفت‌ها، افکت جشن کاغذرنگی هنگام تکمیل تمام ۲۰ دسته‌بندی، و بخش چالش روزانه با حرف یکتا، ۵ دسته‌بندی اختصاصی و جدول رده‌بندی جهانی.", "Added local-first DataStore caching for offline play & auto-sync, celebratory confetti animation on completing all 20 categories, and Daily Challenge (unique daily letter + 5 categories + Global Leaderboard rank)."),
+
+        // Day 3: 2026-12-03 (۱۴۰۵/۰۹/۱۲)
+        VersionChangeEntry(23, "2026-12-03", "هوش مصنوعی Gemini (داور هوشمند و کلمه‌ساز)", "Gemini AI Judge & Smart Word Finder", "اتصال رسمی به Gemini API از طریق Firebase AI Logic و App Check؛ افزودن داور هوشمند Gemini در صفحه نتایج دور برای بررسی و تایید کلمات غیرمتعارف و دستیار کلمه‌ساز + ترفندهای زنده در بخش تقلب.", "Integrated Gemini API via Firebase AI Logic and App Check: added Gemini AI Referee in round results to judge uncommon words and Gemini Word Finder + live letter coaching tips in the Word Bank."),
+        VersionChangeEntry(24, "2026-12-03", "بازطراحی چراغ راهنمای هوشمند و تقلب ۵ ثانیه‌ای", "2-Stage Hint & Red Cheat Lightbulb", "نمایش چراغ راهنما فقط در حالت هوش مصنوعی؛ با لمس چراغ سبز ابتدا راهنمای کوتاه (مثلاً مس...) برای ۵ ثانیه نمایش داده شده سپس محو می‌شود و چراغ به حالت قرمز «تقلب» تبدیل می‌گردد تا در صورت نیاز کلمه دقیق را نمایش دهد.", "Restricted the hint lightbulb to AI mode only; tapping the green bulb shows a partial clue for 5 seconds before fading out and turning into a red Cheat bulb that reveals the exact word."),
+        VersionChangeEntry(25, "2026-12-03", "بخش دسترسی‌ها و ثبت نظر مستقیم گوگل‌پلی در درباره", "Transparent Permissions & Google Play Review", "افزودن منوی «دسترسی‌ها» در بخش درباره با توضیح شفاف دلیل نیاز به اینترنت، وای‌فای، بلوتوث، مکان اندروید قدیمی، حافظه داخلی و انتخاب‌گر تصویر؛ به‌همراه بخش ثبت امتیاز و نظر مستقیم در گوگل‌پلی.", "Added a transparent Permissions breakdown in About covering internet, Wi-Fi, Bluetooth, legacy location, storage backup, and Photo Picker, plus a direct Google Play Rate & Review shortcut."),
+        VersionChangeEntry(26, "2026-12-03", "رفع باگ ایمیل گوگل، پایداری جمنای و پلی گیمز", "Google Email, Gemini Fallback & Play Games Fix", "استخراج کامل ایمیل، نام و عکس گوگل از JWT و providerData و نمایش خطا/ایمیل در پروفایل و خانه؛ سوئیچ خودکار جمنای به gemini-3.5-flash-lite هنگام شلوغی مدل؛ و مقداردهی اولیه Play Games در ترد اصلی همراه با نمایش SHA-1.", "Fixed Google Sign-In email/profile persistence (JWT & providerData extraction + profile error banner), added automatic Gemini retry & failover to gemini-3.5-flash-lite under high demand, and initialized Play Games SDK on Main thread with SHA-1 diagnostics."),
+        VersionChangeEntry(27, "2026-12-03", "بازطراحی استودیویی تنظیمات، فونت دلخواه و شخصی‌سازی کامل", "Settings Studio, Custom Fonts & Full Personalization", "بازطراحی مرتب تنظیمات با نوار خلاصه وضعیت، فیلتر دسته‌بندی‌ها و منوهای بازشونده؛ افزودن ۶ پالت رنگی، فرم گوشه کارت‌ها، ۶ فونت فارسی/مدرن آماده + انتخاب فونت دلخواه (.ttf/.otf) از فایل‌منیجر گوشی، تغییر اندازه متن، اسلایدر بلندی موزیک و افکت، لرزش لمسی، روشن ماندن صفحه در بازی، تایید قبل از استاپ و کاهش انیمیشن.", "Redesigned Settings with status summary strip, category filters & collapsible accordions; added 6 color palettes, card corner styles, 6 bundled fonts + custom TTF/OTF file manager font import, text size scaling, music/SFX volume sliders, haptics, keep-screen-on, stop confirmation & reduced motion."),
+        VersionChangeEntry(28, "2026-12-03", "افزودن حالت جدید چلنجر (دو حرف اجباری)", "New Challenger Mode (Dual Mandatory Letters)", "افزودن حالت چلنجر: دو حرف تصادفی یا دلخواه انتخاب می‌شوند و هر کلمه باید شامل هر دو حرف در هر نقطه و با هر ترتیبی باشد (مثلاً «ا» و «ب» ← «آبتین» درست، «آرمین» غلط)؛ همراه با انتخاب دو حرف دستی در تنظیمات.", "Added Challenger mode: 2 random or manual letters are selected and every word must contain BOTH letters anywhere in any order (e.g., «ا» & «ب» → «آبتین» valid, «آرمین» invalid), plus dual manual letter selection in Settings."),
+        VersionChangeEntry(29, "2026-12-03", "هوش مصنوعی همه‌جا، روخوانی صوتی، سکه و انرژی قهوه", "Gemini Everywhere, AI Read-Aloud, Coins & Coffee Energy", "گسترش هوش مصنوعی Gemini به کارنامه (مربی تحلیلگر)، راهنمای هوشمند، مشاور تنظیمات و همیار بازی تک‌نفره همراه با دکمه خواندن صوتی (TTS)؛ افزودن سیستم سکه طلا (۱۰۰ برد/۵۰ تساوی/۱۰ باخت + ۱ سکه به ازای هر امتیاز + جایزه اچیومنت)، نوار انرژی قهوه روزانه (۱۰ بازی در روز با گزینه استراحت یا نوشابه انرژی‌زا) و تکمیل ۱۶ ویژگی در درباره.", "Expanded Gemini AI into Report Card coaching, interactive Guide Q&A, Settings Advisor & Solo Match Companion with TTS Read-Aloud; launched Gold Coins economy (100 win/50 draw/10 loss + 1/pt + Achievement rewards), Daily Coffee Energy (10/day with Rest/Energy Drink dialog) & 16 detailed highlights in About."),
+        VersionChangeEntry(30, "2026-12-03", "بازطراحی آواتارهای سه‌بعدی و قهرمانان بازی + کارنامه پیشرفته", "3D Character Avatars, Game Heroes & Analytics Separation", "بازطراحی کامل آواتارهای سه‌بعدی زن و مرد و افزودن ۱۲ قهرمان بازی‌های معروف؛ تفکیک آمار از بخش بازنشانی و ارتقای کارنامه تحلیلی.", "Redesigned 3D male & female character avatars plus 12 iconic game heroes; separated analytics from reset controls with deep letter diagnostics."),
+        VersionChangeEntry(31, "2026-12-03", "پروفایل شمسی، جنسیت، سن خودکار و شفافیت حریم خصوصی", "Solar Hijri Profile, Gender, Auto Age & Privacy Note", "افزودن جنسیت، تاریخ تولد شمسی و محاسبه خودکار سن تا امروز در پروفایل؛ شفاف‌سازی حریم خصوصی مبنی بر تاثیر صرف سن و جنسیت در دیالوگ‌ها (بدون هیچ اثری بر گیم‌پلی).", "Added Gender, Solar Hijri birth date & auto-calculated current age to Profile, and Privacy clarification that demographics affect dialogues only—never gameplay."),
+        VersionChangeEntry(32, "2026-12-03", "خلاصه جمنای در درباره، پیش‌بینی نسخه بعدی و کارنامه پیشرفته", "Gemini About Summaries, Next-Update Forecast & Pro Report Card", "افزودن دکمه‌های جمنای AI برای خلاصه‌سازی ویژگی‌ها، تغییرات، حریم خصوصی و پیش‌بینی نسخه بعدی؛ ثبت تاریخ شمسی/میلادی برای تمام نسخه‌ها؛ و ارتقای کارنامه با تحلیل قدرت مودها، شمارش راهنما و تقلب در هر حرف و رده‌بندی ۱ تا ۱۰ پرتکرارترین کلمات.", "Added Gemini AI summarize badges inside About accordions plus Next Version forecast, localized Solar Hijri / Gregorian update dates, and upgraded Report Card with mode/variant strength, per-letter hint & cheat telemetry, and Top 10 repeated words."),
+        VersionChangeEntry(33, "2026-12-03", "تنظیمات هوش مصنوعی، هشدار VPN و اصلاح ورود گوگل", "AI Settings Studio, VPN Warning & Google OAuth Fix", "افزودن بخش اختصاصی شخصی‌سازی هوش مصنوعی Gemini در تنظیمات (انتخاب مدل، سرعت/عمق تفکر، سبک پاسخ، خلاقیت و روخوانی خودکار)، بررسی زنده وضعیت VPN با هشدار استفاده از تحریم‌شکن هنگام خاموش بودن، تصحیح تاریخ‌های ۳ روزه کل تغییرات و حذف درخواست‌های مسدودشده ۴۰۳ گوگل.", "Added dedicated Gemini AI customization in Settings (model, thinking speed, response style, creativity & auto read-aloud), live VPN status check with sanction-bypass warning when disabled, accurate 3-day release dates, and fix for Google OAuth 403 error."),
+    )
+
+    fun computeCadenceStats(changelog: List<VersionChangeEntry> = entries): ReleaseCadenceStats {
+        val latest = changelog.last()
+        val epochDays = changelog.mapNotNull { entry ->
+            gregorianToEpochDays(entry.releaseGregorianDate)?.let { entry to it }
+        }
+        val firstDay = epochDays.firstOrNull()?.second ?: 0L
+        val latestEpoch = epochDays.lastOrNull()?.second ?: firstDay
+        val activeDays = ((latestEpoch - firstDay).toInt() + 1).coerceAtLeast(1)
+        val totalReleases = changelog.size.coerceAtLeast(1)
+        val avgPerDay = totalReleases.toFloat() / activeDays.toFloat()
+        val avgHours = (activeDays * 24f) / totalReleases.toFloat()
+
+        val recentThreeIntervals = epochDays.takeLast(4).zipWithNext { a, b -> (b.second - a.second).coerceAtLeast(0).toFloat() }
+        val recentFiveIntervals = epochDays.takeLast(6).zipWithNext { a, b -> (b.second - a.second).coerceAtLeast(0).toFloat() }
+
+        val avg3 = if (recentThreeIntervals.isNotEmpty()) {
+            recentThreeIntervals.average().toFloat()
+        } else 0f
+        val avg5 = if (recentFiveIntervals.isNotEmpty()) {
+            recentFiveIntervals.average().toFloat()
+        } else 0f
+
+        val avgIntervalDays = ((avg3 + avg5) / 2f).roundToInt()
+        val forecastOffsetDays = avgIntervalDays.coerceIn(1, 30)
+        val nextGregorian = epochDaysToGregorianString(latestEpoch + forecastOffsetDays)
+        val nextJalali = PersianCalendarHelper.parseGregorianDate(nextGregorian)?.let { (y, m, d) ->
+            PersianCalendarHelper.gregorianToJalali(y, m, d).formatForDisplay(AppLanguage.PERSIAN)
+        } ?: nextGregorian
+
+        val recentSummary = changelog.takeLast(5).joinToString(" | ") { entry ->
+            "v${entry.version}: ${entry.releaseGregorianDate} (Jalali ${entry.localizedDate(AppLanguage.PERSIAN)})"
+        }
+
+        return ReleaseCadenceStats(
+            latestVersion = latest.version,
+            latestDateFa = latest.localizedDate(AppLanguage.PERSIAN),
+            latestDateEn = latest.releaseGregorianDate,
+            activeDaysCount = activeDays,
+            avgUpdatesPerDay = avgPerDay,
+            avgHoursBetweenUpdates = avgHours,
+            recentThreeAvgDays = avg3,
+            recentFiveAvgDays = avg5,
+            estimatedNextDateFa = nextJalali,
+            estimatedNextDateEn = nextGregorian,
+            recentEntriesSummary = recentSummary,
+        )
+    }
+
+    private fun gregorianToEpochDays(raw: String): Long? {
+        val parsed = PersianCalendarHelper.parseGregorianDate(raw) ?: return null
+        val (y, m, d) = parsed
+        val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(y, m - 1, d, 12, 0, 0)
+        }
+        return cal.timeInMillis / 86_400_000L
+    }
+
+    private fun epochDaysToGregorianString(days: Long): String {
+        val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            timeInMillis = days * 86_400_000L
+        }
+        val y = cal.get(Calendar.YEAR)
+        val m = (cal.get(Calendar.MONTH) + 1).toString().padStart(2, '0')
+        val d = cal.get(Calendar.DAY_OF_MONTH).toString().padStart(2, '0')
+        return "$y-$m-$d"
+    }
+}

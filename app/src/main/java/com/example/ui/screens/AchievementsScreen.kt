@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
@@ -74,6 +75,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.games.PlayGamesState
+import com.example.model.AchievementDifficulty
 import com.example.model.AchievementGroup
 import com.example.model.AchievementIconKind
 import com.example.model.AchievementProgress
@@ -84,6 +86,7 @@ import com.example.ui.localization.formatNum
 import com.example.ui.localization.tr
 import com.example.ui.theme.PersianTeal
 import com.example.ui.theme.PersianTealDark
+import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SaffronGold
 import com.example.ui.theme.ScoreTenGreen
 import com.example.ui.theme.ScoreTenGreenBg
@@ -628,6 +631,50 @@ fun AchievementsScreen(
                             .height(8.dp)
                             .clip(RoundedCornerShape(999.dp)),
                     )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val diffAccent = difficultyAccentColor(def.difficulty)
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = diffAccent.copy(alpha = 0.16f),
+                        ) {
+                            Text(
+                                text = tr(def.difficulty.titleFa, def.difficulty.titleEn),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = diffAccent,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = RoyalGold.copy(alpha = 0.18f),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MonetizationOn,
+                                    contentDescription = null,
+                                    tint = RoyalGold,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = tr(
+                                        "+${formatNum(def.coinReward)} سکه",
+                                        "+${formatNum(def.coinReward)} coins",
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
                     Text(
                         text = "${formatNum(item.clampedCurrent)} / ${formatNum(item.target)}",
                         style = MaterialTheme.typography.labelLarge,
@@ -725,11 +772,46 @@ private fun AchievementGridTile(
                     .clip(RoundedCornerShape(999.dp)),
             )
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${formatNum(item.clampedCurrent)} / ${formatNum(item.target)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (unlocked) ScoreTenGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = RoyalGold.copy(alpha = 0.16f),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MonetizationOn,
+                            contentDescription = null,
+                            tint = RoyalGold,
+                            modifier = Modifier.size(12.dp),
+                        )
+                        Text(
+                            text = "+${formatNum(def.coinReward)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
             Text(
-                text = "${formatNum(item.clampedCurrent)} / ${formatNum(item.target)}",
+                text = tr(def.difficulty.titleFa, def.difficulty.titleEn),
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (unlocked) ScoreTenGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = difficultyAccentColor(def.difficulty),
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }
@@ -803,5 +885,15 @@ private fun groupAccentColor(group: AchievementGroup): Color {
         AchievementGroup.CATEGORIES -> Color(0xFF2E7D32)
         AchievementGroup.PRECISION -> TerracottaRose
         AchievementGroup.MASTERY -> Color(0xFF6A1B9A)
+    }
+}
+
+private fun difficultyAccentColor(difficulty: AchievementDifficulty): Color {
+    return when (difficulty) {
+        AchievementDifficulty.EASY -> ScoreTenGreen
+        AchievementDifficulty.MEDIUM -> PersianTeal
+        AchievementDifficulty.HARD -> SaffronGold
+        AchievementDifficulty.EPIC -> Color(0xFF7C3AED)
+        AchievementDifficulty.LEGENDARY -> TerracottaRose
     }
 }

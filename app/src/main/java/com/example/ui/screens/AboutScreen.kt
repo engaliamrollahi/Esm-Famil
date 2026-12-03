@@ -19,6 +19,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -34,38 +38,53 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.RateReview
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Spellcheck
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -106,6 +125,13 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
+import com.example.ai.AiTtsController
+import com.example.ai.GeminiTextAssistUiState
+import com.example.ai.rememberAiTtsController
+import com.example.model.AppLanguage
+import com.example.model.ReleaseHistoryCatalog
+import com.example.ui.components.AiReadAloudButton
+import com.example.ui.components.AutoReadAloudEffect
 import com.example.ui.components.Game3DButton
 import com.example.ui.components.Game3DSurfaceCard
 import com.example.ui.components.SectionCrownHeader
@@ -123,6 +149,7 @@ import com.example.ui.theme.RoyalGoldLip
 import com.example.ui.theme.RoyalGoldTop
 import com.example.ui.theme.RoyalNavy
 import com.example.ui.theme.SaffronGold
+import com.example.ui.theme.ScoreZeroRed
 import com.example.ui.theme.TerracottaRose
 
 private const val DEVELOPER_TELEGRAM_ID = "@EngAliAmr"
@@ -130,56 +157,29 @@ private const val DEVELOPER_TELEGRAM_URL = "https://t.me/EngAliAmr"
 private const val DEVELOPER_GITHUB_DISPLAY = "github.com/EngAliAmr"
 private const val DEVELOPER_GITHUB_URL = "https://github.com/EngAliAmr"
 
-private data class VersionChangeEntry(
-    val version: Int,
-    val titleFa: String,
-    val titleEn: String,
-    val summaryFa: String,
-    val summaryEn: String,
-)
-
-private val APP_CHANGELOG: List<VersionChangeEntry> = listOf(
-    VersionChangeEntry(1, "انتشار اولیه بازی اسم فامیل", "Initial Esm Famil Release", "طراحی ۲۰ دسته‌بندی کامل، ۳۲ حرف الفبای فارسی، تایمر و رقابت با ربات هوشمند.", "Built 20 categories, 32 Persian letters, round timer, and AI Bot competition."),
-    VersionChangeEntry(2, "بانک لغات و بخش تقلب و راهنما", "Word Bank, Cheat Sheet & Guide", "اضافه شدن بانک مثال‌ها برای تمام حروف، آموزش قوانین و داوری خودکار امتیازها.", "Added full word-bank examples, scoring guide, and automated answer refereeing."),
-    VersionChangeEntry(3, "رقابت محلی و پروفایل بازیکن", "Local Multiplayer & Profile", "افزودن بازی دونفره با وای‌فای و بلوتوث، سطح‌بندی بازیکن، نشان‌ها و آمار دائمی.", "Added local Wi-Fi/Bluetooth multiplayer, player levels, badges, and persistent stats."),
-    VersionChangeEntry(4, "موسیقی پس‌زمینه و دو‌زبانه‌سازی", "Background Music & English UI", "افزودن آهنگ ملایم پس‌زمینه و ترجمه کامل انگلیسی در سراسر برنامه.", "Added soothing background music and full English localization."),
-    VersionChangeEntry(5, "بازطراحی صفحه درباره", "About Screen Redesign", "انتقال تب «درباره» به نوار اصلی کنار تنظیمات و افزودن معرفی سازنده با تصویر.", "Moved About tab next to Settings in main navigation with creator showcase."),
-    VersionChangeEntry(6, "آماده‌سازی انتشار در گوگل‌پلی", "Google Play Bundling Fix", "بهینه‌سازی پیکربندی امضا و ساختار نسخه انتشار (AAB) برای گوگل پلی کنسول.", "Adjusted release signing and AAB bundle configuration for Play Console."),
-    VersionChangeEntry(7, "تنظیم شماره نسخه کنسول", "Play Console Version Alignment", "هماهنگ‌سازی شماره نسخه و شناسه‌های بیلد برای انتشار بدون خطا.", "Aligned version code and build metadata for clean Play Console uploads."),
-    VersionChangeEntry(8, "رفع خطای وضعیت MediaPlayer", "MediaPlayer State Fix", "برطرف شدن خطای setAudioAttributes در وضعیت نادرست هنگام پخش و توقف موسیقی.", "Fixed MediaPlayerNative state 8 audio-attributes lifecycle error."),
-    VersionChangeEntry(9, "تالار ۱۰۰ اچیومنت", "100 Achievements Hall", "ساخت صفحه جدید اچیومنت‌ها با ۱۰۰ دستاورد متنوع، فیلتر و نوار پیشرفت کلی.", "Added Achievements grid tracking 100 distinct milestones with search & filters."),
-    VersionChangeEntry(10, "اتصال به گوگل پلی گیمز", "Google Play Games Sync", "افزودن اتصال و همگام‌سازی اچیومنت‌ها با سرویس Google Play Games v2.", "Integrated Google Play Games v2 sign-in and cloud achievement syncing."),
-    VersionChangeEntry(11, "بهبود آیکون و هویت بصری", "Visual Polish & Icon Update", "به‌روزرسانی آیکون سازگار (Adaptive Icon) و بهبود رنگ‌بندی تم‌های روشن و تاریک.", "Updated adaptive launcher icon and polished light/dark theme contrast."),
-    VersionChangeEntry(12, "بهبود پایداری شبکه محلی", "Local Sync Stability", "رفع باگ‌های همگام‌سازی دکمه استاپ و بهبود کشف هم‌تیمی در شبکه محلی.", "Improved local network discovery and synchronized stop-round handling."),
-    VersionChangeEntry(13, "بازگردانی آیکون اصلی اسم فامیل", "Classic Esm Famil Icon Restored", "بازگرداندن آیکون کلاسیک و اختصاصی اسم فامیل با طراحی فیروزه‌ای و طلایی.", "Restored the signature teal-and-gold Esm Famil adaptive launcher icon."),
-    VersionChangeEntry(14, "بهبود چگالی و ناوبری صفحات", "Navigation & Layout Polish", "تنظیم فاصله‌گذاری استاندارد و بهینه‌سازی نمایش در گوشی‌ها و تبلت‌ها.", "Refined Material 3 spacing and responsive tablet NavigationRail layouts."),
-    VersionChangeEntry(15, "خلوت‌سازی منو، افکت‌ها و انیمیشن‌ها", "Minimal Home, SFX & Animations", "انتقال تنظیمات، زبان و بخش‌های اضافه از منو به تنظیمات، حذف درباره از تنظیمات، افزودن آهنگ‌ها، افکت‌های برد/باخت و انیمیشن‌های جذاب.", "Decluttered Home menu, moved settings/rules out, added selectable music/SFX packs and win/lose animations."),
-    VersionChangeEntry(16, "بهبود عیب‌یابی گوگل پلی گیمز", "Play Games Diagnostics Update", "نمایش کد خطای دقیق، بررسی نصب Play Games، نمایش شناسه بازی و پشتیبانی از PLAY_GAMES_PROJECT_ID.", "Added detailed Play Games error diagnostics, package check, and Secrets project ID support."),
-    VersionChangeEntry(17, "تغییرات اخیر و ۲۰+ آهنگ و افکت", "Changelog & 20+ Audio Library", "افزودن تاریخچه تغییرات اخیر (نسخه ۱ تا ۱۷) در بخش درباره و اضافه شدن ۲۰ آهنگ متنوع بدون کپی‌رایت (شاد، ملایم، راک، پیانو و...) و ۸ بسته افکت صوتی.", "Added full v1–v17 changelog in About and expanded audio library to 20 multi-genre royalty-free music tracks & 8 SFX packs."),
-    VersionChangeEntry(18, "طراحی سلطنتی و کاشی‌های چوبی حروف", "Royal Arena & Wood Tile Redesign", "بازطراحی کامل ظاهر برنامه با دکمه‌های سه‌بعدی، کاشی‌های چوبی حروف، گردونه حرف، لامپ نکته هوشمند و نوار دوئل زنده.", "Full visual & animation overhaul featuring 3D beveled buttons, carved wood letter tiles, spinning letter wheel, smart hint bulb & live VS duel arena."),
-    VersionChangeEntry(19, "حالت‌های جدید هیبرید، توربو، وارانه، فینگلیش و انگلیسی", "5 New Game Variants", "افزودن ۵ سبک بازی جدید: هیبرید (دو حرف همزمان)، توربو (۱ دقیقه‌ای رندوم)، وارانه (نوشتن برعکس)، فینگلیش (تبدیل خودکار به فارسی) و انگلیسی (تبدیل الفبای فارسی به حروف انگلیسی).", "Added 5 new gameplay variants: Hybrid (2 simultaneous letters), Turbo (60s random), Reverse (backwards words), Finglish (auto-converted to Persian), and English letter mapping."),
-    VersionChangeEntry(20, "آنلاین ابری، ۱۲ نفره شبکه محلی، گوگل پروفایل و بازطراحی درباره", "Cloud Online, 12P LAN, Google Profile & About Redesign", "راه‌اندازی بازی آنلاین ابری، ارتقای شبکه محلی تا ۱۲ بازیکن، انتخاب داور، ورود با گوگل، آپلود عکس و آواتارهای آماده، منوهای کشویی ویژگی‌ها و تغییرات در درباره به همراه تلگرام، گوگل‌پلی و گیت‌هاب.", "Launched Cloud Online rooms, 12-player LAN, pre-match Referee selection, Google profile photo/avatars, plus accordion Highlights & Changelog in About with Telegram, Google Play & GitHub links."),
-    VersionChangeEntry(21, "اشتراک‌گذاری برنامه و خروجی فایل APK / XAPK / AAB", "App Sharing & APK/XAPK/AAB Export", "افزودن گزینه اشتراک‌گذاری برنامه در تنظیمات با ارسال مستقیم (شیر ایت، کویک‌شیر و...)، ذخیره خودکار فایل نصبی در سه فرمت APK، XAPK و AAB داخل پوشه دانلود و بهینه‌سازی حافظه و بایندر.", "Added Share App in Settings with direct sharing (Quick Share/nearby apps), automatic saving to Downloads in APK, XAPK, and AAB formats, and binder/storage stability fixes."),
-    VersionChangeEntry(22, "حافظه آفلاین DataStore، جشن ۲۰/۲۰ و چالش روزانه جهانی", "Offline-First Cache, 20/20 Confetti & Daily Challenge", "افزودن کش محلی DataStore برای بازی بدون اینترنت و همگام‌سازی خودکار پیشرفت‌ها، افکت جشن کاغذرنگی هنگام تکمیل تمام ۲۰ دسته‌بندی، و بخش چالش روزانه با حرف یکتا، ۵ دسته‌بندی اختصاصی و جدول رده‌بندی جهانی.", "Added local-first DataStore caching for offline play & auto-sync, celebratory confetti animation on completing all 20 categories, and Daily Challenge (unique daily letter + 5 categories + Global Leaderboard rank)."),
-    VersionChangeEntry(23, "هوش مصنوعی Gemini (داور هوشمند و کلمه‌ساز)", "Gemini AI Judge & Smart Word Finder", "اتصال رسمی به Gemini API از طریق Firebase AI Logic و App Check؛ افزودن داور هوشمند Gemini در صفحه نتایج دور برای بررسی و تایید کلمات غیرمتعارف و دستیار کلمه‌ساز + ترفندهای زنده در بخش تقلب.", "Integrated Gemini API via Firebase AI Logic and App Check: added Gemini AI Referee in round results to judge uncommon words and Gemini Word Finder + live letter coaching tips in the Word Bank."),
-    VersionChangeEntry(24, "بازطراحی چراغ راهنمای هوشمند و تقلب ۵ ثانیه‌ای", "2-Stage Hint & Red Cheat Lightbulb", "نمایش چراغ راهنما فقط در حالت هوش مصنوعی؛ با لمس چراغ سبز ابتدا راهنمای کوتاه (مثلاً مس...) برای ۵ ثانیه نمایش داده شده سپس محو می‌شود و چراغ به حالت قرمز «تقلب» تبدیل می‌گردد تا در صورت نیاز کلمه دقیق را نمایش دهد.", "Restricted the hint lightbulb to AI mode only; tapping the green bulb shows a partial clue for 5 seconds before fading out and turning into a red Cheat bulb that reveals the exact word."),
-    VersionChangeEntry(25, "بخش دسترسی‌ها و ثبت نظر مستقیم گوگل‌پلی در درباره", "Transparent Permissions & Google Play Review", "افزودن منوی «دسترسی‌ها» در بخش درباره با توضیح شفاف دلیل نیاز به اینترنت، وای‌فای، بلوتوث، مکان اندروید قدیمی، حافظه داخلی و انتخاب‌گر تصویر؛ به‌همراه بخش ثبت امتیاز و نظر مستقیم در گوگل‌پلی.", "Added a transparent Permissions breakdown in About covering internet, Wi-Fi, Bluetooth, legacy location, storage backup, and Photo Picker, plus a direct Google Play Rate & Review shortcut."),
-    VersionChangeEntry(26, "رفع باگ ایمیل گوگل، پایداری جمنای و پلی گیمز", "Google Email, Gemini Fallback & Play Games Fix", "استخراج کامل ایمیل، نام و عکس گوگل از JWT و providerData و نمایش خطا/ایمیل در پروفایل و خانه؛ سوئیچ خودکار جمنای به gemini-3.5-flash-lite هنگام شلوغی مدل؛ و مقداردهی اولیه Play Games در ترد اصلی همراه با نمایش SHA-1.", "Fixed Google Sign-In email/profile persistence (JWT & providerData extraction + profile error banner), added automatic Gemini retry & failover to gemini-3.5-flash-lite under high demand, and initialized Play Games SDK on Main thread with SHA-1 diagnostics."),
-    VersionChangeEntry(27, "بازطراحی استودیویی تنظیمات، فونت دلخواه و شخصی‌سازی کامل", "Settings Studio, Custom Fonts & Full Personalization", "بازطراحی مرتب تنظیمات با نوار خلاصه وضعیت، فیلتر دسته‌بندی‌ها و منوهای بازشونده؛ افزودن ۶ پالت رنگی، فرم گوشه کارت‌ها، ۶ فونت فارسی/مدرن آماده + انتخاب فونت دلخواه (.ttf/.otf) از فایل‌منیجر گوشی، تغییر اندازه متن، اسلایدر بلندی موزیک و افکت، لرزش لمسی، روشن ماندن صفحه در بازی، تایید قبل از استاپ و کاهش انیمیشن.", "Redesigned Settings with status summary strip, category filters & collapsible accordions; added 6 color palettes, card corner styles, 6 bundled fonts + custom TTF/OTF file manager font import, text size scaling, music/SFX volume sliders, haptics, keep-screen-on, stop confirmation & reduced motion."),
-    VersionChangeEntry(28, "افزودن حالت جدید چلنجر (دو حرف اجباری)", "New Challenger Mode (Dual Mandatory Letters)", "افزودن حالت چلنجر: دو حرف تصادفی یا دلخواه انتخاب می‌شوند و هر کلمه باید شامل هر دو حرف در هر نقطه و با هر ترتیبی باشد (مثلاً «ا» و «ب» ← «آبتین» درست، «آرمین» غلط)؛ همراه با انتخاب دو حرف دستی در تنظیمات.", "Added Challenger mode: 2 random or manual letters are selected and every word must contain BOTH letters anywhere in any order (e.g., «ا» & «ب» → «آبتین» valid, «آرمین» invalid), plus dual manual letter selection in Settings."),
-    VersionChangeEntry(29, "کارنامه پیشرفته بازیکن و تحلیل رفتاری ۳۲ حرف", "Advanced Player Report Card & 32-Letter Analytics", "جداسازی کامل بخش آمار و کارنامه از بخش بازنشانی در تنظیمات؛ ثبت دقیق برد، تساوی و باخت، میانگین زمان کل بازی و هر دور، سرعت تایپ (ثانیه به ازای کلمه) و درصد مهارت در تک‌تک ۳۲ حرف الفبای فارسی با تحلیل رفتاری و نمره کارنامه؛ و حذف اسامی بازی‌های دیگر از متن و طراحی برنامه.", "Separated Player Report Card from Settings Reset; added Wins/Draws/Losses breakdown, match & round timing telemetry, response speed (sec/word) and mastery % across all 32 Persian letters, behavioral playstyle grading, and removed third-party game names."),
-)
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AboutScreen(
     modifier: Modifier = Modifier,
     onShowMessage: (String) -> Unit = {},
+    aboutFeaturesAiState: GeminiTextAssistUiState = GeminiTextAssistUiState.Idle,
+    aboutChangelogAiState: GeminiTextAssistUiState = GeminiTextAssistUiState.Idle,
+    aboutPrivacyAiState: GeminiTextAssistUiState = GeminiTextAssistUiState.Idle,
+    onSummarizeFeaturesWithGemini: () -> Unit = {},
+    onClearFeaturesAi: () -> Unit = {},
+    onSummarizeChangelogWithGemini: () -> Unit = {},
+    onPredictNextVersionWithGemini: () -> Unit = {},
+    onClearChangelogAi: () -> Unit = {},
+    onSummarizePrivacyWithGemini: () -> Unit = {},
+    onClearPrivacyAi: () -> Unit = {},
+    ttsController: AiTtsController? = null,
 ) {
     val scrollState = rememberScrollState()
     val lang = currentAppLanguage()
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val clipboard = LocalClipboardManager.current
+    val effectiveTts = ttsController ?: rememberAiTtsController()
 
     val versionDisplay = formatDigits(BuildConfig.VERSION_NAME, lang)
     var featuresExpanded by rememberSaveable { mutableStateOf(false) }
@@ -187,8 +187,9 @@ fun AboutScreen(
     var permissionsExpanded by rememberSaveable { mutableStateOf(false) }
     var newestFirst by rememberSaveable { mutableStateOf(true) }
 
+    val allChangelog = ReleaseHistoryCatalog.entries
     val orderedChangelog = remember(newestFirst) {
-        if (newestFirst) APP_CHANGELOG.asReversed() else APP_CHANGELOG
+        if (newestFirst) allChangelog.asReversed() else allChangelog
     }
 
     val googlePlayUrl = remember {
@@ -523,87 +524,209 @@ fun AboutScreen(
                 }
             }
 
-            // Accordion 1: App Highlights & Features (Collapsible Dropdown Menu)
+            // Accordion 1: App Highlights & Features (Collapsible Dropdown Menu - 16 Highlights)
             ExpandableSectionCard(
                 title = tr("ویژگی‌ها و امکانات برنامه", "App Features & Highlights"),
                 subtitle = if (featuresExpanded) {
                     tr("برای بستن لمس کنید", "Tap to collapse")
                 } else {
-                    tr("برای مشاهده قابلیت‌ها لمس کنید • ۷ ویژگی شاخص", "Tap to expand • 7 key highlights")
+                    tr("برای مشاهده قابلیت‌ها لمس کنید • ۱۶ ویژگی شاخص", "Tap to expand • 16 key highlights")
                 },
-                badgeText = formatNum(7),
+                badgeText = formatNum(16),
                 icon = Icons.Rounded.AutoAwesome,
                 accentColor = PersianTeal,
                 expanded = featuresExpanded,
                 onToggle = { featuresExpanded = !featuresExpanded },
                 toggleTestTag = "about_features_toggle",
                 cardTestTag = "about_features_card",
+                headerAction = {
+                    val isBusy = aboutFeaturesAiState is GeminiTextAssistUiState.Loading ||
+                        aboutFeaturesAiState is GeminiTextAssistUiState.Streaming
+                    GeminiAiLogoBadge(
+                        label = "AI",
+                        busy = isBusy,
+                        testTagName = "about_features_header_ai_btn",
+                        onClick = {
+                            featuresExpanded = true
+                            onSummarizeFeaturesWithGemini()
+                        },
+                    )
+                },
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.padding(top = 6.dp),
                 ) {
+                    val isFeaturesBusy = aboutFeaturesAiState is GeminiTextAssistUiState.Loading ||
+                        aboutFeaturesAiState is GeminiTextAssistUiState.Streaming
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = tr("خلاصه هوشمند ویژگی‌ها با جمنای:", "Gemini quick summary:"),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        GeminiAiLogoBadge(
+                            label = tr("AI • خلاصه ویژگی‌ها", "AI • Summarize"),
+                            busy = isFeaturesBusy,
+                            testTagName = "about_features_ai_summarize_btn",
+                            onClick = onSummarizeFeaturesWithGemini,
+                        )
+                    }
+                    AboutGeminiOutputBox(
+                        state = aboutFeaturesAiState,
+                        utteranceId = "about_features_ai",
+                        testTagPrefix = "about_features_ai",
+                        onRetry = onSummarizeFeaturesWithGemini,
+                        onClear = onClearFeaturesAi,
+                        ttsController = effectiveTts,
+                    )
                     AboutFeatureRow(
                         icon = Icons.Rounded.Spellcheck,
                         accent = PersianTeal,
-                        title = tr("پوشش کامل ۲۰ دسته‌بندی و ۳۲ حرف", "20 Rich Categories & 32 Letters"),
+                        title = tr("۱. پوشش کامل ۲۰ دسته‌بندی و ۳۲ حرف الفبا", "1. 20 Rich Categories & 32 Letters"),
                         subtitle = tr(
                             "از اسم، فامیل، غذا و شهر تا مشاهیر، ورزش، فیلم ایرانی و انیمیشن با کتابخانه تقلب فارسی، انگلیسی و فینگلیش.",
                             "From names, food & cities to celebrities, sports & cinema, paired with Persian, English & Finglish word banks.",
                         ),
                     )
                     AboutFeatureRow(
-                        icon = Icons.Rounded.AutoAwesome,
+                        icon = Icons.Rounded.Bolt,
                         accent = LapisBlue,
-                        title = tr("۶ سبک بازی: کلاسیک تا فینگلیش و وارانه", "6 Variants: Classic to Reverse & Finglish"),
+                        title = tr("۲. هفت سبک بازی از کلاسیک تا چلنجر دوحرفی", "2. 7 Variants: Classic to Challenger"),
                         subtitle = tr(
-                            "حالت‌های کلاسیک، هیبرید (دوحرفی)، توربو (۱ دقیقه‌ای)، وارانه، فینگلیش با تبدیل خودکار و نگاشت حروف انگلیسی.",
-                            "Play Classic, Hybrid (2 letters), Turbo (60s), Reverse, auto-converted Finglish, and English letter mapping.",
+                            "کلاسیک، هیبرید، چلنجر (حضور اجباری هر دو حرف در کلمه)، توربو ۱ دقیقه‌ای، وارانه، فینگلیش و انگلیسی.",
+                            "Play Classic, Hybrid, Challenger (both letters required anywhere), Turbo 60s, Reverse, Finglish & English.",
                         ),
                     )
                     AboutFeatureRow(
                         icon = Icons.Rounded.SmartToy,
                         accent = EmeraldPlay,
-                        title = tr("رقابت با ربات، شبکه محلی ۱۲ نفره و آنلاین ابری", "AI Duel, 12-Player LAN & Cloud Online"),
+                        title = tr("۳. رقابت با ربات، شبکه محلی ۱۲ نفره و آنلاین ابری", "3. AI Duel, 12-Player LAN & Cloud Online"),
                         subtitle = tr(
-                            "ربات هوشمند ۳ سطحه، شبکه محلی وای‌فای و بلوتوث تا ۱۲ بازیکن و اتاق‌های آنلاین ۶ رقمی با داور انتخابی.",
-                            "Challenge 3-tier AI, host up to 12 players over Wi-Fi/Bluetooth LAN, or play Cloud Online rooms with referee control.",
+                            "ربات هوشمند ۳ سطحه، شبکه محلی وای‌فای و بلوتوث تا ۱۲ بازیکن و اتاق‌های آنلاین ۶ رقمی با انتخاب داور.",
+                            "Challenge 3-tier AI, host up to 12 players over Wi-Fi/Bluetooth LAN, or join Cloud Online rooms with referee selection.",
                         ),
                     )
                     AboutFeatureRow(
-                        icon = Icons.Rounded.AccountCircle,
-                        accent = SaffronGold,
-                        title = tr("پروفایل گوگل، عکس شخصی و ۸ آواتار آماده", "Google Profile, Photo Upload & 8 Avatars"),
+                        icon = Icons.Rounded.Gavel,
+                        accent = RoyalGold,
+                        title = tr("۴. داوری هوشمند Gemini و انتخاب داور پیش از بازی", "4. Gemini AI Referee & Pre-Match Judge"),
                         subtitle = tr(
-                            "ورود خودکار با گوگل، آپلود تصویر از گالری با نمایش در بازی آنلاین و شبکه، یا انتخاب آواتارهای اختصاصی.",
-                            "Sign in with Google, upload a gallery photo synced to LAN/Online lobbies, or pick from 8 illustrated avatars.",
+                            "انتخاب داور خودکار یا دستی پیش از شروع به همراه بررسی و تایید کلمات غیرمتعارف با هوش مصنوعی Gemini.",
+                            "Choose Auto or Player Referee before matches and verify uncommon answers with Gemini AI judging.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.AutoAwesome,
+                        accent = PersianTeal,
+                        title = tr("۵. همیار زنده بازی تک‌نفره و کلمه‌ساز Gemini", "5. Live Solo Companion & Word Finder AI"),
+                        subtitle = tr(
+                            "پیشنهاد ایده لحظه‌ای در وسط بازی تک‌نفره برای بخش‌های خالی و یافتن کلمات + ترفند در بخش تقلب با Gemini.",
+                            "Real-time solo round helper for blank categories plus AI word finder & coaching tips in the Word Bank.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.Psychology,
+                        accent = LapisBlue,
+                        title = tr("۶. دستیار راهنما و مشاور تنظیمات Gemini", "6. Interactive Guide Q&A & Settings AI"),
+                        subtitle = tr(
+                            "پرسش‌وپاسخ تعاملی درباره قوانین در صفحه راهنما و پیشنهاد بهترین تنظیمات مسابقه در استودیو تنظیمات با Gemini.",
+                            "Interactive rules Q&A in Guide and personalized difficulty, timer & UI tuning advice inside Settings.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                        accent = TerracottaRose,
+                        title = tr("۷. روخوانی صوتی (TTS) پاسخ‌های هوش مصنوعی", "7. Voice Read-Aloud (TTS) for AI Output"),
+                        subtitle = tr(
+                            "خواندن صوتی متن‌های تولیدشده توسط Gemini در کارنامه، راهنما، تنظیمات، داور دور، همیار بازی و کتابخانه کلمات.",
+                            "Listen to Gemini AI coaching, rulings & explanations read aloud via built-in Android Text-to-Speech.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.Analytics,
+                        accent = EmeraldPlay,
+                        title = tr("۸. کارنامه دقیق، نمره‌دهی و تحلیل ۳۲ حرف", "8. Pro Report Card & 32-Letter Analytics"),
+                        subtitle = tr(
+                            "تحلیل برد، تساوی و باخت، میانگین سرعت تایپ (ثانیه/کلمه)، زمان هر دور و درصد تسلط بر تمام ۳۲ حرف الفبا.",
+                            "Detailed W/D/L telemetry, words-per-minute speed, round timing & mastery % across all 32 Persian letters.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.MonetizationOn,
+                        accent = SaffronGold,
+                        title = tr("۹. سیستم سکه طلا و پاداش پیشرفت", "9. Gold Coins Economy & Milestones"),
+                        subtitle = tr(
+                            "۱۰۰ سکه برای برد، ۵۰ تساوی، ۱۰ باخت، ۱ سکه به ازای هر امتیاز بازی و پاداش سکه پلکانی برای اچیومنت‌ها.",
+                            "Earn 100 coins per win, 50 draw, 10 loss, 1 coin per point scored plus difficulty-scaled Achievement bonuses.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.LocalCafe,
+                        accent = Color(0xFF8D5524),
+                        title = tr("۱۰. سیستم انرژی قهوه روزانه (۱۰ بازی در روز)", "10. Daily Coffee Energy (10 Games/Day)"),
+                        subtitle = tr(
+                            "نوار ۱۰ فنجان قهوه روزانه با صفر شدن خودکار نیمه‌شب؛ پس از ۱۰ بازی پنجره استراحت یا نوشابه انرژی‌زا فعال می‌شود.",
+                            "Daily 10-cup Coffee Energy bar with auto midnight reset plus Rest or Energy Drink refill prompt after 10 games.",
                         ),
                     )
                     AboutFeatureRow(
                         icon = Icons.Rounded.EmojiEvents,
                         accent = TerracottaRose,
-                        title = tr("۱۰۰ اچیومنت و اتصال به گوگل پلی گیمز", "100 Achievements & Google Play Games"),
+                        title = tr("۱۱. ۱۰۰ اچیومنت، نشان‌های افتخار و پلی گیمز", "11. 100 Achievements & Play Games Sync"),
                         subtitle = tr(
-                            "سیستم سطح‌بندی، نوار بردهای پیاپی و همگام‌سازی دستاوردها با حساب Google Play Games.",
-                            "Level progression, win streaks, and cloud achievement syncing with Google Play Games v2.",
+                            "۱۰۰ دستاورد طبقه‌بندی‌شده با پاداش سکه از آسان تا افسانه‌ای، ۸ نشان افتخار و همگام‌سازی Google Play Games.",
+                            "100 tiered milestones with scaled coin payouts, 8 Honor Badges & Google Play Games cloud syncing.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.AccountCircle,
+                        accent = LapisBlue,
+                        title = tr("۱۲. آواتارهای سه‌بعدی، قهرمانان بازی و ورود گوگل", "12. 3D Portraits, Game Heroes & Google Auth"),
+                        subtitle = tr(
+                            "ورود خودکار با گوگل، آپلود عکس گالری در لابی آنلاین و شبکه، چهره‌های سه‌بعدی و ۱۲ کاراکتر بازی‌های معروف.",
+                            "Google Sign-In, custom gallery photos, stylish 3D male/female portraits & 12 iconic game hero avatars.",
                         ),
                     )
                     AboutFeatureRow(
                         icon = Icons.Rounded.MusicNote,
                         accent = PersianTeal,
-                        title = tr("۲۰+ آهنگ پس‌زمینه و ۸ بسته افکت صوتی", "20+ Music Tracks & 8 SFX Packs"),
+                        title = tr("۱۳. ۲۰+ آهنگ بدون کپی‌رایت و ۸ بسته افکت صوتی", "13. 20+ Music Tracks & 8 SFX Packs"),
                         subtitle = tr(
-                            "موسیقی‌های بدون کپی‌رایت در سبک‌های سنتی، پیانو، جاز، لو-فای و هیجانی به همراه افکت‌های برد و باخت.",
-                            "20 royalty-free tracks across Persian lute, piano, lo-fi, jazz & arcade styles plus 8 selectable SFX packs.",
+                            "موسیقی‌های سنتور، پیانو، جاز، لو-فای و آرکید با اسلایدر بلندی صدا و افکت‌های اختصاصی برد، باخت و تایمر.",
+                            "20 royalty-free tracks across santur, piano, lofi, jazz & arcade styles plus 8 SFX packs & volume sliders.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.Tune,
+                        accent = SaffronGold,
+                        title = tr("۱۴. استودیو تنظیمات، فونت دلخواه و ۶ پالت رنگی", "14. Studio Personalization & Custom Fonts"),
+                        subtitle = tr(
+                            "۶ تم رنگی، فرم گوشه کارت‌ها، ۶ فونت فارسی/انگلیسی + وارد کردن فونت TTF/OTF از گوشی و مقیاس اندازه متن.",
+                            "6 color palettes, card corner styles, 6 bundled fonts + custom TTF/OTF file import & adjustable text scaling.",
                         ),
                     )
                     AboutFeatureRow(
                         icon = Icons.Rounded.Public,
                         accent = EmeraldPlay,
-                        title = tr("چالش روزانه جهانی، حافظه آفلاین و خروجی نصبی", "Daily Global Challenge, Offline Cache & Export"),
+                        title = tr("۱۵. چالش روزانه جهانی، بازی آفلاین و چراغ تقلب", "15. Daily Global Challenge & Offline Play"),
                         subtitle = tr(
-                            "چالش روزانه ۵ دسته‌بندی با رتبه‌بندی جهانی، بازی کامل بدون اینترنت با DataStore، جشن تکمیل ۲۰/۲۰ و ذخیره APK/XAPK/AAB.",
-                            "Daily 5-category challenge with Global Rank, offline DataStore play & auto-sync, 20/20 confetti, and APK/XAPK/AAB export.",
+                            "چالش روزانه ۵ دسته‌بندی با جدول رتبه‌بندی جهانی، کش آفلاین DataStore، جشن ۲۰/۲۰ و چراغ راهنمای دو مرحله‌ای.",
+                            "Daily 5-category Global Leaderboard challenge, offline DataStore caching, 20/20 confetti & 2-stage clue bulb.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.Folder,
+                        accent = RoyalGold,
+                        title = tr("۱۶. اشتراک‌گذاری مستقیم و خروجی APK / XAPK / AAB", "16. Direct App Share & APK/XAPK/AAB Export"),
+                        subtitle = tr(
+                            "ارسال مستقیم فایل نصبی به دوستان با Quick Share و ذخیره فوری فایل‌های APK، XAPK و AAB داخل پوشه Downloads.",
+                            "Instant nearby APK sharing via Quick Share plus 1-tap export to Downloads in APK, XAPK & AAB formats.",
                         ),
                     )
                 }
@@ -613,9 +736,9 @@ fun AboutScreen(
             ExpandableSectionCard(
                 title = tr("تغییرات اخیر (نسخه ۱ تا $versionDisplay)", "Recent Changes (v1 – v$versionDisplay)"),
                 subtitle = if (changelogExpanded) {
-                    tr("تاریخچه کامل به‌روزرسانی‌ها • برای بستن لمس کنید", "Full update history • Tap to collapse")
+                    tr("تاریخچه کامل به‌روزرسانی‌ها با تاریخ • برای بستن لمس کنید", "Dated update history • Tap to collapse")
                 } else {
-                    tr("مشاهده تاریخچه نسخه‌های ۱ تا $versionDisplay با لمس این منو", "Tap to view all version notes from v1 to v$versionDisplay")
+                    tr("مشاهده تاریخچه نسخه‌های ۱ تا $versionDisplay با تاریخ", "Tap to view dated notes from v1 to v$versionDisplay")
                 },
                 badgeText = tr("ن $versionDisplay", "v$versionDisplay"),
                 icon = Icons.Rounded.History,
@@ -624,23 +747,70 @@ fun AboutScreen(
                 onToggle = { changelogExpanded = !changelogExpanded },
                 toggleTestTag = "about_changelog_toggle",
                 cardTestTag = "about_changelog_card",
+                headerAction = {
+                    val isBusy = aboutChangelogAiState is GeminiTextAssistUiState.Loading ||
+                        aboutChangelogAiState is GeminiTextAssistUiState.Streaming
+                    GeminiAiLogoBadge(
+                        label = "AI",
+                        busy = isBusy,
+                        testTagName = "about_changelog_header_ai_btn",
+                        onClick = {
+                            changelogExpanded = true
+                            onSummarizeChangelogWithGemini()
+                        },
+                    )
+                },
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.padding(top = 6.dp),
                 ) {
+                    val isChangelogBusy = aboutChangelogAiState is GeminiTextAssistUiState.Loading ||
+                        aboutChangelogAiState is GeminiTextAssistUiState.Streaming
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        GeminiAiLogoBadge(
+                            label = tr("AI • خلاصه کل تغییرات", "AI • Summarize Updates"),
+                            busy = isChangelogBusy,
+                            testTagName = "about_changelog_ai_summarize_btn",
+                            onClick = onSummarizeChangelogWithGemini,
+                        )
+                        GeminiAiLogoBadge(
+                            label = tr("AI • نسخه بعدی", "AI • Next Version"),
+                            busy = isChangelogBusy,
+                            accent = EmeraldPlay,
+                            iconOverride = Icons.Rounded.Update,
+                            testTagName = "about_changelog_ai_next_version_btn",
+                            onClick = onPredictNextVersionWithGemini,
+                        )
+                    }
+                    AboutGeminiOutputBox(
+                        state = aboutChangelogAiState,
+                        utteranceId = "about_changelog_ai",
+                        testTagPrefix = "about_changelog_ai",
+                        onRetry = onSummarizeChangelogWithGemini,
+                        onClear = onClearChangelogAi,
+                        ttsController = effectiveTts,
+                    )
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = tr("فهرست نسخه‌های منتشرشده:", "Release timeline:"),
+                            text = tr(
+                                "فهرست نسخه‌های منتشرشده (شمسی):",
+                                "Release timeline (Gregorian):",
+                            ),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        val latestVerNum = formatNum(APP_CHANGELOG.last().version)
+                        val latestVerNum = formatNum(allChangelog.last().version)
                         FilterChip(
                             selected = !newestFirst,
                             onClick = { newestFirst = !newestFirst },
@@ -654,9 +824,9 @@ fun AboutScreen(
                             label = {
                                 Text(
                                     text = if (newestFirst) {
-                                        tr("از $latestVerNum به ۱", "${APP_CHANGELOG.last().version} → 1")
+                                        tr("از $latestVerNum به ۱", "${allChangelog.last().version} → 1")
                                     } else {
-                                        tr("از ۱ به $latestVerNum", "1 → ${APP_CHANGELOG.last().version}")
+                                        tr("از ۱ به $latestVerNum", "1 → ${allChangelog.last().version}")
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                 )
@@ -666,7 +836,8 @@ fun AboutScreen(
                     }
 
                     orderedChangelog.forEach { entry ->
-                        val isLatest = entry.version == APP_CHANGELOG.last().version
+                        val isLatest = entry.version == allChangelog.last().version
+                        val entryDateText = entry.localizedDate(lang)
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = if (isLatest) {
@@ -688,17 +859,46 @@ fun AboutScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.Top,
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (isLatest) PersianTeal else SaffronGold.copy(alpha = 0.18f),
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Text(
-                                        text = tr("ن ${formatNum(entry.version)}", "v${entry.version}"),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isLatest) Color.White else PersianTealDark,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isLatest) PersianTeal else SaffronGold.copy(alpha = 0.18f),
+                                    ) {
+                                        Text(
+                                            text = tr("ن ${formatNum(entry.version)}", "v${entry.version}"),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isLatest) Color.White else PersianTealDark,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.CalendarMonth,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(11.dp),
+                                            )
+                                            Text(
+                                                text = entryDateText,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                fontWeight = FontWeight.Medium,
+                                            )
+                                        }
+                                    }
                                 }
                                 Column(
                                     modifier = Modifier.weight(1f),
@@ -729,18 +929,59 @@ fun AboutScreen(
                 } else {
                     tr("مشاهده فهرست دسترسی‌های گوشی و دلیل نیاز به هر کدام", "Tap to view all device permissions and why each is used")
                 },
-                badgeText = formatNum(6),
+                badgeText = formatNum(7),
                 icon = Icons.Rounded.Security,
                 accentColor = LapisBlue,
                 expanded = permissionsExpanded,
                 onToggle = { permissionsExpanded = !permissionsExpanded },
                 toggleTestTag = "about_permissions_toggle",
                 cardTestTag = "about_permissions_card",
+                headerAction = {
+                    val isBusy = aboutPrivacyAiState is GeminiTextAssistUiState.Loading ||
+                        aboutPrivacyAiState is GeminiTextAssistUiState.Streaming
+                    GeminiAiLogoBadge(
+                        label = "AI",
+                        busy = isBusy,
+                        testTagName = "about_privacy_header_ai_btn",
+                        onClick = {
+                            permissionsExpanded = true
+                            onSummarizePrivacyWithGemini()
+                        },
+                    )
+                },
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.padding(top = 6.dp),
                 ) {
+                    val isPrivacyBusy = aboutPrivacyAiState is GeminiTextAssistUiState.Loading ||
+                        aboutPrivacyAiState is GeminiTextAssistUiState.Streaming
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = tr("خلاصه حریم خصوصی با جمنای:", "Gemini privacy brief:"),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        GeminiAiLogoBadge(
+                            label = tr("AI • خلاصه دسترسی‌ها", "AI • Summarize"),
+                            busy = isPrivacyBusy,
+                            testTagName = "about_privacy_ai_summarize_btn",
+                            onClick = onSummarizePrivacyWithGemini,
+                        )
+                    }
+                    AboutGeminiOutputBox(
+                        state = aboutPrivacyAiState,
+                        utteranceId = "about_privacy_ai",
+                        testTagPrefix = "about_privacy_ai",
+                        onRetry = onSummarizePrivacyWithGemini,
+                        onClear = onClearPrivacyAi,
+                        ttsController = effectiveTts,
+                    )
                     AboutFeatureRow(
                         icon = Icons.Rounded.Folder,
                         accent = RoyalGold,
@@ -793,6 +1034,15 @@ fun AboutScreen(
                         subtitle = tr(
                             "فقط برای انتخاب یک عکس دلخواه برای تصویر پروفایل شما در لابی، بدون دسترسی به سایر فایل‌های گالری.",
                             "Lets you choose a single avatar photo for multiplayer lobbies without broad gallery storage access.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.PrivacyTip,
+                        accent = PersianTeal,
+                        title = tr("اطلاعات اختیاری سن، تاریخ تولد و جنسیت (فقط برای دیالوگ‌ها)", "Optional Age, Birth Date & Gender (Dialogues Only)"),
+                        subtitle = tr(
+                            "حساب گوگل اجازه دریافت خودکار تاریخ تولد و جنسیت را نمی‌دهد و برنامه نیز چنین دسترسی حساسی از گوگل نمی‌خواهد. در صورت ثبت دستی تاریخ تولد شمسی، سن و جنسیت در پروفایل، این اطلاعات صرفاً برای لحن احترام‌آمیز و شخصی‌سازی دیالوگ‌ها، خوشامدگویی‌ها و پیام‌های برنامه استفاده می‌شود و هیچ‌گونه تأثیری بر گیم‌پلی، امتیازدهی، سطح هوش مصنوعی، انتخاب حروف یا داوری کلمات ندارد.",
+                            "Google Sign-In does not request restricted birthday or gender permissions. If you optionally enter your Solar Hijri birth date, age, or gender in Profile, it is used strictly to personalize in-app greetings and conversational dialogues—with zero effect on gameplay, AI difficulty, scoring, letter selection, or word judging.",
                         ),
                     )
                 }
@@ -1049,6 +1299,7 @@ private fun ExpandableSectionCard(
     onToggle: () -> Unit,
     toggleTestTag: String,
     cardTestTag: String,
+    headerAction: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val chevronRotation by animateFloatAsState(
@@ -1079,7 +1330,7 @@ private fun ExpandableSectionCard(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
             ) {
                 Surface(
@@ -1109,6 +1360,9 @@ private fun ExpandableSectionCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                if (headerAction != null) {
+                    headerAction()
+                }
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = accentColor.copy(alpha = 0.16f),
@@ -1118,7 +1372,7 @@ private fun ExpandableSectionCard(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = accentColor,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
                 Icon(
@@ -1126,7 +1380,7 @@ private fun ExpandableSectionCard(
                     contentDescription = if (expanded) tr("بستن منو", "Collapse section") else tr("باز کردن منو", "Expand section"),
                     tint = accentColor,
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(24.dp)
                         .graphicsLayer { rotationZ = chevronRotation },
                 )
             }
@@ -1144,6 +1398,235 @@ private fun ExpandableSectionCard(
                     modifier = Modifier.padding(vertical = 4.dp),
                 )
                 content()
+            }
+        }
+    }
+}
+
+@Composable
+private fun GeminiAiLogoBadge(
+    label: String,
+    busy: Boolean = false,
+    accent: Color = LapisBlue,
+    iconOverride: ImageVector? = null,
+    testTagName: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = !busy,
+        shape = RoundedCornerShape(999.dp),
+        color = RoyalNavy,
+        border = BorderStroke(1.2.dp, accent.copy(alpha = 0.75f)),
+        shadowElevation = 2.dp,
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .testTag(testTagName),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        ) {
+            if (busy) {
+                CircularProgressIndicator(
+                    strokeWidth = 2.dp,
+                    color = Color(0xFF7CE7FF),
+                    modifier = Modifier.size(16.dp),
+                )
+            } else {
+                GeminiSparkleStar(size = 16.dp)
+                if (iconOverride != null) {
+                    Icon(
+                        imageVector = iconOverride,
+                        contentDescription = null,
+                        tint = Color(0xFF9BF0B1),
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}
+
+@Composable
+private fun GeminiSparkleStar(size: Dp = 18.dp) {
+    Canvas(modifier = Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val cx = w * 0.5f
+        val cy = h * 0.5f
+        val innerR = w * 0.14f
+        val starPath = Path().apply {
+            moveTo(cx, 0f)
+            quadraticTo(cx + innerR * 0.35f, cy - innerR * 0.35f, w, cy)
+            quadraticTo(cx + innerR * 0.35f, cy + innerR * 0.35f, cx, h)
+            quadraticTo(cx - innerR * 0.35f, cy + innerR * 0.35f, 0f, cy)
+            quadraticTo(cx - innerR * 0.35f, cy - innerR * 0.35f, cx, 0f)
+            close()
+        }
+        drawPath(
+            path = starPath,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color(0xFF4285F4),
+                    Color(0xFF7B61FF),
+                    Color(0xFF26D0CE),
+                ),
+            ),
+        )
+    }
+}
+
+@Composable
+private fun AboutGeminiOutputBox(
+    state: GeminiTextAssistUiState,
+    utteranceId: String,
+    testTagPrefix: String,
+    onRetry: () -> Unit,
+    onClear: () -> Unit,
+    ttsController: AiTtsController,
+) {
+    if (state is GeminiTextAssistUiState.Idle) return
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        border = BorderStroke(1.2.dp, LapisBlue.copy(alpha = 0.45f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("${testTagPrefix}_box"),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    GeminiSparkleStar(size = 18.dp)
+                    Text(
+                        text = tr("پاسخ هوشمند Gemini AI", "Gemini AI Summary"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = LapisBlue,
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        ttsController.stop()
+                        onClear()
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("${testTagPrefix}_clear"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Clear,
+                        contentDescription = tr("بستن خلاصه جمنای", "Close AI summary"),
+                    )
+                }
+            }
+
+            when (state) {
+                is GeminiTextAssistUiState.Idle -> Unit
+                is GeminiTextAssistUiState.Loading -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.2.dp,
+                            color = LapisBlue,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = tr("Gemini در حال تحلیل و نگارش خلاصه است...", "Gemini is drafting a concise summary..."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                is GeminiTextAssistUiState.Streaming -> {
+                    Text(
+                        text = state.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.testTag("${testTagPrefix}_streaming"),
+                    )
+                    AiReadAloudButton(
+                        utteranceId = utteranceId,
+                        textToRead = state.text,
+                        ttsController = ttsController,
+                    )
+                }
+
+                is GeminiTextAssistUiState.Success -> {
+                    Text(
+                        text = state.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.testTag("${testTagPrefix}_success"),
+                    )
+                    AiReadAloudButton(
+                        utteranceId = utteranceId,
+                        textToRead = state.text,
+                        ttsController = ttsController,
+                    )
+                    AutoReadAloudEffect(
+                        utteranceId = utteranceId,
+                        completedText = state.text,
+                        ttsController = ttsController,
+                    )
+                }
+
+                is GeminiTextAssistUiState.Error -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ErrorOutline,
+                            contentDescription = null,
+                            tint = ScoreZeroRed,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = state.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ScoreZeroRed,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onRetry,
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.minimumInteractiveComponentSize(),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(tr("تلاش مجدد", "Retry"), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
             }
         }
     }

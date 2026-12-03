@@ -12,6 +12,8 @@ import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.GetCredentialUnsupportedException
 import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
+import com.example.model.PersianCalendarHelper
+import com.example.model.PlayerGender
 import com.google.android.gms.common.api.ApiException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -32,6 +34,9 @@ data class GoogleAuthProfile(
     val displayName: String,
     val email: String,
     val photoUrl: String,
+    val gender: PlayerGender = PlayerGender.UNSPECIFIED,
+    val birthDateJalali: String = "",
+    val ageYears: Int? = null,
 )
 
 sealed class GoogleSignInOutcome {
@@ -44,6 +49,9 @@ private data class JwtProfileClaims(
     val email: String = "",
     val displayName: String = "",
     val photoUrl: String = "",
+    val gender: PlayerGender = PlayerGender.UNSPECIFIED,
+    val birthDateJalali: String = "",
+    val ageYears: Int? = null,
 )
 
 class FirebaseAuthHelper(private val appContext: Context) {
@@ -122,6 +130,9 @@ class FirebaseAuthHelper(private val appContext: Context) {
                     displayName = resolvedName,
                     email = resolvedEmail,
                     photoUrl = resolvedPhoto,
+                    gender = jwtClaims.gender,
+                    birthDateJalali = jwtClaims.birthDateJalali,
+                    ageYears = jwtClaims.ageYears,
                 )
                 GoogleSignInOutcome.Success(profile)
             } else {
@@ -196,10 +207,19 @@ class FirebaseAuthHelper(private val appContext: Context) {
                 Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING,
             )
             val json = JSONObject(String(decodedBytes, Charsets.UTF_8))
+            val gender = PlayerGender.fromId(json.optString("gender", ""))
+            val rawBirth = json.optString("birthdate", "").trim()
+            val parsedGreg = PersianCalendarHelper.parseGregorianDate(rawBirth)
+            val jalali = parsedGreg?.let { (y, m, d) ->
+                PersianCalendarHelper.gregorianToJalali(y, m, d)
+            }
             JwtProfileClaims(
                 email = json.optString("email", "").trim(),
                 displayName = json.optString("name", "").trim(),
                 photoUrl = json.optString("picture", "").trim(),
+                gender = gender,
+                birthDateJalali = jalali?.toCanonicalString().orEmpty(),
+                ageYears = jalali?.let { PersianCalendarHelper.calculateAgeYears(it) },
             )
         }.getOrDefault(JwtProfileClaims())
     }

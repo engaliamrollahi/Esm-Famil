@@ -33,6 +33,8 @@ data class AchievementDefinition(
     val group: AchievementGroup,
     val iconKind: AchievementIconKind,
     val target: Int,
+    val difficulty: AchievementDifficulty = AchievementDifficulty.EASY,
+    val coinReward: Int = difficulty.coinReward,
     val badgeText: String? = null,
     val categoryRef: Category? = null,
     val progressSelector: (AppStats, AchievementTrackerState) -> Int,

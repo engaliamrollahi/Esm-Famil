@@ -25,6 +25,7 @@ import com.example.ui.localization.LocalAppLanguage
 
 val LocalReduceAnimations = staticCompositionLocalOf { false }
 val LocalHapticsEnabled = staticCompositionLocalOf { true }
+val LocalAiAutoReadAloud = staticCompositionLocalOf { false }
 
 private val DarkColorScheme = darkColorScheme(
     primary = SoftTealDark,
@@ -275,6 +276,7 @@ fun EsmFamilTheme(
     cornerStyle: AppCornerStyle = AppCornerStyle.CLASSIC,
     reduceAnimations: Boolean = false,
     hapticsEnabled: Boolean = true,
+    aiAutoReadAloud: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val useDarkTheme = when (themeMode) {
@@ -302,6 +304,7 @@ fun EsmFamilTheme(
         LocalAppLanguage provides language,
         LocalReduceAnimations provides reduceAnimations,
         LocalHapticsEnabled provides hapticsEnabled,
+        LocalAiAutoReadAloud provides aiAutoReadAloud,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

@@ -45,6 +45,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Flag
@@ -65,6 +66,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -89,6 +91,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.example.ai.AiTtsController
+import com.example.ai.GeminiTextAssistUiState
 import com.example.data.RoundEvaluator
 import com.example.data.VariantTextHelper
 import com.example.model.ActiveRoundState
@@ -100,6 +104,7 @@ import com.example.ui.components.All20CompletedCelebrationBanner
 import com.example.ui.components.CircularCountdownRing
 import com.example.ui.components.ConfettiCelebrationOverlay
 import com.example.ui.components.Game3DButton
+import com.example.ui.components.GeminiTextAssistCard
 import com.example.ui.components.LetterRouletteBanner
 import com.example.ui.components.PersianTileBackdrop
 import com.example.ui.components.RoyalDuelArenaBanner
@@ -156,10 +161,17 @@ fun GamePlayScreen(
     confirmBeforeStop: Boolean = false,
     hapticsEnabled: Boolean = true,
     reduceAnimations: Boolean = false,
+    geminiSoloHelperState: GeminiTextAssistUiState = GeminiTextAssistUiState.Idle,
+    onAskGeminiSoloHelper: () -> Unit = {},
+    onClearGeminiSoloHelper: () -> Unit = {},
+    onHintUsed: (String, String?) -> Unit = { _, _ -> },
+    onCheatUsed: (String, String?) -> Unit = { _, _ -> },
+    ttsController: AiTtsController? = null,
     modifier: Modifier = Modifier,
 ) {
     var showExitConfirm by remember { mutableStateOf(false) }
     var showStopConfirm by remember { mutableStateOf(false) }
+    var showGeminiSoloSheet by remember { mutableStateOf(false) }
     val hintStates = remember(
         roundState.roundNumber,
         roundState.targetLetter,
@@ -290,6 +302,20 @@ fun GamePlayScreen(
                                     imageVector = if (soundEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
                                     contentDescription = tr("تغییر وضعیت صدا", "Toggle sound effects"),
                                 )
+                            }
+                            if (roundState.gameMode == GameMode.AI) {
+                                IconButton(
+                                    onClick = { showGeminiSoloSheet = true },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("gameplay_gemini_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = tr("همیار هوشمند Gemini", "Gemini AI Companion"),
+                                        tint = RoyalGold,
+                                    )
+                                }
                             }
                         }
 
@@ -681,6 +707,7 @@ fun GamePlayScreen(
                                                     when (hintState?.stage) {
                                                         null -> {
                                                             if (availableHints.isNotEmpty()) {
+                                                                onHintUsed(roundState.targetLetter, roundState.secondaryTargetLetter)
                                                                 val chosen = availableHints.random()
                                                                 hintStates[category] = CategoryHintState(
                                                                     word = chosen,
@@ -707,6 +734,7 @@ fun GamePlayScreen(
                                                             }
                                                         }
                                                         HintStage.READY_RED_CHEAT -> {
+                                                            onCheatUsed(roundState.targetLetter, roundState.secondaryTargetLetter)
                                                             hintStates[category] = hintState.copy(stage = HintStage.CHEAT_REVEALED)
                                                         }
                                                         HintStage.HINT_PREVIEW, HintStage.CHEAT_REVEALED -> Unit
@@ -1036,6 +1064,50 @@ fun GamePlayScreen(
             dismissButton = {
                 TextButton(onClick = { showExitConfirm = false }) {
                     Text(tr("ادامه بازی", "Keep Playing"))
+                }
+            },
+        )
+    }
+
+    if (showGeminiSoloSheet && roundState.gameMode == GameMode.AI) {
+        AlertDialog(
+            onDismissRequest = { showGeminiSoloSheet = false },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = RoyalGold,
+                    )
+                    Text(
+                        text = tr("همیار هوشمند Gemini در بازی", "Gemini Solo Companion"),
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            },
+            text = {
+                GeminiTextAssistCard(
+                    title = tr("پیشنهاد سریع برای دور ${formatNum(roundState.roundNumber)}", "Round ${formatNum(roundState.roundNumber)} Quick Ideas"),
+                    subtitle = tr(
+                        "کمک هوشمند بر اساس حرف و بخش‌های خالی مانده",
+                        "Smart clues for active letters & empty categories",
+                    ),
+                    primaryButtonLabel = tr("دریافت ایده و کمک از Gemini", "Get Gemini Ideas"),
+                    state = geminiSoloHelperState,
+                    utteranceId = "solo_round_helper_${roundState.roundNumber}",
+                    testTagPrefix = "gameplay_gemini",
+                    onRun = { onAskGeminiSoloHelper() },
+                    onClear = onClearGeminiSoloHelper,
+                    showQuestionInput = false,
+                    ttsController = ttsController,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showGeminiSoloSheet = false }) {
+                    Text(tr("بازگشت به بازی", "Back to Match"), fontWeight = FontWeight.Bold)
                 }
             },
         )

@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
@@ -25,29 +27,41 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.ai.AiTtsController
 import com.example.ai.GeminiCategoryVerdict
 import com.example.ai.GeminiJudgeUiState
+import com.example.ai.GeminiTextAssistUiState
 import com.example.ai.GeminiWordFinderUiState
+import com.example.ai.rememberAiTtsController
 import com.example.model.Category
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatNum
@@ -55,6 +69,7 @@ import com.example.ui.localization.title
 import com.example.ui.localization.tr
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.LapisBlue
+import com.example.ui.theme.LocalAiAutoReadAloud
 import com.example.ui.theme.PersianTeal
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.RoyalGoldLip
@@ -63,6 +78,92 @@ import com.example.ui.theme.RoyalNavy
 import com.example.ui.theme.ScoreTenGreen
 import com.example.ui.theme.ScoreTenGreenBg
 import com.example.ui.theme.ScoreZeroRed
+
+@Composable
+fun AutoReadAloudEffect(
+    utteranceId: String,
+    completedText: String?,
+    ttsController: AiTtsController,
+) {
+    val autoRead = LocalAiAutoReadAloud.current
+    val lang = currentAppLanguage()
+    var lastSpokenText by rememberSaveable(utteranceId) { mutableStateOf("") }
+    LaunchedEffect(autoRead, ttsController.isReady, utteranceId, completedText) {
+        val candidate = completedText?.trim().orEmpty()
+        if (autoRead && ttsController.isReady && candidate.isNotEmpty() && candidate != lastSpokenText) {
+            lastSpokenText = candidate
+            ttsController.speak(
+                utteranceId = utteranceId,
+                rawText = candidate,
+                appLanguage = lang,
+            )
+        }
+    }
+}
+
+@Composable
+fun AiReadAloudButton(
+    utteranceId: String,
+    textToRead: String,
+    ttsController: AiTtsController,
+    modifier: Modifier = Modifier,
+) {
+    val lang = currentAppLanguage()
+    val speaking = ttsController.isSpeakingId(utteranceId)
+    val cleanable = textToRead.isNotBlank()
+    if (!cleanable) return
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedButton(
+            onClick = {
+                ttsController.toggleSpeak(
+                    utteranceId = utteranceId,
+                    rawText = textToRead,
+                    appLanguage = lang,
+                )
+            },
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(
+                1.dp,
+                if (speaking) ScoreZeroRed.copy(alpha = 0.65f) else PersianTeal.copy(alpha = 0.55f),
+            ),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            modifier = modifier
+                .minimumInteractiveComponentSize()
+                .testTag("ai_tts_button_$utteranceId"),
+        ) {
+            Icon(
+                imageVector = if (speaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
+                contentDescription = if (speaking) {
+                    tr("توقف خواندن متن", "Stop reading aloud")
+                } else {
+                    tr("خواندن متن هوش مصنوعی", "Read AI response aloud")
+                },
+                tint = if (speaking) ScoreZeroRed else PersianTeal,
+                modifier = Modifier.size(17.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = if (speaking) {
+                    tr("توقف صدا", "Stop Voice")
+                } else {
+                    tr("خواندن متن", "Read Aloud")
+                },
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (speaking) ScoreZeroRed else PersianTeal,
+            )
+        }
+        val statusMsg = ttsController.statusMessage
+        if (!statusMsg.isNullOrBlank()) {
+            Text(
+                text = statusMsg,
+                style = MaterialTheme.typography.labelSmall,
+                color = ScoreZeroRed,
+            )
+        }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -75,9 +176,11 @@ fun GeminiWordFinderCard(
     onStreamTips: () -> Unit,
     onCopyWord: (String) -> Unit,
     onClear: () -> Unit,
+    ttsController: AiTtsController? = null,
     modifier: Modifier = Modifier,
 ) {
     val lang = currentAppLanguage()
+    val effectiveTts = ttsController ?: rememberAiTtsController()
     val categoryDesc = selectedCategory?.title(lang) ?: tr("دسته‌های کلیدی", "Key Categories")
 
     Card(
@@ -236,18 +339,25 @@ fun GeminiWordFinderCard(
                     }
 
                     is GeminiWordFinderUiState.Streaming -> {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f),
-                            border = BorderStroke(1.dp, PersianTeal.copy(alpha = 0.35f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("gemini_streaming_text"),
-                        ) {
-                            Text(
-                                text = state.text,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(12.dp),
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f),
+                                border = BorderStroke(1.dp, PersianTeal.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("gemini_streaming_text"),
+                            ) {
+                                Text(
+                                    text = state.text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(12.dp),
+                                )
+                            }
+                            AiReadAloudButton(
+                                utteranceId = "word_finder_tips",
+                                textToRead = state.text,
+                                ttsController = effectiveTts,
                             )
                         }
                     }
@@ -315,6 +425,25 @@ fun GeminiWordFinderCard(
                                     }
                                 }
                             }
+                            val speechSummary = buildString {
+                                if (state.strategyTip.isNotBlank()) {
+                                    append(state.strategyTip)
+                                    append(". ")
+                                }
+                                state.suggestions.forEach { s ->
+                                    append("${s.categoryTitle}: ${s.word}. ")
+                                }
+                            }
+                            AiReadAloudButton(
+                                utteranceId = "word_finder_suggestions",
+                                textToRead = speechSummary,
+                                ttsController = effectiveTts,
+                            )
+                            AutoReadAloudEffect(
+                                utteranceId = "word_finder_suggestions",
+                                completedText = speechSummary,
+                                ttsController = effectiveTts,
+                            )
                         }
                     }
 
@@ -389,9 +518,11 @@ fun GeminiRoundJudgeCard(
     canApplyVerdicts: Boolean,
     onRequestJudge: () -> Unit,
     onApplyVerdicts: () -> Unit,
+    ttsController: AiTtsController? = null,
     modifier: Modifier = Modifier,
 ) {
     val lang = currentAppLanguage()
+    val effectiveTts = ttsController ?: rememberAiTtsController()
     val scopedState = if (judgeState is GeminiJudgeUiState.Success && judgeState.roundNumber != roundNumber) {
         GeminiJudgeUiState.Idle
     } else {
@@ -523,6 +654,28 @@ fun GeminiRoundJudgeCard(
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }
+                            val judgeSpeech = buildString {
+                                if (scopedState.summary.isNotBlank()) {
+                                    append(scopedState.summary)
+                                    append(". ")
+                                }
+                                scopedState.verdictsByCategoryId.values.forEach { v ->
+                                    if (v.reason.isNotBlank()) {
+                                        append(v.reason)
+                                        append(". ")
+                                    }
+                                }
+                            }
+                            AiReadAloudButton(
+                                utteranceId = "round_judge_$roundNumber",
+                                textToRead = judgeSpeech,
+                                ttsController = effectiveTts,
+                            )
+                            AutoReadAloudEffect(
+                                utteranceId = "round_judge_$roundNumber",
+                                completedText = judgeSpeech,
+                                ttsController = effectiveTts,
+                            )
                         }
                     }
 
@@ -661,6 +814,341 @@ fun GeminiVerdictCategoryBadge(
                 color = Color.Unspecified,
                 fontWeight = FontWeight.SemiBold,
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun GeminiTextAssistCard(
+    title: String,
+    subtitle: String,
+    primaryButtonLabel: String,
+    state: GeminiTextAssistUiState,
+    utteranceId: String,
+    testTagPrefix: String,
+    onRun: (String) -> Unit,
+    onClear: () -> Unit,
+    quickPrompts: List<String> = emptyList(),
+    showQuestionInput: Boolean = false,
+    inputPlaceholder: String = "",
+    ttsController: AiTtsController? = null,
+    modifier: Modifier = Modifier,
+) {
+    val effectiveTts = ttsController ?: rememberAiTtsController()
+    var questionText by rememberSaveable(utteranceId) { mutableStateOf("") }
+    var lastSubmittedQuery by rememberSaveable(utteranceId) { mutableStateOf("") }
+    val isBusy = state is GeminiTextAssistUiState.Loading || state is GeminiTextAssistUiState.Streaming
+
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.3.dp, RoyalGold.copy(alpha = 0.65f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("${testTagPrefix}_card"),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = RoyalNavy,
+                        border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.7f)),
+                        modifier = Modifier.size(34.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = tr("هوش مصنوعی Gemini", "Gemini AI"),
+                            tint = RoyalGoldTop,
+                            modifier = Modifier.padding(6.dp),
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (state !is GeminiTextAssistUiState.Idle) {
+                    IconButton(
+                        onClick = {
+                            effectiveTts.stop()
+                            onClear()
+                        },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("${testTagPrefix}_clear"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Clear,
+                            contentDescription = tr("بستن", "Clear"),
+                        )
+                    }
+                }
+            }
+
+            if (quickPrompts.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    quickPrompts.forEachIndexed { idx, promptChip ->
+                        FilterChip(
+                            selected = false,
+                            onClick = {
+                                if (showQuestionInput) {
+                                    questionText = promptChip
+                                }
+                                lastSubmittedQuery = promptChip
+                                onRun(promptChip)
+                            },
+                            enabled = !isBusy,
+                            label = {
+                                Text(
+                                    text = promptChip,
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = PersianTeal.copy(alpha = 0.08f),
+                            ),
+                            modifier = Modifier.testTag("${testTagPrefix}_chip_$idx"),
+                        )
+                    }
+                }
+            }
+
+            if (showQuestionInput) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = questionText,
+                        onValueChange = { questionText = it },
+                        placeholder = { Text(inputPlaceholder, style = MaterialTheme.typography.bodySmall) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("${testTagPrefix}_input"),
+                    )
+                    Button(
+                        onClick = {
+                            val q = questionText.trim()
+                            lastSubmittedQuery = q
+                            onRun(q)
+                        },
+                        enabled = !isBusy,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PersianTeal),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("${testTagPrefix}_send"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Send,
+                            contentDescription = primaryButtonLabel,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            } else {
+                Button(
+                    onClick = {
+                        lastSubmittedQuery = ""
+                        onRun("")
+                    },
+                    enabled = !isBusy,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PersianTeal),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("${testTagPrefix}_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = primaryButtonLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = state !is GeminiTextAssistUiState.Idle,
+                enter = fadeIn() + expandVertically(),
+            ) {
+                when (state) {
+                    is GeminiTextAssistUiState.Idle -> Unit
+                    is GeminiTextAssistUiState.Loading -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .testTag("${testTagPrefix}_loading"),
+                        ) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.5.dp,
+                                color = PersianTeal,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = tr("در حال دریافت پاسخ هوشمند Gemini...", "Asking Gemini AI..."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    is GeminiTextAssistUiState.Streaming, is GeminiTextAssistUiState.Success -> {
+                        val responseText = when (state) {
+                            is GeminiTextAssistUiState.Streaming -> state.text
+                            is GeminiTextAssistUiState.Success -> state.text
+                            else -> ""
+                        }
+                        val isStreaming = state is GeminiTextAssistUiState.Streaming
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.testTag("${testTagPrefix}_output"),
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f),
+                                border = BorderStroke(1.dp, PersianTeal.copy(alpha = 0.35f)),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.padding(12.dp),
+                                ) {
+                                    Text(
+                                        text = responseText,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                    if (isStreaming) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            CircularProgressIndicator(
+                                                strokeWidth = 2.dp,
+                                                color = PersianTeal,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                            Text(
+                                                text = tr("در حال تکمیل پاسخ...", "Streaming response..."),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (!isStreaming) {
+                                AiReadAloudButton(
+                                    utteranceId = utteranceId,
+                                    textToRead = responseText,
+                                    ttsController = effectiveTts,
+                                )
+                                AutoReadAloudEffect(
+                                    utteranceId = utteranceId,
+                                    completedText = responseText,
+                                    ttsController = effectiveTts,
+                                )
+                            }
+                        }
+                    }
+
+                    is GeminiTextAssistUiState.Error -> {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = ScoreZeroRed.copy(alpha = 0.1f),
+                            border = BorderStroke(1.dp, ScoreZeroRed.copy(alpha = 0.4f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("${testTagPrefix}_error"),
+                        ) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(10.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ErrorOutline,
+                                        contentDescription = null,
+                                        tint = ScoreZeroRed,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = state.message,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ScoreZeroRed,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = { onRun(lastSubmittedQuery) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, ScoreZeroRed.copy(alpha = 0.55f)),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .align(Alignment.End)
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("${testTagPrefix}_retry"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = null,
+                                        tint = ScoreZeroRed,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = tr("تلاش مجدد", "Retry"),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ScoreZeroRed,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

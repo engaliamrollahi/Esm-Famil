@@ -49,6 +49,50 @@ data class CategoryPerformanceStat(
         get() = if (attempts <= 0) 0 else ((validCount * 100f) / attempts).roundToInt().coerceIn(0, 100)
 }
 
+data class ModePerformanceStat(
+    val key: String,
+    val matchesPlayed: Int = 0,
+    val matchesWon: Int = 0,
+    val roundsPlayed: Int = 0,
+    val validAnswers: Int = 0,
+    val categoriesAttempted: Int = 0,
+    val totalScore: Int = 0,
+    val totalElapsedSeconds: Long = 0L,
+) {
+    val winRatePercent: Int
+        get() = if (matchesPlayed <= 0) {
+            0
+        } else {
+            ((matchesWon * 100f) / matchesPlayed).roundToInt().coerceIn(0, 100)
+        }
+
+    val accuracyPercent: Int
+        get() = if (categoriesAttempted <= 0) {
+            0
+        } else {
+            ((validAnswers * 100f) / categoriesAttempted).roundToInt().coerceIn(0, 100)
+        }
+
+    val avgRoundScore: Float
+        get() = if (roundsPlayed <= 0) 0f else totalScore.toFloat() / roundsPlayed
+
+    val strengthPercent: Int
+        get() = when {
+            roundsPlayed <= 0 && matchesPlayed <= 0 -> 0
+            matchesPlayed > 0 && categoriesAttempted > 0 ->
+                (winRatePercent * 0.45f + accuracyPercent * 0.55f).roundToInt().coerceIn(0, 100)
+            categoriesAttempted > 0 -> accuracyPercent
+            else -> winRatePercent
+        }
+}
+
+data class WordFrequencyStat(
+    val key: String,
+    val categoryId: String,
+    val displayWord: String,
+    val count: Int = 0,
+)
+
 data class PlayerAnalyticsState(
     val totalRoundsPlayed: Int = 0,
     val totalMatchDurationSeconds: Long = 0L,
@@ -61,10 +105,17 @@ data class PlayerAnalyticsState(
     val totalCategoriesAttempted: Int = 0,
     val totalUniqueTenAnswers: Int = 0,
     val totalSharedFiveAnswers: Int = 0,
+    val totalHintsUsed: Int = 0,
+    val totalCheatsUsed: Int = 0,
     val gamesByMode: Map<String, Int> = emptyMap(),
     val gamesByVariant: Map<String, Int> = emptyMap(),
     val letterStats: Map<String, LetterPerformanceStat> = emptyMap(),
     val categoryStats: Map<String, CategoryPerformanceStat> = emptyMap(),
+    val modeStats: Map<String, ModePerformanceStat> = emptyMap(),
+    val variantStats: Map<String, ModePerformanceStat> = emptyMap(),
+    val hintsByLetter: Map<String, Int> = emptyMap(),
+    val cheatsByLetter: Map<String, Int> = emptyMap(),
+    val wordUsageCounts: Map<String, WordFrequencyStat> = emptyMap(),
 ) {
     val overallAccuracyPercent: Int
         get() = if (totalCategoriesAttempted <= 0) {
@@ -107,7 +158,8 @@ data class PlayerAnalyticsState(
         appendLine(
             "meta|$totalRoundsPlayed|$totalMatchDurationSeconds|$totalRoundDurationSeconds|" +
                 "$fastestRoundSeconds|$slowestRoundSeconds|$stopButtonPresses|$timedOutRounds|" +
-                "$totalValidAnswers|$totalCategoriesAttempted|$totalUniqueTenAnswers|$totalSharedFiveAnswers"
+                "$totalValidAnswers|$totalCategoriesAttempted|$totalUniqueTenAnswers|$totalSharedFiveAnswers|" +
+                "$totalHintsUsed|$totalCheatsUsed"
         )
         gamesByMode.forEach { (k, v) ->
             if (k.isNotBlank() && v > 0) appendLine("mode|${k.replace("|", "_")}|$v")
@@ -131,9 +183,51 @@ data class PlayerAnalyticsState(
                 )
             }
         }
+        modeStats.values.forEach { stat ->
+            if (stat.key.isNotBlank() && (stat.roundsPlayed > 0 || stat.matchesPlayed > 0)) {
+                appendLine(
+                    "mstat|${stat.key.replace("|", "_")}|${stat.matchesPlayed}|${stat.matchesWon}|" +
+                        "${stat.roundsPlayed}|${stat.validAnswers}|${stat.categoriesAttempted}|" +
+                        "${stat.totalScore}|${stat.totalElapsedSeconds}"
+                )
+            }
+        }
+        variantStats.values.forEach { stat ->
+            if (stat.key.isNotBlank() && (stat.roundsPlayed > 0 || stat.matchesPlayed > 0)) {
+                appendLine(
+                    "vstat|${stat.key.replace("|", "_")}|${stat.matchesPlayed}|${stat.matchesWon}|" +
+                        "${stat.roundsPlayed}|${stat.validAnswers}|${stat.categoriesAttempted}|" +
+                        "${stat.totalScore}|${stat.totalElapsedSeconds}"
+                )
+            }
+        }
+        hintsByLetter.forEach { (letter, count) ->
+            if (letter.isNotBlank() && count > 0) {
+                appendLine("hlet|${letter.replace("|", "")}|$count")
+            }
+        }
+        cheatsByLetter.forEach { (letter, count) ->
+            if (letter.isNotBlank() && count > 0) {
+                appendLine("clet|${letter.replace("|", "")}|$count")
+            }
+        }
+        wordUsageCounts.values
+            .filter { it.count > 0 && it.displayWord.isNotBlank() }
+            .sortedByDescending { it.count }
+            .take(MAX_TRACKED_WORDS)
+            .forEach { entry ->
+                val safeKey = entry.key.replace("|", "_")
+                val safeCat = entry.categoryId.replace("|", "_")
+                val safeWord = entry.displayWord.replace("|", " ").replace("\n", " ").trim()
+                if (safeWord.isNotBlank()) {
+                    appendLine("word|$safeKey|$safeCat|$safeWord|${entry.count}")
+                }
+            }
     }
 
     companion object {
+        const val MAX_TRACKED_WORDS = 400
+
         fun decode(raw: String?): PlayerAnalyticsState {
             if (raw.isNullOrBlank()) return PlayerAnalyticsState()
             var totalRoundsPlayed = 0
@@ -147,10 +241,17 @@ data class PlayerAnalyticsState(
             var totalCategoriesAttempted = 0
             var totalUniqueTenAnswers = 0
             var totalSharedFiveAnswers = 0
+            var totalHintsUsed = 0
+            var totalCheatsUsed = 0
             val modes = mutableMapOf<String, Int>()
             val variants = mutableMapOf<String, Int>()
             val letters = mutableMapOf<String, LetterPerformanceStat>()
             val categories = mutableMapOf<String, CategoryPerformanceStat>()
+            val modeStatsMap = mutableMapOf<String, ModePerformanceStat>()
+            val variantStatsMap = mutableMapOf<String, ModePerformanceStat>()
+            val hintLetters = mutableMapOf<String, Int>()
+            val cheatLetters = mutableMapOf<String, Int>()
+            val wordsMap = mutableMapOf<String, WordFrequencyStat>()
 
             raw.lineSequence().forEach { line ->
                 if (line.isBlank()) return@forEach
@@ -168,6 +269,10 @@ data class PlayerAnalyticsState(
                         totalCategoriesAttempted = parts[9].toIntOrNull() ?: 0
                         totalUniqueTenAnswers = parts[10].toIntOrNull() ?: 0
                         totalSharedFiveAnswers = parts[11].toIntOrNull() ?: 0
+                        if (parts.size >= 14) {
+                            totalHintsUsed = parts[12].toIntOrNull() ?: 0
+                            totalCheatsUsed = parts[13].toIntOrNull() ?: 0
+                        }
                     }
                     "mode" -> if (parts.size >= 3) {
                         val key = parts[1]
@@ -206,6 +311,60 @@ data class PlayerAnalyticsState(
                             )
                         }
                     }
+                    "mstat" -> if (parts.size >= 9) {
+                        val key = parts[1]
+                        if (key.isNotBlank()) {
+                            modeStatsMap[key] = ModePerformanceStat(
+                                key = key,
+                                matchesPlayed = parts[2].toIntOrNull() ?: 0,
+                                matchesWon = parts[3].toIntOrNull() ?: 0,
+                                roundsPlayed = parts[4].toIntOrNull() ?: 0,
+                                validAnswers = parts[5].toIntOrNull() ?: 0,
+                                categoriesAttempted = parts[6].toIntOrNull() ?: 0,
+                                totalScore = parts[7].toIntOrNull() ?: 0,
+                                totalElapsedSeconds = parts[8].toLongOrNull() ?: 0L,
+                            )
+                        }
+                    }
+                    "vstat" -> if (parts.size >= 9) {
+                        val key = parts[1]
+                        if (key.isNotBlank()) {
+                            variantStatsMap[key] = ModePerformanceStat(
+                                key = key,
+                                matchesPlayed = parts[2].toIntOrNull() ?: 0,
+                                matchesWon = parts[3].toIntOrNull() ?: 0,
+                                roundsPlayed = parts[4].toIntOrNull() ?: 0,
+                                validAnswers = parts[5].toIntOrNull() ?: 0,
+                                categoriesAttempted = parts[6].toIntOrNull() ?: 0,
+                                totalScore = parts[7].toIntOrNull() ?: 0,
+                                totalElapsedSeconds = parts[8].toLongOrNull() ?: 0L,
+                            )
+                        }
+                    }
+                    "hlet" -> if (parts.size >= 3) {
+                        val letter = parts[1]
+                        val count = parts[2].toIntOrNull() ?: 0
+                        if (letter.isNotBlank() && count > 0) hintLetters[letter] = count
+                    }
+                    "clet" -> if (parts.size >= 3) {
+                        val letter = parts[1]
+                        val count = parts[2].toIntOrNull() ?: 0
+                        if (letter.isNotBlank() && count > 0) cheatLetters[letter] = count
+                    }
+                    "word" -> if (parts.size >= 5) {
+                        val key = parts[1]
+                        val catId = parts[2]
+                        val display = parts[3]
+                        val count = parts[4].toIntOrNull() ?: 0
+                        if (key.isNotBlank() && catId.isNotBlank() && display.isNotBlank() && count > 0) {
+                            wordsMap[key] = WordFrequencyStat(
+                                key = key,
+                                categoryId = catId,
+                                displayWord = display,
+                                count = count,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -221,10 +380,17 @@ data class PlayerAnalyticsState(
                 totalCategoriesAttempted = totalCategoriesAttempted,
                 totalUniqueTenAnswers = totalUniqueTenAnswers,
                 totalSharedFiveAnswers = totalSharedFiveAnswers,
+                totalHintsUsed = totalHintsUsed,
+                totalCheatsUsed = totalCheatsUsed,
                 gamesByMode = modes,
                 gamesByVariant = variants,
                 letterStats = letters,
                 categoryStats = categories,
+                modeStats = modeStatsMap,
+                variantStats = variantStatsMap,
+                hintsByLetter = hintLetters,
+                cheatsByLetter = cheatLetters,
+                wordUsageCounts = wordsMap,
             )
         }
     }
@@ -250,6 +416,7 @@ enum class BehavioralTraitKind {
     FAVORITE_ARENA,
     CATEGORY_FOCUS,
     LETTER_ADVICE,
+    ASSIST_HABITS,
 }
 
 data class BehavioralInsight(
@@ -270,6 +437,21 @@ data class LetterReportRow(
 ) {
     val isPlayed: Boolean get() = stat.roundsPlayed > 0
 }
+
+data class ModeReportRow(
+    val key: String,
+    val titleFa: String,
+    val titleEn: String,
+    val stat: ModePerformanceStat,
+    val strengthPercent: Int,
+) {
+    val isPlayed: Boolean get() = stat.roundsPlayed > 0 || stat.matchesPlayed > 0
+}
+
+data class LetterAssistRank(
+    val letter: String,
+    val count: Int,
+)
 
 data class PlayerReportSummary(
     val grade: PlayerReportGrade,
@@ -299,6 +481,19 @@ data class PlayerReportSummary(
     val weakestCategory: CategoryPerformanceStat?,
     val favoriteModeName: String?,
     val favoriteVariantName: String?,
+    val modeReports: List<ModeReportRow> = emptyList(),
+    val strongestMode: ModeReportRow? = null,
+    val weakestMode: ModeReportRow? = null,
+    val variantReports: List<ModeReportRow> = emptyList(),
+    val strongestVariant: ModeReportRow? = null,
+    val weakestVariant: ModeReportRow? = null,
+    val totalHintsUsed: Int = 0,
+    val totalCheatsUsed: Int = 0,
+    val mostHintedLetters: List<LetterAssistRank> = emptyList(),
+    val leastHintedLetters: List<LetterAssistRank> = emptyList(),
+    val mostCheatedLetters: List<LetterAssistRank> = emptyList(),
+    val leastCheatedLetters: List<LetterAssistRank> = emptyList(),
+    val topRepeatedWords: List<WordFrequencyStat> = emptyList(),
     val personaTitleFa: String,
     val personaTitleEn: String,
     val personaSummaryFa: String,

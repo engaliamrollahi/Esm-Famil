@@ -2,6 +2,7 @@ package com.example.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -15,6 +16,9 @@ import com.example.model.AchievementDefinition
 import com.example.model.AchievementTrackerState
 import com.example.model.AchievementsCatalog
 import com.example.model.ActiveRoundState
+import com.example.model.AiModelPreset
+import com.example.model.AiResponseStyle
+import com.example.model.AiThinkingPreset
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
 import com.example.model.AppFontPreset
@@ -26,6 +30,8 @@ import com.example.model.Category
 import com.example.model.CategoryEvaluation
 import com.example.model.DailyChallengeSubmission
 import com.example.model.DailyLeaderboardEntry
+import com.example.model.EconomyAndEnergyEngine
+import com.example.model.EnergyState
 import com.example.model.FontScalePreset
 import com.example.model.GameMode
 import com.example.model.GameSettings
@@ -33,12 +39,15 @@ import com.example.model.GameVariant
 import com.example.model.HonorBadge
 import com.example.model.LetterPickMode
 import com.example.model.LocalCacheStatus
+import com.example.model.MatchCoinBreakdown
 import com.example.model.MatchOutcome
 import com.example.model.MatchProgressionDelta
 import com.example.model.MusicTrack
 import com.example.model.PERSIAN_ALPHABET
+import com.example.model.PersianCalendarHelper
 import com.example.model.PlayerAnalyticsState
 import com.example.model.PlayerAvatar
+import com.example.model.PlayerGender
 import com.example.model.REFEREE_AUTO
 import com.example.model.RoundResult
 import com.example.model.SoundEffectPack
@@ -81,6 +90,12 @@ class SettingsRepository(private val context: Context) {
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val REDUCE_ANIMATIONS = booleanPreferencesKey("reduce_animations")
         val CONFIRM_BEFORE_STOP = booleanPreferencesKey("confirm_before_stop")
+        val AI_ENABLED = booleanPreferencesKey("ai_enabled")
+        val AI_MODEL_PRESET = stringPreferencesKey("ai_model_preset")
+        val AI_THINKING_PRESET = stringPreferencesKey("ai_thinking_preset")
+        val AI_RESPONSE_STYLE = stringPreferencesKey("ai_response_style")
+        val AI_CREATIVITY = floatPreferencesKey("ai_creativity")
+        val AI_AUTO_READ_ALOUD = booleanPreferencesKey("ai_auto_read_aloud")
 
         val PLAYER_NAME = stringPreferencesKey("player_name")
         val PLAYER_AVATAR = stringPreferencesKey("player_avatar")
@@ -88,6 +103,9 @@ class SettingsRepository(private val context: Context) {
         val GOOGLE_UID = stringPreferencesKey("google_uid")
         val GOOGLE_EMAIL = stringPreferencesKey("google_email")
         val GOOGLE_PHOTO_URL = stringPreferencesKey("google_photo_url")
+        val PLAYER_GENDER = stringPreferencesKey("player_gender")
+        val BIRTH_DATE_JALALI = stringPreferencesKey("birth_date_jalali")
+        val PLAYER_AGE_YEARS = intPreferencesKey("player_age_years")
         val TOTAL_GAMES = intPreferencesKey("total_games")
         val TOTAL_WINS = intPreferencesKey("total_wins")
         val TOTAL_DRAWS = intPreferencesKey("total_draws")
@@ -129,6 +147,13 @@ class SettingsRepository(private val context: Context) {
         val DAILY_COMPLETIONS_JSON = stringPreferencesKey("daily_completions_json")
         val CACHED_DAILY_LEADERBOARD_JSON = stringPreferencesKey("cached_daily_leaderboard_json")
         val CACHED_DAILY_DATE_KEY = stringPreferencesKey("cached_daily_date_key")
+
+        // Coins & Daily Coffee Energy
+        val PLAYER_COINS = intPreferencesKey("player_coins")
+        val ENERGY_REMAINING = intPreferencesKey("energy_remaining")
+        val ENERGY_DATE_KEY = stringPreferencesKey("energy_date_key")
+        val REWARDED_ACHIEVEMENT_IDS = stringSetPreferencesKey("rewarded_achievement_ids")
+        val REWARDED_BADGE_IDS = stringSetPreferencesKey("rewarded_badge_ids")
     }
 
     val settingsFlow: Flow<GameSettings> = context.dataStore.data.map { prefs ->
@@ -189,11 +214,29 @@ class SettingsRepository(private val context: Context) {
             keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: true,
             reduceAnimations = prefs[Keys.REDUCE_ANIMATIONS] ?: false,
             confirmBeforeStop = prefs[Keys.CONFIRM_BEFORE_STOP] ?: false,
+            aiEnabled = prefs[Keys.AI_ENABLED] ?: true,
+            aiModelPreset = AiModelPreset.fromId(prefs[Keys.AI_MODEL_PRESET]),
+            aiThinkingPreset = AiThinkingPreset.fromId(prefs[Keys.AI_THINKING_PRESET]),
+            aiResponseStyle = AiResponseStyle.fromId(prefs[Keys.AI_RESPONSE_STYLE]),
+            aiCreativity = (prefs[Keys.AI_CREATIVITY] ?: 0.7f).coerceIn(0.2f, 1.2f),
+            aiAutoReadAloud = prefs[Keys.AI_AUTO_READ_ALOUD] ?: false,
         )
     }
 
     val statsFlow: Flow<AppStats> = context.dataStore.data.map { prefs ->
         readStatsFromPrefs(prefs)
+    }
+
+    val energyStateFlow: Flow<EnergyState> = context.dataStore.data.map { prefs ->
+        val rawState = EnergyState(
+            currentEnergy = prefs[Keys.ENERGY_REMAINING] ?: EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+            maxEnergy = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+            lastResetDateKey = prefs[Keys.ENERGY_DATE_KEY].orEmpty(),
+        )
+        EconomyAndEnergyEngine.normalizeEnergyForDate(
+            state = rawState,
+            todayDateKey = EconomyAndEnergyEngine.localTodayDateKey(),
+        )
     }
 
     val analyticsFlow: Flow<PlayerAnalyticsState> = context.dataStore.data.map { prefs ->
@@ -265,6 +308,9 @@ class SettingsRepository(private val context: Context) {
             googleUid = prefs[Keys.GOOGLE_UID] ?: "",
             googleEmail = prefs[Keys.GOOGLE_EMAIL] ?: "",
             googlePhotoUrl = prefs[Keys.GOOGLE_PHOTO_URL] ?: "",
+            gender = PlayerGender.fromId(prefs[Keys.PLAYER_GENDER]),
+            birthDateJalali = prefs[Keys.BIRTH_DATE_JALALI].orEmpty(),
+            ageYears = prefs[Keys.PLAYER_AGE_YEARS]?.takeIf { it in 1..120 },
             totalGamesPlayed = prefs[Keys.TOTAL_GAMES] ?: 0,
             totalWins = prefs[Keys.TOTAL_WINS] ?: 0,
             totalDraws = prefs[Keys.TOTAL_DRAWS] ?: 0,
@@ -275,6 +321,7 @@ class SettingsRepository(private val context: Context) {
             bestWinStreak = prefs[Keys.BEST_WIN_STREAK] ?: 0,
             hardWins = prefs[Keys.HARD_WINS] ?: 0,
             perfectRounds = prefs[Keys.PERFECT_ROUNDS] ?: 0,
+            coins = prefs[Keys.PLAYER_COINS] ?: 0,
         )
     }
 
@@ -336,6 +383,12 @@ class SettingsRepository(private val context: Context) {
                 keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: true,
                 reduceAnimations = prefs[Keys.REDUCE_ANIMATIONS] ?: false,
                 confirmBeforeStop = prefs[Keys.CONFIRM_BEFORE_STOP] ?: false,
+                aiEnabled = prefs[Keys.AI_ENABLED] ?: true,
+                aiModelPreset = AiModelPreset.fromId(prefs[Keys.AI_MODEL_PRESET]),
+                aiThinkingPreset = AiThinkingPreset.fromId(prefs[Keys.AI_THINKING_PRESET]),
+                aiResponseStyle = AiResponseStyle.fromId(prefs[Keys.AI_RESPONSE_STYLE]),
+                aiCreativity = (prefs[Keys.AI_CREATIVITY] ?: 0.7f).coerceIn(0.2f, 1.2f),
+                aiAutoReadAloud = prefs[Keys.AI_AUTO_READ_ALOUD] ?: false,
             )
 
             val updated = transform(current)
@@ -366,6 +419,12 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.KEEP_SCREEN_ON] = updated.keepScreenOn
             prefs[Keys.REDUCE_ANIMATIONS] = updated.reduceAnimations
             prefs[Keys.CONFIRM_BEFORE_STOP] = updated.confirmBeforeStop
+            prefs[Keys.AI_ENABLED] = updated.aiEnabled
+            prefs[Keys.AI_MODEL_PRESET] = updated.aiModelPreset.id
+            prefs[Keys.AI_THINKING_PRESET] = updated.aiThinkingPreset.id
+            prefs[Keys.AI_RESPONSE_STYLE] = updated.aiResponseStyle.id
+            prefs[Keys.AI_CREATIVITY] = updated.aiCreativity.coerceIn(0.2f, 1.2f)
+            prefs[Keys.AI_AUTO_READ_ALOUD] = updated.aiAutoReadAloud
         }
     }
 
@@ -374,6 +433,9 @@ class SettingsRepository(private val context: Context) {
         avatar: PlayerAvatar,
         customPhotoBase64: String? = null,
         clearDisplayPhoto: Boolean = false,
+        gender: PlayerGender? = null,
+        birthDateJalali: String? = null,
+        ageYears: Int? = null,
     ) {
         context.dataStore.edit { prefs ->
             prefs[Keys.PLAYER_NAME] = playerName.trim().ifEmpty { "بازیکن" }
@@ -384,6 +446,40 @@ class SettingsRepository(private val context: Context) {
             } else if (customPhotoBase64 != null) {
                 prefs[Keys.CUSTOM_PHOTO_BASE64] = customPhotoBase64
             }
+            if (gender != null) {
+                prefs[Keys.PLAYER_GENDER] = gender.id
+            }
+            if (birthDateJalali != null) {
+                applyBirthAndAgePrefs(prefs, birthDateJalali, ageYears)
+            } else if (ageYears != null) {
+                prefs[Keys.PLAYER_AGE_YEARS] = ageYears.coerceIn(0, 120)
+            }
+        }
+    }
+
+    suspend fun updateProfileDemographics(
+        gender: PlayerGender,
+        birthDateJalali: String,
+        ageYears: Int?,
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.PLAYER_GENDER] = gender.id
+            applyBirthAndAgePrefs(prefs, birthDateJalali, ageYears)
+        }
+    }
+
+    private fun applyBirthAndAgePrefs(
+        prefs: MutablePreferences,
+        birthDateJalali: String,
+        ageYears: Int?,
+    ) {
+        val parsed = PersianCalendarHelper.parseJalaliDate(birthDateJalali)
+        if (parsed != null) {
+            prefs[Keys.BIRTH_DATE_JALALI] = parsed.toCanonicalString()
+            prefs[Keys.PLAYER_AGE_YEARS] = PersianCalendarHelper.calculateAgeYears(parsed)
+        } else {
+            prefs[Keys.BIRTH_DATE_JALALI] = ""
+            prefs[Keys.PLAYER_AGE_YEARS] = ageYears?.takeIf { it in 1..120 } ?: 0
         }
     }
 
@@ -398,6 +494,9 @@ class SettingsRepository(private val context: Context) {
         displayName: String,
         email: String,
         photoUrl: String,
+        gender: PlayerGender = PlayerGender.UNSPECIFIED,
+        birthDateJalali: String = "",
+        ageYears: Int? = null,
     ) {
         context.dataStore.edit { prefs ->
             prefs[Keys.GOOGLE_UID] = uid
@@ -412,6 +511,14 @@ class SettingsRepository(private val context: Context) {
             if (candidateName.isNotBlank() && (currentName.isEmpty() || currentName == "بازیکن" || currentName == "Player")) {
                 prefs[Keys.PLAYER_NAME] = candidateName
             }
+            if (gender != PlayerGender.UNSPECIFIED && PlayerGender.fromId(prefs[Keys.PLAYER_GENDER]) == PlayerGender.UNSPECIFIED) {
+                prefs[Keys.PLAYER_GENDER] = gender.id
+            }
+            if (birthDateJalali.isNotBlank() && prefs[Keys.BIRTH_DATE_JALALI].isNullOrBlank()) {
+                applyBirthAndAgePrefs(prefs, birthDateJalali, ageYears)
+            } else if (ageYears != null && ageYears in 1..120 && (prefs[Keys.PLAYER_AGE_YEARS] ?: 0) <= 0) {
+                prefs[Keys.PLAYER_AGE_YEARS] = ageYears
+            }
         }
     }
 
@@ -420,6 +527,9 @@ class SettingsRepository(private val context: Context) {
         displayName: String,
         email: String,
         photoUrl: String,
+        gender: PlayerGender = PlayerGender.UNSPECIFIED,
+        birthDateJalali: String = "",
+        ageYears: Int? = null,
     ) {
         context.dataStore.edit { prefs ->
             prefs[Keys.GOOGLE_UID] = uid
@@ -432,6 +542,14 @@ class SettingsRepository(private val context: Context) {
             val candidateName = displayName.trim().take(40)
             if (candidateName.isNotBlank()) {
                 prefs[Keys.PLAYER_NAME] = candidateName
+            }
+            if (gender != PlayerGender.UNSPECIFIED) {
+                prefs[Keys.PLAYER_GENDER] = gender.id
+            }
+            if (birthDateJalali.isNotBlank()) {
+                applyBirthAndAgePrefs(prefs, birthDateJalali, ageYears)
+            } else if (ageYears != null && ageYears in 1..120) {
+                prefs[Keys.PLAYER_AGE_YEARS] = ageYears
             }
         }
     }
@@ -500,6 +618,7 @@ class SettingsRepository(private val context: Context) {
                 matchElapsedSeconds = matchElapsedSeconds,
                 gameMode = gameMode,
                 gameVariant = gameVariant,
+                won = isWin,
             )
             prefs[Keys.ANALYTICS_DATA] = updatedAnalytics.encode()
 
@@ -518,12 +637,33 @@ class SettingsRepository(private val context: Context) {
             val newLevel = newStats.levelInfo
             val newlyUnlocked = newStats.unlockedBadges.filterNot { it in oldBadges }
 
+            val trackerSnapshot = readTrackerFromPrefs(prefs)
+            val (newlyUnlockedAchs, achCoins) = creditUnlockedAchievements(
+                prefs = prefs,
+                stats = newStats,
+                tracker = trackerSnapshot,
+            )
+            val (_, badgeCoins) = creditUnlockedBadges(
+                prefs = prefs,
+                stats = newStats,
+            )
+
+            val breakdown = EconomyAndEnergyEngine.calculateMatchCoins(
+                playerScore = playerScore,
+                outcome = resolvedOutcome,
+                achievementCoins = achCoins + badgeCoins,
+            )
+            val updatedCoins = ((prefs[Keys.PLAYER_COINS] ?: oldStats.coins) + breakdown.totalCoins).coerceAtLeast(0)
+            prefs[Keys.PLAYER_COINS] = updatedCoins
+
             delta = MatchProgressionDelta(
                 earnedCareerScore = earnedCareer,
                 winBonusPoints = winBonus,
                 oldLevel = oldLevel,
                 newLevel = newLevel,
                 newlyUnlockedBadges = newlyUnlocked,
+                coinBreakdown = breakdown,
+                newlyUnlockedAchievements = newlyUnlockedAchs,
             )
         }
         return delta ?: MatchProgressionDelta(
@@ -549,6 +689,23 @@ class SettingsRepository(private val context: Context) {
                 elapsedSeconds = elapsedSeconds,
                 triggeredByPeerStop = triggeredByPeerStop,
                 timedOut = timedOut,
+            )
+            prefs[Keys.ANALYTICS_DATA] = updated.encode()
+        }
+    }
+
+    suspend fun recordAssistUsage(
+        isCheat: Boolean,
+        targetLetter: String,
+        secondaryLetter: String? = null,
+    ) {
+        context.dataStore.edit { prefs ->
+            val currentAnalytics = PlayerAnalyticsState.decode(prefs[Keys.ANALYTICS_DATA])
+            val updated = PlayerReportAnalyzer.applyAssistUsage(
+                current = currentAnalytics,
+                isCheat = isCheat,
+                targetLetter = targetLetter,
+                secondaryLetter = secondaryLetter,
             )
             prefs[Keys.ANALYTICS_DATA] = updated.encode()
         }
@@ -614,9 +771,18 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.ACH_BEST_ROUND] = newTracker.bestRoundScore
             prefs[Keys.PROGRESS_PENDING_SYNC] = true
 
-            newlyUnlocked = AchievementsCatalog.evaluateProgress(stats, newTracker)
+            val (rewardedNew, achCoins) = creditUnlockedAchievements(
+                prefs = prefs,
+                stats = stats,
+                tracker = newTracker,
+            )
+            if (achCoins > 0) {
+                prefs[Keys.PLAYER_COINS] = ((prefs[Keys.PLAYER_COINS] ?: stats.coins) + achCoins).coerceAtLeast(0)
+            }
+            val catalogNew = AchievementsCatalog.evaluateProgress(stats, newTracker)
                 .filter { it.isUnlocked && it.definition.id !in oldUnlocked }
                 .map { it.definition }
+            newlyUnlocked = (catalogNew + rewardedNew).distinctBy { it.id }
         }
         return newlyUnlocked
     }
@@ -668,11 +834,79 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.ACH_LOCAL_WINS] = newTracker.localWins
             prefs[Keys.ACH_BEST_MATCH] = newTracker.bestMatchScore
 
-            newlyUnlocked = AchievementsCatalog.evaluateProgress(stats, newTracker)
+            val (rewardedNew, achCoins) = creditUnlockedAchievements(
+                prefs = prefs,
+                stats = stats,
+                tracker = newTracker,
+            )
+            if (achCoins > 0) {
+                prefs[Keys.PLAYER_COINS] = ((prefs[Keys.PLAYER_COINS] ?: stats.coins) + achCoins).coerceAtLeast(0)
+            }
+            val catalogNew = AchievementsCatalog.evaluateProgress(stats, newTracker)
                 .filter { it.isUnlocked && it.definition.id !in oldUnlocked }
                 .map { it.definition }
+            newlyUnlocked = (catalogNew + rewardedNew).distinctBy { it.id }
         }
         return newlyUnlocked
+    }
+
+    private fun creditUnlockedAchievements(
+        prefs: MutablePreferences,
+        stats: AppStats,
+        tracker: AchievementTrackerState,
+    ): Pair<List<AchievementDefinition>, Int> {
+        val alreadyRewarded = prefs[Keys.REWARDED_ACHIEVEMENT_IDS].orEmpty()
+        val newlyRewarded = AchievementsCatalog.evaluateProgress(stats, tracker)
+            .filter { it.isUnlocked && it.definition.id !in alreadyRewarded }
+            .map { it.definition }
+        if (newlyRewarded.isEmpty()) return emptyList<AchievementDefinition>() to 0
+
+        val updatedIds = alreadyRewarded + newlyRewarded.map { it.id }
+        prefs[Keys.REWARDED_ACHIEVEMENT_IDS] = updatedIds
+        val coinsEarned = newlyRewarded.sumOf { it.coinReward }
+        return newlyRewarded to coinsEarned
+    }
+
+    private fun creditUnlockedBadges(
+        prefs: MutablePreferences,
+        stats: AppStats,
+    ): Pair<List<HonorBadge>, Int> {
+        val alreadyRewarded = prefs[Keys.REWARDED_BADGE_IDS].orEmpty()
+        val newlyRewarded = HonorBadge.unlockedFor(stats)
+            .filter { it.id !in alreadyRewarded }
+        if (newlyRewarded.isEmpty()) return emptyList<HonorBadge>() to 0
+
+        prefs[Keys.REWARDED_BADGE_IDS] = alreadyRewarded + newlyRewarded.map { it.id }
+        return newlyRewarded to newlyRewarded.sumOf { it.coinReward }
+    }
+
+    suspend fun consumeEnergyForGame(): Boolean {
+        var consumed = false
+        val todayKey = EconomyAndEnergyEngine.localTodayDateKey()
+        context.dataStore.edit { prefs ->
+            val currentState = EnergyState(
+                currentEnergy = prefs[Keys.ENERGY_REMAINING] ?: EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+                maxEnergy = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+                lastResetDateKey = prefs[Keys.ENERGY_DATE_KEY].orEmpty(),
+            )
+            val (canStart, updated) = EconomyAndEnergyEngine.tryConsumeEnergy(
+                state = currentState,
+                todayDateKey = todayKey,
+            )
+            prefs[Keys.ENERGY_REMAINING] = updated.currentEnergy
+            prefs[Keys.ENERGY_DATE_KEY] = updated.lastResetDateKey
+            consumed = canStart
+        }
+        return consumed
+    }
+
+    suspend fun refillDailyEnergy() {
+        val todayKey = EconomyAndEnergyEngine.localTodayDateKey()
+        val full = EconomyAndEnergyEngine.refillFullEnergy(todayKey)
+        context.dataStore.edit { prefs ->
+            prefs[Keys.ENERGY_REMAINING] = full.currentEnergy
+            prefs[Keys.ENERGY_DATE_KEY] = full.lastResetDateKey
+        }
     }
 
     suspend fun resetStats() {
@@ -687,7 +921,10 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.BEST_WIN_STREAK] = 0
             prefs[Keys.HARD_WINS] = 0
             prefs[Keys.PERFECT_ROUNDS] = 0
+            prefs[Keys.PLAYER_COINS] = 0
             prefs[Keys.ANALYTICS_DATA] = ""
+            prefs[Keys.REWARDED_ACHIEVEMENT_IDS] = emptySet()
+            prefs[Keys.REWARDED_BADGE_IDS] = emptySet()
             prefs[Keys.ACH_LETTER_WINS] = ""
             prefs[Keys.ACH_CATEGORY_PERFECTS] = ""
             prefs[Keys.ACH_ALL_CATEGORIES_ROUNDS] = 0

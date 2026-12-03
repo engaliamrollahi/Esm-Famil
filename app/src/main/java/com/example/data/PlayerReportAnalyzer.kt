@@ -8,17 +8,51 @@ import com.example.model.Category
 import com.example.model.CategoryPerformanceStat
 import com.example.model.GameMode
 import com.example.model.GameVariant
+import com.example.model.LetterAssistRank
 import com.example.model.LetterPerformanceStat
 import com.example.model.LetterReportRow
+import com.example.model.ModePerformanceStat
+import com.example.model.ModeReportRow
 import com.example.model.PERSIAN_ALPHABET
+import com.example.model.PersianTextHelper
 import com.example.model.PlayerAnalyticsState
 import com.example.model.PlayerReportGrade
 import com.example.model.PlayerReportSummary
 import com.example.model.RoundResult
+import com.example.model.WordFrequencyStat
 import com.example.ui.localization.title
 import kotlin.math.roundToInt
 
 object PlayerReportAnalyzer {
+
+    fun applyAssistUsage(
+        current: PlayerAnalyticsState,
+        isCheat: Boolean,
+        targetLetter: String,
+        secondaryLetter: String? = null,
+    ): PlayerAnalyticsState {
+        val letters = buildList {
+            if (targetLetter in PERSIAN_ALPHABET) add(targetLetter)
+            if (!secondaryLetter.isNullOrBlank() && secondaryLetter in PERSIAN_ALPHABET && secondaryLetter != targetLetter) {
+                add(secondaryLetter)
+            }
+        }
+        return if (isCheat) {
+            val nextMap = current.cheatsByLetter.toMutableMap()
+            letters.forEach { l -> nextMap[l] = (nextMap[l] ?: 0) + 1 }
+            current.copy(
+                totalCheatsUsed = current.totalCheatsUsed + 1,
+                cheatsByLetter = nextMap,
+            )
+        } else {
+            val nextMap = current.hintsByLetter.toMutableMap()
+            letters.forEach { l -> nextMap[l] = (nextMap[l] ?: 0) + 1 }
+            current.copy(
+                totalHintsUsed = current.totalHintsUsed + 1,
+                hintsByLetter = nextMap,
+            )
+        }
+    }
 
     fun applyRoundMetrics(
         current: PlayerAnalyticsState,
@@ -77,6 +111,7 @@ object PlayerReportAnalyzer {
         }
 
         val updatedCatStats = current.categoryStats.toMutableMap()
+        val updatedWordUsage = current.wordUsageCounts.toMutableMap()
         evals.forEach { eval ->
             val catId = eval.category.id
             val prev = updatedCatStats[catId] ?: CategoryPerformanceStat(categoryId = catId)
@@ -85,7 +120,56 @@ object PlayerReportAnalyzer {
                 validCount = prev.validCount + if (eval.isPlayerValid) 1 else 0,
                 tenPointCount = prev.tenPointCount + if (eval.isPlayerValid && eval.playerScore >= 10) 1 else 0,
             )
+
+            val candidateWord = (eval.convertedPlayerAnswer?.takeIf { it.isNotBlank() } ?: eval.playerAnswer)
+                .replace("|", " ")
+                .replace("\n", " ")
+                .trim()
+            if (candidateWord.isNotBlank()) {
+                val norm = PersianTextHelper.normalize(candidateWord)
+                if (norm.length >= 2) {
+                    val wordKey = "${catId}::$norm"
+                    val prevWord = updatedWordUsage[wordKey]
+                    updatedWordUsage[wordKey] = WordFrequencyStat(
+                        key = wordKey,
+                        categoryId = catId,
+                        displayWord = prevWord?.displayWord ?: candidateWord,
+                        count = (prevWord?.count ?: 0) + 1,
+                    )
+                }
+            }
         }
+
+        val trimmedWords = if (updatedWordUsage.size > PlayerAnalyticsState.MAX_TRACKED_WORDS) {
+            updatedWordUsage.entries
+                .sortedByDescending { it.value.count }
+                .take(PlayerAnalyticsState.MAX_TRACKED_WORDS)
+                .associate { it.key to it.value }
+        } else {
+            updatedWordUsage
+        }
+
+        val modeKey = roundResult.gameMode.name
+        val prevModeStat = current.modeStats[modeKey] ?: ModePerformanceStat(key = modeKey)
+        val updatedModeStats = current.modeStats.toMutableMap()
+        updatedModeStats[modeKey] = prevModeStat.copy(
+            roundsPlayed = prevModeStat.roundsPlayed + 1,
+            validAnswers = prevModeStat.validAnswers + validCount,
+            categoriesAttempted = prevModeStat.categoriesAttempted + attempts,
+            totalScore = prevModeStat.totalScore + roundResult.playerRoundScore,
+            totalElapsedSeconds = prevModeStat.totalElapsedSeconds + safeElapsed,
+        )
+
+        val variantKey = roundResult.gameVariant.name
+        val prevVariantStat = current.variantStats[variantKey] ?: ModePerformanceStat(key = variantKey)
+        val updatedVariantStats = current.variantStats.toMutableMap()
+        updatedVariantStats[variantKey] = prevVariantStat.copy(
+            roundsPlayed = prevVariantStat.roundsPlayed + 1,
+            validAnswers = prevVariantStat.validAnswers + validCount,
+            categoriesAttempted = prevVariantStat.categoriesAttempted + attempts,
+            totalScore = prevVariantStat.totalScore + roundResult.playerRoundScore,
+            totalElapsedSeconds = prevVariantStat.totalElapsedSeconds + safeElapsed,
+        )
 
         return current.copy(
             totalRoundsPlayed = current.totalRoundsPlayed + 1,
@@ -100,6 +184,9 @@ object PlayerReportAnalyzer {
             totalSharedFiveAnswers = current.totalSharedFiveAnswers + sharedFiveCount,
             letterStats = updatedLetterStats,
             categoryStats = updatedCatStats,
+            modeStats = updatedModeStats,
+            variantStats = updatedVariantStats,
+            wordUsageCounts = trimmedWords,
         )
     }
 
@@ -108,6 +195,7 @@ object PlayerReportAnalyzer {
         matchElapsedSeconds: Int,
         gameMode: GameMode,
         gameVariant: GameVariant,
+        won: Boolean = false,
     ): PlayerAnalyticsState {
         val nextModes = current.gamesByMode.toMutableMap()
         nextModes[gameMode.name] = (nextModes[gameMode.name] ?: 0) + 1
@@ -115,10 +203,26 @@ object PlayerReportAnalyzer {
         val nextVariants = current.gamesByVariant.toMutableMap()
         nextVariants[gameVariant.name] = (nextVariants[gameVariant.name] ?: 0) + 1
 
+        val nextModeStats = current.modeStats.toMutableMap()
+        val prevMode = nextModeStats[gameMode.name] ?: ModePerformanceStat(key = gameMode.name)
+        nextModeStats[gameMode.name] = prevMode.copy(
+            matchesPlayed = prevMode.matchesPlayed + 1,
+            matchesWon = prevMode.matchesWon + if (won) 1 else 0,
+        )
+
+        val nextVariantStats = current.variantStats.toMutableMap()
+        val prevVar = nextVariantStats[gameVariant.name] ?: ModePerformanceStat(key = gameVariant.name)
+        nextVariantStats[gameVariant.name] = prevVar.copy(
+            matchesPlayed = prevVar.matchesPlayed + 1,
+            matchesWon = prevVar.matchesWon + if (won) 1 else 0,
+        )
+
         return current.copy(
             totalMatchDurationSeconds = current.totalMatchDurationSeconds + matchElapsedSeconds.coerceAtLeast(0),
             gamesByMode = nextModes,
             gamesByVariant = nextVariants,
+            modeStats = nextModeStats,
+            variantStats = nextVariantStats,
         )
     }
 
@@ -166,6 +270,112 @@ object PlayerReportAnalyzer {
         } else {
             null
         }
+
+        val modeReports = GameMode.entries.map { mode ->
+            val rawStat = analytics.modeStats[mode.name] ?: ModePerformanceStat(
+                key = mode.name,
+                matchesPlayed = analytics.gamesByMode[mode.name] ?: 0,
+            )
+            val effectiveStat = if (rawStat.matchesPlayed == 0 && (analytics.gamesByMode[mode.name] ?: 0) > 0) {
+                rawStat.copy(matchesPlayed = analytics.gamesByMode[mode.name] ?: 0)
+            } else {
+                rawStat
+            }
+            val titleEn = when (mode) {
+                GameMode.AI -> "Solo AI"
+                GameMode.LOCAL_NETWORK -> "Local Network"
+                GameMode.ONLINE -> "Cloud Online"
+            }
+            ModeReportRow(
+                key = mode.name,
+                titleFa = mode.titleFa,
+                titleEn = titleEn,
+                stat = effectiveStat,
+                strengthPercent = effectiveStat.strengthPercent,
+            )
+        }.sortedByDescending { it.strengthPercent }
+
+        val playedModeReports = modeReports.filter { it.isPlayed }
+        val strongestMode = playedModeReports.maxWithOrNull(
+            compareBy<ModeReportRow> { it.strengthPercent }.thenBy { it.stat.roundsPlayed }.thenBy { it.stat.matchesPlayed }
+        )
+        val weakestMode = if (playedModeReports.size >= 2) {
+            playedModeReports.minWithOrNull(
+                compareBy<ModeReportRow> { it.strengthPercent }.thenByDescending { it.stat.roundsPlayed }
+            )
+        } else {
+            null
+        }
+
+        val variantReports = GameVariant.entries.map { variant ->
+            val rawStat = analytics.variantStats[variant.name] ?: ModePerformanceStat(
+                key = variant.name,
+                matchesPlayed = analytics.gamesByVariant[variant.name] ?: 0,
+            )
+            val effectiveStat = if (rawStat.matchesPlayed == 0 && (analytics.gamesByVariant[variant.name] ?: 0) > 0) {
+                rawStat.copy(matchesPlayed = analytics.gamesByVariant[variant.name] ?: 0)
+            } else {
+                rawStat
+            }
+            ModeReportRow(
+                key = variant.name,
+                titleFa = variant.titleFa,
+                titleEn = variant.titleEn,
+                stat = effectiveStat,
+                strengthPercent = effectiveStat.strengthPercent,
+            )
+        }.sortedByDescending { it.strengthPercent }
+
+        val playedVariantReports = variantReports.filter { it.isPlayed }
+        val strongestVariant = playedVariantReports.maxWithOrNull(
+            compareBy<ModeReportRow> { it.strengthPercent }.thenBy { it.stat.roundsPlayed }.thenBy { it.stat.matchesPlayed }
+        )
+        val weakestVariant = if (playedVariantReports.size >= 2) {
+            playedVariantReports.minWithOrNull(
+                compareBy<ModeReportRow> { it.strengthPercent }.thenByDescending { it.stat.roundsPlayed }
+            )
+        } else {
+            null
+        }
+
+        val playedLetterKeys = (playedLetters.map { it.letter } +
+            analytics.hintsByLetter.keys +
+            analytics.cheatsByLetter.keys).distinct()
+
+        val mostHintedLetters = analytics.hintsByLetter.entries
+            .filter { it.value > 0 }
+            .sortedByDescending { it.value }
+            .map { LetterAssistRank(letter = it.key, count = it.value) }
+            .take(5)
+
+        val leastHintedLetters = if (playedLetterKeys.isNotEmpty() && analytics.totalHintsUsed > 0) {
+            playedLetterKeys
+                .map { l -> LetterAssistRank(letter = l, count = analytics.hintsByLetter[l] ?: 0) }
+                .sortedWith(compareBy<LetterAssistRank> { it.count }.thenBy { it.letter })
+                .take(5)
+        } else {
+            emptyList()
+        }
+
+        val mostCheatedLetters = analytics.cheatsByLetter.entries
+            .filter { it.value > 0 }
+            .sortedByDescending { it.value }
+            .map { LetterAssistRank(letter = it.key, count = it.value) }
+            .take(5)
+
+        val leastCheatedLetters = if (playedLetterKeys.isNotEmpty() && analytics.totalCheatsUsed > 0) {
+            playedLetterKeys
+                .map { l -> LetterAssistRank(letter = l, count = analytics.cheatsByLetter[l] ?: 0) }
+                .sortedWith(compareBy<LetterAssistRank> { it.count }.thenBy { it.letter })
+                .take(5)
+        } else {
+            emptyList()
+        }
+
+        val topRepeatedWords = analytics.wordUsageCounts.values
+            .filter { it.count > 0 && it.displayWord.isNotBlank() }
+            .sortedWith(compareByDescending<WordFrequencyStat> { it.count }.thenBy { it.displayWord })
+            .take(10)
 
         val totalMatches = stats.totalGamesPlayed
         val wins = stats.totalWins
@@ -223,8 +433,12 @@ object PlayerReportAnalyzer {
             fastestLetters = fastestLetters,
             weakestLetters = weakestLetters,
             unplayedLettersCount = PERSIAN_ALPHABET.size - coveredLettersCount,
-            favoriteModeEntry = favoriteModeEntry,
-            favoriteVariantEntry = favoriteVariantEntry,
+            strongestMode = strongestMode,
+            weakestMode = weakestMode,
+            strongestVariant = strongestVariant,
+            weakestVariant = weakestVariant,
+            mostHintedLetters = mostHintedLetters,
+            mostCheatedLetters = mostCheatedLetters,
         )
 
         return PlayerReportSummary(
@@ -255,6 +469,19 @@ object PlayerReportAnalyzer {
             weakestCategory = weakestCategory,
             favoriteModeName = favoriteModeEntry,
             favoriteVariantName = favoriteVariantEntry,
+            modeReports = modeReports,
+            strongestMode = strongestMode,
+            weakestMode = weakestMode,
+            variantReports = variantReports,
+            strongestVariant = strongestVariant,
+            weakestVariant = weakestVariant,
+            totalHintsUsed = analytics.totalHintsUsed,
+            totalCheatsUsed = analytics.totalCheatsUsed,
+            mostHintedLetters = mostHintedLetters,
+            leastHintedLetters = leastHintedLetters,
+            mostCheatedLetters = mostCheatedLetters,
+            leastCheatedLetters = leastCheatedLetters,
+            topRepeatedWords = topRepeatedWords,
             personaTitleFa = personaTitleFa,
             personaTitleEn = personaTitleEn,
             personaSummaryFa = personaSummaryFa,
@@ -280,8 +507,8 @@ object PlayerReportAnalyzer {
             return PersonaTuple(
                 titleFa = "آماده شروع تحلیل",
                 titleEn = "Ready to Profile",
-                summaryFa = "هنوز دوری ثبت نشده است. با انجام اولین مسابقه، سبک بازی، سرعت پاسخگویی و درصد مهارت شما در تمام ۳۲ حرف در اینجا رسم می‌شود.",
-                summaryEn = "No rounds recorded yet. Play your first match to unlock speed telemetry, 32-letter mastery, and behavioral insights.",
+                summaryFa = "هنوز دوری ثبت نشده است. با انجام اولین مسابقه، سبک بازی، سرعت پاسخگویی، عملکرد مودها و درصد مهارت شما در تمام ۳۲ حرف در اینجا رسم می‌شود.",
+                summaryEn = "No rounds recorded yet. Play your first match to unlock speed telemetry, mode rankings, 32-letter mastery, and behavioral insights.",
             )
         }
 
@@ -331,10 +558,16 @@ object PlayerReportAnalyzer {
         fastestLetters: List<LetterReportRow>,
         weakestLetters: List<LetterReportRow>,
         unplayedLettersCount: Int,
-        favoriteModeEntry: String?,
-        favoriteVariantEntry: String?,
+        strongestMode: ModeReportRow?,
+        weakestMode: ModeReportRow?,
+        strongestVariant: ModeReportRow?,
+        weakestVariant: ModeReportRow?,
+        mostHintedLetters: List<LetterAssistRank>,
+        mostCheatedLetters: List<LetterAssistRank>,
     ): List<BehavioralInsight> {
-        if (analytics.totalRoundsPlayed == 0 && stats.totalGamesPlayed == 0) return emptyList()
+        if (analytics.totalRoundsPlayed == 0 && stats.totalGamesPlayed == 0 &&
+            analytics.totalHintsUsed == 0 && analytics.totalCheatsUsed == 0
+        ) return emptyList()
 
         val list = mutableListOf<BehavioralInsight>()
 
@@ -362,23 +595,48 @@ object PlayerReportAnalyzer {
             )
         }
 
-        // 3. Favorite arena & variant
-        if (favoriteModeEntry != null || favoriteVariantEntry != null) {
-            val modeFa = GameMode.entries.find { it.name == favoriteModeEntry }?.titleFa ?: "هوش مصنوعی"
-            val modeEn = when (favoriteModeEntry) {
-                GameMode.LOCAL_NETWORK.name -> "Local Network"
-                GameMode.ONLINE.name -> "Cloud Online"
-                else -> "Solo AI"
+        // 3. Mode & Variant strength comparison
+        if (strongestVariant != null || strongestMode != null) {
+            val variantFa = buildString {
+                if (strongestVariant != null) {
+                    append("قوی‌ترین سبک بازی: «${strongestVariant.titleFa}» (${strongestVariant.strengthPercent}٪ قدرت)")
+                    if (weakestVariant != null && weakestVariant.key != strongestVariant.key) {
+                        append(" و ضعیف‌ترین سبک: «${weakestVariant.titleFa}» (${weakestVariant.strengthPercent}٪).")
+                    } else {
+                        append(".")
+                    }
+                }
+                if (strongestMode != null) {
+                    if (isNotEmpty()) append(" ")
+                    append("بهترین میدان: «${strongestMode.titleFa}» (${strongestMode.strengthPercent}٪)")
+                    if (weakestMode != null && weakestMode.key != strongestMode.key) {
+                        append(" در مقابل «${weakestMode.titleFa}» (${weakestMode.strengthPercent}٪).")
+                    }
+                }
             }
-            val variantObj = GameVariant.entries.find { it.name == favoriteVariantEntry }
-            val variantFa = variantObj?.titleFa ?: GameVariant.CLASSIC.titleFa
-            val variantEn = variantObj?.titleEn ?: GameVariant.CLASSIC.titleEn
+            val variantEn = buildString {
+                if (strongestVariant != null) {
+                    append("Strongest variant: ${strongestVariant.titleEn} (${strongestVariant.strengthPercent}% strength)")
+                    if (weakestVariant != null && weakestVariant.key != strongestVariant.key) {
+                        append("; weakest: ${weakestVariant.titleEn} (${weakestVariant.strengthPercent}%).")
+                    } else {
+                        append(".")
+                    }
+                }
+                if (strongestMode != null) {
+                    if (isNotEmpty()) append(" ")
+                    append("Top mode: ${strongestMode.titleEn} (${strongestMode.strengthPercent}%)")
+                    if (weakestMode != null && weakestMode.key != strongestMode.key) {
+                        append(" vs ${weakestMode.titleEn} (${weakestMode.strengthPercent}%).")
+                    }
+                }
+            }
             list += BehavioralInsight(
                 kind = BehavioralTraitKind.FAVORITE_ARENA,
-                titleFa = "میدان و سبک محبوب شما",
-                titleEn = "Preferred Mode & Variant",
-                detailFa = "بیشترین فعالیت در بخش «$modeFa» و سبک «$variantFa» ثبت شده است.",
-                detailEn = "Most active in $modeEn using the $variantEn variant.",
+                titleFa = "تحلیل مودها و سبک‌های بازی",
+                titleEn = "Modes & Variants Strength",
+                detailFa = variantFa,
+                detailEn = variantEn,
             )
         }
 
@@ -438,6 +696,29 @@ object PlayerReportAnalyzer {
                 titleEn = "32-Letter Mastery Coaching",
                 detailFa = "در حروف $bestJoined بیشترین تسلط را دارید.$fastPartFa$advicePartFa",
                 detailEn = "Top mastered: $bestEn.$fastPartEn$advicePartEn",
+            )
+        }
+
+        // 6. Hint & Cheat behavior
+        if (analytics.totalHintsUsed > 0 || analytics.totalCheatsUsed > 0) {
+            val topHint = mostHintedLetters.firstOrNull()
+            val topCheat = mostCheatedLetters.firstOrNull()
+            val detailFa = buildString {
+                append("در مجموع ${analytics.totalHintsUsed} بار راهنما و ${analytics.totalCheatsUsed} بار تقلب استفاده کرده‌اید.")
+                if (topHint != null) append(" بیشترین راهنما روی «${topHint.letter}» (${topHint.count} بار).")
+                if (topCheat != null) append(" بیشترین تقلب روی «${topCheat.letter}» (${topCheat.count} بار).")
+            }
+            val detailEn = buildString {
+                append("Used ${analytics.totalHintsUsed} Hints and ${analytics.totalCheatsUsed} Cheats total.")
+                if (topHint != null) append(" Top hint letter: «${topHint.letter}» (${topHint.count}x).")
+                if (topCheat != null) append(" Top cheat letter: «${topCheat.letter}» (${topCheat.count}x).")
+            }
+            list += BehavioralInsight(
+                kind = BehavioralTraitKind.ASSIST_HABITS,
+                titleFa = "عادت استفاده از راهنما و تقلب",
+                titleEn = "Hint & Cheat Habits",
+                detailFa = detailFa,
+                detailEn = detailEn,
             )
         }
 

@@ -3,6 +3,9 @@ package com.example.ui.localization
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.example.model.AiModelPreset
+import com.example.model.AiResponseStyle
+import com.example.model.AiThinkingPreset
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
 import com.example.model.AppFontPreset
@@ -288,3 +291,9 @@ fun AppFontPreset.subtitle(language: AppLanguage): String = tr(language, subtitl
 fun FontScalePreset.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
 fun AppColorPalette.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
 fun AppCornerStyle.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
+
+fun AiModelPreset.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
+fun AiModelPreset.subtitle(language: AppLanguage): String = tr(language, subtitleFa, subtitleEn)
+fun AiThinkingPreset.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
+fun AiThinkingPreset.subtitle(language: AppLanguage): String = tr(language, subtitleFa, subtitleEn)
+fun AiResponseStyle.title(language: AppLanguage): String = tr(language, titleFa, titleEn)

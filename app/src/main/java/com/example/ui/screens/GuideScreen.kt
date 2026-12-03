@@ -77,9 +77,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.ai.AiTtsController
+import com.example.ai.GeminiTextAssistUiState
 import com.example.data.VariantTextHelper
 import com.example.model.Category
 import com.example.model.GameVariant
+import com.example.ui.components.GeminiTextAssistCard
 import com.example.ui.localization.badge
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatNum
@@ -113,6 +116,10 @@ private enum class GuideSection(
 @Composable
 fun GuideScreen(
     onShowMessage: (String) -> Unit = {},
+    geminiGuideState: GeminiTextAssistUiState = GeminiTextAssistUiState.Idle,
+    onAskGeminiGuide: (String) -> Unit = {},
+    onClearGeminiGuide: () -> Unit = {},
+    ttsController: AiTtsController? = null,
     modifier: Modifier = Modifier,
 ) {
     var selectedSectionIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -215,6 +222,27 @@ fun GuideScreen(
                         GuideSection.GAME_VARIANTS -> GameVariantsSection(lang)
                         GuideSection.CONVERTERS -> ConvertersSection(onShowMessage = onShowMessage)
                     }
+                    GeminiTextAssistCard(
+                        title = tr("دستیار هوشمند راهنمای Gemini", "Gemini AI Guide Assistant"),
+                        subtitle = tr(
+                            "هر سوالی درباره قوانین، امتیازدهی، حالت چلنجر، سکه یا انرژی قهوه دارید بپرسید",
+                            "Ask anything about rules, 10/5/0 scoring, Challenger, Coins or Coffee Energy",
+                        ),
+                        primaryButtonLabel = tr("پرسش از Gemini", "Ask Gemini"),
+                        state = geminiGuideState,
+                        utteranceId = "guide_assistant",
+                        testTagPrefix = "guide_gemini",
+                        onRun = onAskGeminiGuide,
+                        onClear = onClearGeminiGuide,
+                        quickPrompts = listOf(
+                            tr("تفاوت حالت هیبرید و چلنجر چیست؟", "Hybrid vs Challenger difference?"),
+                            tr("سیستم امتیاز ۱۰، ۵ و ۰ و سکه چطور است؟", "How do 10/5/0 points & Coins work?"),
+                            tr("انرژی قهوه و نوشابه انرژی‌زا چیست؟", "How does Coffee Energy work?"),
+                        ),
+                        showQuestionInput = true,
+                        inputPlaceholder = tr("سوال خود درباره راهنما را بنویسید...", "Ask a question about the rules..."),
+                        ttsController = ttsController,
+                    )
                     Spacer(modifier = Modifier.height(12.dp))
                 }
             }

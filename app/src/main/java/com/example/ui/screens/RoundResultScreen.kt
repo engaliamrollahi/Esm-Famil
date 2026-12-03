@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.TrendingDown
 import androidx.compose.material.icons.rounded.WorkspacePremium
@@ -70,6 +71,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.ai.AiTtsController
 import com.example.ai.GeminiJudgeUiState
 import com.example.data.VariantTextHelper
 import com.example.model.Category
@@ -129,6 +131,7 @@ fun RoundResultScreen(
     geminiJudgeState: GeminiJudgeUiState = GeminiJudgeUiState.Idle,
     onJudgeRoundWithGemini: () -> Unit = {},
     onApplyGeminiVerdicts: () -> Unit = {},
+    ttsController: AiTtsController? = null,
     onToggleValidity: (Category) -> Unit = {},
     onToggleAnswerVerdict: (String, Category) -> Unit = { playerId, category ->
         if (playerId == roundResult.localPlayerId) onToggleValidity(category)
@@ -581,6 +584,7 @@ fun RoundResultScreen(
                             canApplyVerdicts = roundResult.isLocalUserReferee && roundResult.gameMode == GameMode.AI,
                             onRequestJudge = onJudgeRoundWithGemini,
                             onApplyVerdicts = onApplyGeminiVerdicts,
+                            ttsController = ttsController,
                         )
                     }
 
@@ -1470,8 +1474,108 @@ private fun AnimatedMatchSummaryCard(
                                     )
                                     Text(
                                         text = tr(
-                                            "نشان افتخار جدید: ${badge.title(lang)}",
-                                            "New Badge Unlocked: ${badge.title(lang)}",
+                                            "نشان افتخار جدید: ${badge.title(lang)} (+${formatNum(badge.coinReward)} سکه)",
+                                            "New Badge: ${badge.title(lang)} (+${formatNum(badge.coinReward)} coins)",
+                                        ),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (playerWon) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (delta.coinBreakdown.totalCoins > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = RoyalNavy.copy(alpha = 0.88f),
+                            border = BorderStroke(1.2.dp, RoyalGold.copy(alpha = 0.72f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("match_summary_coins_card"),
+                        ) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MonetizationOn,
+                                        contentDescription = tr("سکه دریافتی", "Coins Earned"),
+                                        tint = RoyalGoldTop,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Text(
+                                        text = tr(
+                                            "+${formatNum(delta.coinBreakdown.totalCoins)} سکه طلا دریافت کردید!",
+                                            "+${formatNum(delta.coinBreakdown.totalCoins)} Gold Coins Earned!",
+                                        ),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = RoyalGoldTop,
+                                    )
+                                }
+                                val parts = buildList {
+                                    if (delta.coinBreakdown.outcomeCoins > 0) {
+                                        add(
+                                            tr(
+                                                "نتیجه: +${formatNum(delta.coinBreakdown.outcomeCoins)}",
+                                                "Outcome: +${formatNum(delta.coinBreakdown.outcomeCoins)}",
+                                            )
+                                        )
+                                    }
+                                    if (delta.coinBreakdown.scoreCoins > 0) {
+                                        add(
+                                            tr(
+                                                "امتیاز بازی: +${formatNum(delta.coinBreakdown.scoreCoins)}",
+                                                "Points: +${formatNum(delta.coinBreakdown.scoreCoins)}",
+                                            )
+                                        )
+                                    }
+                                    if (delta.coinBreakdown.achievementCoins > 0) {
+                                        add(
+                                            tr(
+                                                "اچیومنت و نشان‌ها: +${formatNum(delta.coinBreakdown.achievementCoins)}",
+                                                "Achievements: +${formatNum(delta.coinBreakdown.achievementCoins)}",
+                                            )
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = parts.joinToString("  •  "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White.copy(alpha = 0.9f),
+                                )
+                            }
+                        }
+                    }
+
+                    if (delta.newlyUnlockedAchievements.isNotEmpty()) {
+                        delta.newlyUnlockedAchievements.forEach { ach ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = EmeraldPlay.copy(alpha = 0.2f),
+                                border = BorderStroke(1.dp, EmeraldPlay.copy(alpha = 0.5f)),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.EmojiEvents,
+                                        contentDescription = null,
+                                        tint = RoyalGoldTop,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = tr(
+                                            "اچیومنت جدید: ${ach.titleFa} (+${formatNum(ach.coinReward)} سکه)",
+                                            "Achievement: ${ach.titleEn} (+${formatNum(ach.coinReward)} coins)",
                                         ),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,

@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.ai.AiTtsController
 import com.example.ai.GeminiWordFinderUiState
 import com.example.data.EnglishWordBank
 import com.example.data.VariantTextHelper
@@ -98,6 +99,7 @@ fun CheatSheetScreen(
     onAskGeminiWords: (targetLetter: String, scriptModeLabel: String, categoryFilter: Category?) -> Unit = { _, _, _ -> },
     onStreamGeminiTips: (targetLetter: String, scriptModeLabel: String, categoryFilter: Category?) -> Unit = { _, _, _ -> },
     onClearGeminiWords: () -> Unit = {},
+    ttsController: AiTtsController? = null,
     modifier: Modifier = Modifier,
 ) {
     var selectedLetter by rememberSaveable { mutableStateOf("ا") }
@@ -382,6 +384,7 @@ fun CheatSheetScreen(
                                 }
                             },
                             onClear = onClearGeminiWords,
+                            ttsController = ttsController,
                         )
                     }
                     item {
@@ -430,6 +433,7 @@ fun CheatSheetScreen(
                                 }
                             },
                             onClear = onClearGeminiWords,
+                            ttsController = ttsController,
                         )
                     }
                     items(

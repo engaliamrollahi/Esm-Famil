@@ -9,10 +9,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ai.GeminiAiRepository
 import com.example.ai.GeminiJudgeUiState
+import com.example.ai.GeminiTextAssistUiState
 import com.example.ai.GeminiWordFinderUiState
 import com.example.audio.SoundManager
 import com.example.data.CustomFontManager
 import com.example.data.DailyChallengeEngine
+import com.example.data.PlayerReportAnalyzer
 import com.example.data.ProfilePhotoHelper
 import com.example.data.RoundEvaluator
 import com.example.data.SettingsRepository
@@ -24,6 +26,9 @@ import com.example.model.AchievementProgress
 import com.example.model.AchievementTrackerState
 import com.example.model.AchievementsCatalog
 import com.example.model.ActiveRoundState
+import com.example.model.AiModelPreset
+import com.example.model.AiResponseStyle
+import com.example.model.AiThinkingPreset
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
 import com.example.model.AppFontPreset
@@ -36,6 +41,8 @@ import com.example.model.DailyChallengeSubmission
 import com.example.model.DailyChallengeUiState
 import com.example.model.DailyLeaderboardEntry
 import com.example.model.DiscoveredPeer
+import com.example.model.EconomyAndEnergyEngine
+import com.example.model.EnergyState
 import com.example.model.FontScalePreset
 import com.example.model.GameMode
 import com.example.model.GameSettings
@@ -57,6 +64,7 @@ import com.example.model.POPULAR_LETTERS
 import com.example.model.PersianTextHelper
 import com.example.model.PlayerAnalyticsState
 import com.example.model.PlayerAvatar
+import com.example.model.PlayerGender
 import com.example.model.REFEREE_AUTO
 import com.example.model.REFEREE_SELF
 import com.example.model.RoundResult
@@ -77,6 +85,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -103,6 +112,13 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
 
     val stats: StateFlow<AppStats> = repository.statsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppStats())
+
+    val energyState: StateFlow<EnergyState> = repository.energyStateFlow
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            EconomyAndEnergyEngine.normalizeEnergyForDate(EnergyState()),
+        )
 
     val analytics: StateFlow<PlayerAnalyticsState> = repository.analyticsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, PlayerAnalyticsState())
@@ -157,8 +173,39 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     private val _geminiJudgeState = MutableStateFlow<GeminiJudgeUiState>(GeminiJudgeUiState.Idle)
     val geminiJudgeState: StateFlow<GeminiJudgeUiState> = _geminiJudgeState.asStateFlow()
 
+    private val _geminiReportCoachState = MutableStateFlow<GeminiTextAssistUiState>(GeminiTextAssistUiState.Idle)
+    val geminiReportCoachState: StateFlow<GeminiTextAssistUiState> = _geminiReportCoachState.asStateFlow()
+
+    private val _geminiGuideState = MutableStateFlow<GeminiTextAssistUiState>(GeminiTextAssistUiState.Idle)
+    val geminiGuideState: StateFlow<GeminiTextAssistUiState> = _geminiGuideState.asStateFlow()
+
+    private val _geminiSettingsState = MutableStateFlow<GeminiTextAssistUiState>(GeminiTextAssistUiState.Idle)
+    val geminiSettingsState: StateFlow<GeminiTextAssistUiState> = _geminiSettingsState.asStateFlow()
+
+    private val _geminiSoloHelperState = MutableStateFlow<GeminiTextAssistUiState>(GeminiTextAssistUiState.Idle)
+    val geminiSoloHelperState: StateFlow<GeminiTextAssistUiState> = _geminiSoloHelperState.asStateFlow()
+
+    private val _aboutFeaturesAiState = MutableStateFlow<GeminiTextAssistUiState>(GeminiTextAssistUiState.Idle)
+    val aboutFeaturesAiState: StateFlow<GeminiTextAssistUiState> = _aboutFeaturesAiState.asStateFlow()
+
+    private val _aboutChangelogAiState = MutableStateFlow<GeminiTextAssistUiState>(GeminiTextAssistUiState.Idle)
+    val aboutChangelogAiState: StateFlow<GeminiTextAssistUiState> = _aboutChangelogAiState.asStateFlow()
+
+    private val _aboutPrivacyAiState = MutableStateFlow<GeminiTextAssistUiState>(GeminiTextAssistUiState.Idle)
+    val aboutPrivacyAiState: StateFlow<GeminiTextAssistUiState> = _aboutPrivacyAiState.asStateFlow()
+
+    private val _showTiredEnergyDialog = MutableStateFlow(false)
+    val showTiredEnergyDialog: StateFlow<Boolean> = _showTiredEnergyDialog.asStateFlow()
+
     private var geminiWordJob: Job? = null
     private var geminiJudgeJob: Job? = null
+    private var geminiReportCoachJob: Job? = null
+    private var geminiGuideJob: Job? = null
+    private var geminiSettingsJob: Job? = null
+    private var geminiSoloHelperJob: Job? = null
+    private var aboutFeaturesAiJob: Job? = null
+    private var aboutChangelogAiJob: Job? = null
+    private var aboutPrivacyAiJob: Job? = null
     private val _isSubmittingDailyScore = MutableStateFlow(false)
     private val _isDailyOfflineFallback = MutableStateFlow(false)
     private val _dailyLeaderboardError = MutableStateFlow<String?>(null)
@@ -344,6 +391,9 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                             displayName = p.displayName,
                             email = p.email,
                             photoUrl = p.photoUrl,
+                            gender = p.gender,
+                            birthDateJalali = p.birthDateJalali,
+                            ageYears = p.ageYears,
                         )
                     } else {
                         repository.updateGoogleAccount(
@@ -351,6 +401,9 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                             displayName = p.displayName,
                             email = p.email,
                             photoUrl = p.photoUrl,
+                            gender = p.gender,
+                            birthDateJalali = p.birthDateJalali,
+                            ageYears = p.ageYears,
                         )
                     }
                     _onlineLobbyState.update {
@@ -395,7 +448,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun applyGoogleProfileDetails() {
+    fun applyGoogleProfileDetails(activityContext: Context? = null) {
         soundManager.playTap()
         val current = stats.value
         val online = _onlineLobbyState.value
@@ -428,8 +481,8 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             syncOnlineRoomEntryIfJoined()
             _syncNotice.value = tr(
                 settings.value.language,
-                "نام و عکس حساب گوگل روی پروفایل اعمال شد.",
-                "Google name and photo applied to profile.",
+                "نام، عکس و مشخصات حساب گوگل روی پروفایل اعمال شد.",
+                "Google profile details applied.",
             )
         }
     }
@@ -1461,6 +1514,70 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setAiEnabled(enabled: Boolean) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(aiEnabled = enabled) }
+        }
+    }
+
+    fun setAiModelPreset(preset: AiModelPreset) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(aiModelPreset = preset) }
+        }
+    }
+
+    fun setAiThinkingPreset(preset: AiThinkingPreset) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(aiThinkingPreset = preset) }
+        }
+    }
+
+    fun setAiResponseStyle(style: AiResponseStyle) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(aiResponseStyle = style) }
+        }
+    }
+
+    fun setAiCreativity(creativity: Float) {
+        val clamped = creativity.coerceIn(0.2f, 1.2f)
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(aiCreativity = clamped) }
+        }
+    }
+
+    fun setAiAutoReadAloud(enabled: Boolean) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(aiAutoReadAloud = enabled) }
+        }
+    }
+
+    fun resetAiSettingsDefaults() {
+        soundManager.playTap()
+        val lang = settings.value.language
+        viewModelScope.launch {
+            repository.updateSettings { current ->
+                current.copy(
+                    aiEnabled = true,
+                    aiModelPreset = AiModelPreset.HYDROGEN_4,
+                    aiThinkingPreset = AiThinkingPreset.FAST,
+                    aiResponseStyle = AiResponseStyle.BALANCED,
+                    aiCreativity = 0.7f,
+                    aiAutoReadAloud = false,
+                )
+            }
+            _syncNotice.value = tr(
+                lang,
+                "تنظیمات هوش مصنوعی به حالت پیش‌فرض بازگشت.",
+                "Gemini AI settings restored to defaults.",
+            )
+        }
+    }
+
     fun resetCustomizationDefaults() {
         soundManager.playTap()
         val oldPath = settings.value.customFontPath
@@ -1472,7 +1589,15 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 }
             }
             repository.updateSettings { current ->
-                GameSettings(language = current.language)
+                GameSettings(
+                    language = current.language,
+                    aiEnabled = current.aiEnabled,
+                    aiModelPreset = current.aiModelPreset,
+                    aiThinkingPreset = current.aiThinkingPreset,
+                    aiResponseStyle = current.aiResponseStyle,
+                    aiCreativity = current.aiCreativity,
+                    aiAutoReadAloud = current.aiAutoReadAloud,
+                )
             }
             _syncNotice.value = tr(
                 lang,
@@ -1482,10 +1607,24 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun updateProfile(playerName: String, avatar: PlayerAvatar, clearDisplayPhoto: Boolean = false) {
+    fun updateProfile(
+        playerName: String,
+        avatar: PlayerAvatar,
+        clearDisplayPhoto: Boolean = false,
+        gender: PlayerGender? = null,
+        birthDateJalali: String? = null,
+        ageYears: Int? = null,
+    ) {
         soundManager.playTap()
         viewModelScope.launch {
-            repository.updateProfile(playerName, avatar, clearDisplayPhoto = clearDisplayPhoto)
+            repository.updateProfile(
+                playerName = playerName,
+                avatar = avatar,
+                clearDisplayPhoto = clearDisplayPhoto,
+                gender = gender,
+                birthDateJalali = birthDateJalali,
+                ageYears = ageYears,
+            )
             val latest = stats.value
             if (latest.isGoogleSignedIn) {
                 onlineRepository.syncUserProfile(
@@ -1501,6 +1640,27 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             }
             localSyncManager.refreshLocalProfileInRoster()
             syncOnlineRoomEntryIfJoined()
+        }
+    }
+
+    fun updateProfileDemographics(
+        gender: PlayerGender,
+        birthDateJalali: String,
+        ageYears: Int?,
+    ) {
+        soundManager.playTap()
+        val lang = settings.value.language
+        viewModelScope.launch {
+            repository.updateProfileDemographics(
+                gender = gender,
+                birthDateJalali = birthDateJalali,
+                ageYears = ageYears,
+            )
+            _syncNotice.value = tr(
+                lang,
+                "مشخصات جنسیت و تاریخ تولد شمسی در پروفایل ذخیره شد.",
+                "Gender, Solar Hijri birth date & age saved to profile.",
+            )
         }
     }
 
@@ -1563,11 +1723,15 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 )
                 return
             }
-            resetMatchBuffers(keepOnlineRoom = true)
-            activeMatchTotalRounds = totalRounds
-            val refereeId = online.selectedRefereeId
-            val refereeName = resolveRefereeName(refereeId, online.refereeName, room.orderedParticipants())
             viewModelScope.launch {
+                if (!repository.consumeEnergyForGame()) {
+                    _showTiredEnergyDialog.value = true
+                    return@launch
+                }
+                resetMatchBuffers(keepOnlineRoom = true)
+                activeMatchTotalRounds = totalRounds
+                val refereeId = online.selectedRefereeId
+                val refereeName = resolveRefereeName(refereeId, online.refereeName, room.orderedParticipants())
                 val res = onlineRepository.startOnlineRound(
                     roomCode = room.roomCode,
                     roundNumber = 1,
@@ -1606,17 +1770,21 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 return
             }
 
-            resetMatchBuffers()
-            activeMatchTotalRounds = totalRounds
-            localSyncManager.stopAcceptingPeers()
-            val roster = lobby.participants.map {
-                it.copy(totalScore = 0, lastRoundScore = 0, hasSubmittedRound = false)
-            }
-            val refereeId = lobby.selectedRefereeId
-            val refereeName = resolveRefereeName(refereeId, "", roster)
-            val opponent = roster.firstOrNull { !it.isHost }?.name ?: (lobby.opponentName ?: "حریف شبکه محلی")
-
             viewModelScope.launch {
+                if (!repository.consumeEnergyForGame()) {
+                    _showTiredEnergyDialog.value = true
+                    return@launch
+                }
+                resetMatchBuffers()
+                activeMatchTotalRounds = totalRounds
+                localSyncManager.stopAcceptingPeers()
+                val roster = lobby.participants.map {
+                    it.copy(totalScore = 0, lastRoundScore = 0, hasSubmittedRound = false)
+                }
+                val refereeId = lobby.selectedRefereeId
+                val refereeName = resolveRefereeName(refereeId, "", roster)
+                val opponent = roster.firstOrNull { !it.isHost }?.name ?: (lobby.opponentName ?: "حریف شبکه محلی")
+
                 val sent = localSyncManager.sendMessage(
                     SyncMessage.RoundStart(
                         roundNumber = 1,
@@ -1660,66 +1828,101 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
 
         // AI Solo Mode
-        resetMatchBuffers()
-        activeMatchTotalRounds = totalRounds
-        val soloRefChoice = currentSettings.soloRefereeChoice
-        val refName = if (soloRefChoice == REFEREE_SELF) {
-            stats.value.playerName
-        } else {
-            tr(currentSettings.language, "داور هوشمند", "Auto Referee")
+        viewModelScope.launch {
+            if (!repository.consumeEnergyForGame()) {
+                _showTiredEnergyDialog.value = true
+                return@launch
+            }
+            resetMatchBuffers()
+            activeMatchTotalRounds = totalRounds
+            val soloRefChoice = currentSettings.soloRefereeChoice
+            val refName = if (soloRefChoice == REFEREE_SELF) {
+                stats.value.playerName
+            } else {
+                tr(currentSettings.language, "داور هوشمند", "Auto Referee")
+            }
+            startRound(
+                roundNumber = 1,
+                totalRounds = totalRounds,
+                letter = firstLetter,
+                durationSeconds = effectiveDuration,
+                usedLetters = initialUsed,
+                gameMode = GameMode.AI,
+                opponentName = "حریف هوشمند",
+                isHost = true,
+                secondaryTargetLetter = secondLetter,
+                gameVariant = variant,
+                selectedRefereeId = soloRefChoice,
+                refereeName = refName,
+                localPlayerId = "local",
+            )
         }
-        startRound(
-            roundNumber = 1,
-            totalRounds = totalRounds,
-            letter = firstLetter,
-            durationSeconds = effectiveDuration,
-            usedLetters = initialUsed,
-            gameMode = GameMode.AI,
-            opponentName = "حریف هوشمند",
-            isHost = true,
-            secondaryTargetLetter = secondLetter,
-            gameVariant = variant,
-            selectedRefereeId = soloRefChoice,
-            refereeName = refName,
-            localPlayerId = "local",
-        )
     }
 
     // --- Daily Challenge, Global Leaderboard & Offline-First Sync ---
 
     fun startDailyChallenge() {
         soundManager.playTap()
-        val todayKey = DailyChallengeEngine.todayUtcDateKey()
-        val spec = DailyChallengeEngine.generateForDate(todayKey)
-        resetMatchBuffers()
-        activeMatchTotalRounds = 1
-        _selectedGameMode.value = GameMode.AI
+        viewModelScope.launch {
+            if (!repository.consumeEnergyForGame()) {
+                _showTiredEnergyDialog.value = true
+                return@launch
+            }
+            val todayKey = DailyChallengeEngine.todayUtcDateKey()
+            val spec = DailyChallengeEngine.generateForDate(todayKey)
+            resetMatchBuffers()
+            activeMatchTotalRounds = 1
+            _selectedGameMode.value = GameMode.AI
 
-        val currentSettings = settings.value
-        val soloRefChoice = currentSettings.soloRefereeChoice
-        val refName = if (soloRefChoice == REFEREE_SELF) {
-            stats.value.playerName
-        } else {
-            tr(currentSettings.language, "داور هوشمند", "Auto Referee")
+            val currentSettings = settings.value
+            val soloRefChoice = currentSettings.soloRefereeChoice
+            val refName = if (soloRefChoice == REFEREE_SELF) {
+                stats.value.playerName
+            } else {
+                tr(currentSettings.language, "داور هوشمند", "Auto Referee")
+            }
+            startRound(
+                roundNumber = 1,
+                totalRounds = 1,
+                letter = spec.targetLetter,
+                durationSeconds = spec.timerSeconds,
+                usedLetters = listOf(spec.targetLetter),
+                gameMode = GameMode.AI,
+                opponentName = "حریف هوشمند",
+                isHost = true,
+                secondaryTargetLetter = null,
+                gameVariant = GameVariant.CLASSIC,
+                selectedRefereeId = soloRefChoice,
+                refereeName = refName,
+                localPlayerId = "local",
+                activeCategories = spec.categories,
+                isDailyChallenge = true,
+                dailyDateKey = spec.dateKey,
+            )
         }
-        startRound(
-            roundNumber = 1,
-            totalRounds = 1,
-            letter = spec.targetLetter,
-            durationSeconds = spec.timerSeconds,
-            usedLetters = listOf(spec.targetLetter),
-            gameMode = GameMode.AI,
-            opponentName = "حریف هوشمند",
-            isHost = true,
-            secondaryTargetLetter = null,
-            gameVariant = GameVariant.CLASSIC,
-            selectedRefereeId = soloRefChoice,
-            refereeName = refName,
-            localPlayerId = "local",
-            activeCategories = spec.categories,
-            isDailyChallenge = true,
-            dailyDateKey = spec.dateKey,
-        )
+    }
+
+    fun openTiredEnergyDialog() {
+        soundManager.playTap()
+        _showTiredEnergyDialog.value = true
+    }
+
+    fun dismissTiredEnergyDialog() {
+        _showTiredEnergyDialog.value = false
+    }
+
+    fun refillEnergyWithDrink() {
+        soundManager.playVictoryChime()
+        _showTiredEnergyDialog.value = false
+        val lang = settings.value.language
+        viewModelScope.launch {
+            repository.refillDailyEnergy()
+            _syncNotice.value = tr(
+                lang,
+                "نوار انرژی با نوشابه انرژی‌زا کامل پر شد (۱۰/۱۰)!",
+                "Energy bar fully refilled with an Energy Drink (10/10)!",
+            )
+        }
     }
 
     fun refreshDailyLeaderboard(showLoading: Boolean = true) {
@@ -2082,7 +2285,9 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         timerJob?.cancel()
         draftSaveJob?.cancel()
         geminiJudgeJob?.cancel()
+        geminiSoloHelperJob?.cancel()
         _geminiJudgeState.value = GeminiJudgeUiState.Idle
+        _geminiSoloHelperState.value = GeminiTextAssistUiState.Idle
         pendingLocalRound = null
         localSyncManager.setWaitingForOpponentAnswers(false)
 
@@ -2822,7 +3027,17 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     difficulty = currentDiff,
                     gameMode = mode,
                 )
-                announceUnlockedAchievements(newlyUnlocked)
+                val existingIds = delta.newlyUnlockedAchievements.mapTo(HashSet()) { it.id }
+                val extraAchievements = newlyUnlocked.filter { it.id !in existingIds }
+                val extraAchCoins = extraAchievements.sumOf { it.coinReward }
+                val mergedDelta = delta.copy(
+                    coinBreakdown = delta.coinBreakdown.copy(
+                        achievementCoins = delta.coinBreakdown.achievementCoins + extraAchCoins,
+                    ),
+                    newlyUnlockedAchievements = delta.newlyUnlockedAchievements + extraAchievements,
+                )
+                val allNewlyUnlocked = mergedDelta.newlyUnlockedAchievements
+                announceUnlockedAchievements(allNewlyUnlocked)
                 val updatedStats = stats.value
                 if (updatedStats.isGoogleSignedIn) {
                     onlineRepository.syncUserProfile(
@@ -2837,7 +3052,14 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     )
                 }
                 _matchSummary.update { current ->
-                    current?.copy(progressionDelta = delta)
+                    current?.copy(progressionDelta = mergedDelta)
+                }
+                val normalizedEnergy = EconomyAndEnergyEngine.normalizeEnergyForDate(energyState.value)
+                if (normalizedEnergy.isExhausted) {
+                    delay(850L)
+                    if (_matchSummary.value != null && energyState.value.isExhausted) {
+                        _showTiredEnergyDialog.value = true
+                    }
                 }
             }
         }
@@ -2855,17 +3077,18 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         soundManager.playAchievementUnlock()
         val lang = settings.value.language
         val firstTitle = tr(lang, newlyUnlocked.first().titleFa, newlyUnlocked.first().titleEn)
+        val totalAchCoins = newlyUnlocked.sumOf { it.coinReward }
         _syncNotice.value = if (newlyUnlocked.size == 1) {
             tr(
                 lang,
-                "اچیومنت جدید باز شد: $firstTitle",
-                "Achievement Unlocked: $firstTitle",
+                "اچیومنت جدید باز شد: $firstTitle (+$totalAchCoins سکه)",
+                "Achievement Unlocked: $firstTitle (+$totalAchCoins coins)",
             )
         } else {
             tr(
                 lang,
-                "${newlyUnlocked.size} اچیومنت جدید باز شد ($firstTitle و...)",
-                "${newlyUnlocked.size} Achievements Unlocked ($firstTitle & more)",
+                "${newlyUnlocked.size} اچیومنت جدید باز شد (+$totalAchCoins سکه)",
+                "${newlyUnlocked.size} Achievements Unlocked (+$totalAchCoins coins)",
             )
         }
     }
@@ -2885,7 +3108,9 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         localGraceJob?.cancel()
         onlineGraceJob?.cancel()
         geminiJudgeJob?.cancel()
+        geminiSoloHelperJob?.cancel()
         _geminiJudgeState.value = GeminiJudgeUiState.Idle
+        _geminiSoloHelperState.value = GeminiTextAssistUiState.Idle
         pendingLocalRound = null
         pendingLocalSubmissionsByRound.clear()
         localSyncManager.setWaitingForOpponentAnswers(false)
@@ -2917,7 +3142,18 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     ) {
         soundManager.playTap()
         geminiWordJob?.cancel()
-        val lang = settings.value.language
+        val currentSettings = settings.value
+        val lang = currentSettings.language
+        if (!currentSettings.aiEnabled) {
+            _geminiWordFinderState.value = GeminiWordFinderUiState.Error(
+                tr(
+                    lang,
+                    "هوش مصنوعی در تنظیمات خاموش است. از «تنظیمات ← هوش مصنوعی» آن را روشن کنید.",
+                    "Gemini AI is disabled in Settings. Enable it under Settings → Gemini AI.",
+                )
+            )
+            return
+        }
         geminiWordJob = viewModelScope.launch {
             _geminiWordFinderState.value = GeminiWordFinderUiState.Loading
             val res = geminiRepository.suggestWords(
@@ -2925,6 +3161,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 scriptModeLabel = scriptModeLabel,
                 categoryFilter = categoryFilter,
                 language = lang,
+                aiSettings = currentSettings,
             )
             _geminiWordFinderState.value = res.fold(
                 onSuccess = { it },
@@ -2948,7 +3185,18 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     ) {
         soundManager.playTap()
         geminiWordJob?.cancel()
-        val lang = settings.value.language
+        val currentSettings = settings.value
+        val lang = currentSettings.language
+        if (!currentSettings.aiEnabled) {
+            _geminiWordFinderState.value = GeminiWordFinderUiState.Error(
+                tr(
+                    lang,
+                    "هوش مصنوعی در تنظیمات خاموش است. از «تنظیمات ← هوش مصنوعی» آن را روشن کنید.",
+                    "Gemini AI is disabled in Settings. Enable it under Settings → Gemini AI.",
+                )
+            )
+            return
+        }
         geminiWordJob = viewModelScope.launch {
             _geminiWordFinderState.value = GeminiWordFinderUiState.Loading
             try {
@@ -2957,6 +3205,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     scriptModeLabel = scriptModeLabel,
                     categoryFilter = categoryFilter,
                     language = lang,
+                    aiSettings = currentSettings,
                 ).collect { partialText ->
                     _geminiWordFinderState.value = GeminiWordFinderUiState.Streaming(partialText)
                 }
@@ -2964,8 +3213,8 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 _geminiWordFinderState.value = GeminiWordFinderUiState.Error(
                     tr(
                         lang,
-                        "زمان ارتباط با Gemini تمام شد. دوباره تلاش کنید.",
-                        "Gemini request timed out. Please try again.",
+                        "زمان ارتباط با Gemini تمام شد. وضعیت VPN را بررسی کرده و دوباره تلاش کنید.",
+                        "Gemini request timed out. Check your VPN or connection and try again.",
                     )
                 )
             } catch (e: CancellationException) {
@@ -2991,7 +3240,18 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         val currentResult = _currentRoundResult.value ?: return
         soundManager.playTap()
         geminiJudgeJob?.cancel()
-        val lang = settings.value.language
+        val currentSettings = settings.value
+        val lang = currentSettings.language
+        if (!currentSettings.aiEnabled) {
+            _geminiJudgeState.value = GeminiJudgeUiState.Error(
+                tr(
+                    lang,
+                    "هوش مصنوعی در تنظیمات خاموش است. از «تنظیمات ← هوش مصنوعی» آن را روشن کنید.",
+                    "Gemini AI is disabled in Settings. Enable it under Settings → Gemini AI.",
+                )
+            )
+            return
+        }
         geminiJudgeJob = viewModelScope.launch {
             _geminiJudgeState.value = GeminiJudgeUiState.Loading
             val res = geminiRepository.judgeRoundAnswers(
@@ -3001,6 +3261,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 gameVariant = currentResult.gameVariant,
                 evaluations = currentResult.evaluations,
                 language = lang,
+                aiSettings = currentSettings,
             )
             _geminiJudgeState.value = res.fold(
                 onSuccess = { it },
@@ -3090,11 +3351,287 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun analyzeReportCardWithGemini() {
+        soundManager.playTap()
+        val currentStats = stats.value
+        val currentAnalytics = analytics.value
+        val currentSettings = settings.value
+        val lang = currentSettings.language
+        val report = PlayerReportAnalyzer.analyze(currentStats, currentAnalytics)
+        launchGeminiTextAssist(
+            previousJob = geminiReportCoachJob,
+            assignJob = { geminiReportCoachJob = it },
+            stateFlow = _geminiReportCoachState,
+            flowProvider = {
+                geminiRepository.streamReportCardCoach(
+                    stats = currentStats,
+                    analytics = currentAnalytics,
+                    report = report,
+                    language = lang,
+                    aiSettings = currentSettings,
+                )
+            },
+        )
+    }
+
+    fun clearGeminiReportCoach() {
+        geminiReportCoachJob?.cancel()
+        _geminiReportCoachState.value = GeminiTextAssistUiState.Idle
+    }
+
+    fun askGeminiGuide(question: String) {
+        soundManager.playTap()
+        val currentSettings = settings.value
+        val lang = currentSettings.language
+        val currentStats = stats.value
+        launchGeminiTextAssist(
+            previousJob = geminiGuideJob,
+            assignJob = { geminiGuideJob = it },
+            stateFlow = _geminiGuideState,
+            flowProvider = {
+                geminiRepository.streamGuideAssistant(
+                    question = question,
+                    language = lang,
+                    stats = currentStats,
+                    aiSettings = currentSettings,
+                )
+            },
+        )
+    }
+
+    fun clearGeminiGuide() {
+        geminiGuideJob?.cancel()
+        _geminiGuideState.value = GeminiTextAssistUiState.Idle
+    }
+
+    fun askGeminiSettingsAdvisor(question: String) {
+        soundManager.playTap()
+        val currentSettings = settings.value
+        val currentStats = stats.value
+        val lang = currentSettings.language
+        launchGeminiTextAssist(
+            previousJob = geminiSettingsJob,
+            assignJob = { geminiSettingsJob = it },
+            stateFlow = _geminiSettingsState,
+            flowProvider = {
+                geminiRepository.streamSettingsAdvisor(
+                    settings = currentSettings,
+                    stats = currentStats,
+                    question = question,
+                    language = lang,
+                )
+            },
+        )
+    }
+
+    fun clearGeminiSettingsAdvisor() {
+        geminiSettingsJob?.cancel()
+        _geminiSettingsState.value = GeminiTextAssistUiState.Idle
+    }
+
+    fun askGeminiSoloHelper() {
+        val round = _activeRound.value ?: return
+        if (round.gameMode != GameMode.AI) return
+        soundManager.playTap()
+        val currentSettings = settings.value
+        val lang = currentSettings.language
+        val emptyCats = round.activeCategories.filter { round.answers[it].isNullOrBlank() }
+        launchGeminiTextAssist(
+            previousJob = geminiSoloHelperJob,
+            assignJob = { geminiSoloHelperJob = it },
+            stateFlow = _geminiSoloHelperState,
+            flowProvider = {
+                geminiRepository.streamSoloRoundHelper(
+                    targetLetter = round.targetLetter,
+                    secondaryTargetLetter = round.secondaryTargetLetter,
+                    gameVariant = round.gameVariant,
+                    emptyCategories = emptyCats,
+                    language = lang,
+                    aiSettings = currentSettings,
+                )
+            },
+        )
+    }
+
+    fun clearGeminiSoloHelper() {
+        geminiSoloHelperJob?.cancel()
+        _geminiSoloHelperState.value = GeminiTextAssistUiState.Idle
+    }
+
+    fun summarizeAboutFeaturesWithGemini() {
+        soundManager.playTap()
+        val currentSettings = settings.value
+        val lang = currentSettings.language
+        val currentStats = stats.value
+        launchGeminiTextAssist(
+            previousJob = aboutFeaturesAiJob,
+            assignJob = { aboutFeaturesAiJob = it },
+            stateFlow = _aboutFeaturesAiState,
+            flowProvider = {
+                geminiRepository.streamAboutFeaturesSummary(
+                    language = lang,
+                    stats = currentStats,
+                    aiSettings = currentSettings,
+                )
+            },
+        )
+    }
+
+    fun clearAboutFeaturesAi() {
+        aboutFeaturesAiJob?.cancel()
+        _aboutFeaturesAiState.value = GeminiTextAssistUiState.Idle
+    }
+
+    fun summarizeAboutChangelogWithGemini() {
+        soundManager.playTap()
+        val currentSettings = settings.value
+        val lang = currentSettings.language
+        val currentStats = stats.value
+        launchGeminiTextAssist(
+            previousJob = aboutChangelogAiJob,
+            assignJob = { aboutChangelogAiJob = it },
+            stateFlow = _aboutChangelogAiState,
+            flowProvider = {
+                geminiRepository.streamAboutChangelogSummary(
+                    language = lang,
+                    stats = currentStats,
+                    aiSettings = currentSettings,
+                )
+            },
+        )
+    }
+
+    fun predictNextVersionWithGemini() {
+        soundManager.playTap()
+        val currentSettings = settings.value
+        val lang = currentSettings.language
+        val currentStats = stats.value
+        launchGeminiTextAssist(
+            previousJob = aboutChangelogAiJob,
+            assignJob = { aboutChangelogAiJob = it },
+            stateFlow = _aboutChangelogAiState,
+            flowProvider = {
+                geminiRepository.streamAboutNextVersionPrediction(
+                    language = lang,
+                    stats = currentStats,
+                    aiSettings = currentSettings,
+                )
+            },
+        )
+    }
+
+    fun clearAboutChangelogAi() {
+        aboutChangelogAiJob?.cancel()
+        _aboutChangelogAiState.value = GeminiTextAssistUiState.Idle
+    }
+
+    fun summarizeAboutPrivacyWithGemini() {
+        soundManager.playTap()
+        val currentSettings = settings.value
+        val lang = currentSettings.language
+        val currentStats = stats.value
+        launchGeminiTextAssist(
+            previousJob = aboutPrivacyAiJob,
+            assignJob = { aboutPrivacyAiJob = it },
+            stateFlow = _aboutPrivacyAiState,
+            flowProvider = {
+                geminiRepository.streamAboutPrivacySummary(
+                    language = lang,
+                    stats = currentStats,
+                    aiSettings = currentSettings,
+                )
+            },
+        )
+    }
+
+    fun clearAboutPrivacyAi() {
+        aboutPrivacyAiJob?.cancel()
+        _aboutPrivacyAiState.value = GeminiTextAssistUiState.Idle
+    }
+
+    fun recordHintOrCheatUsage(
+        isCheat: Boolean,
+        targetLetter: String,
+        secondaryLetter: String? = null,
+    ) {
+        viewModelScope.launch {
+            repository.recordAssistUsage(
+                isCheat = isCheat,
+                targetLetter = targetLetter,
+                secondaryLetter = secondaryLetter,
+            )
+        }
+    }
+
+    private fun launchGeminiTextAssist(
+        previousJob: Job?,
+        assignJob: (Job) -> Unit,
+        stateFlow: MutableStateFlow<GeminiTextAssistUiState>,
+        flowProvider: () -> Flow<String>,
+    ) {
+        previousJob?.cancel()
+        val currentSettings = settings.value
+        val lang = currentSettings.language
+        if (!currentSettings.aiEnabled) {
+            stateFlow.value = GeminiTextAssistUiState.Error(
+                tr(
+                    lang,
+                    "هوش مصنوعی در تنظیمات خاموش است. از بخش «تنظیمات ← هوش مصنوعی» آن را روشن کنید.",
+                    "Gemini AI is turned off in Settings. Enable it under Settings → Gemini AI.",
+                )
+            )
+            return
+        }
+        val job = viewModelScope.launch {
+            stateFlow.value = GeminiTextAssistUiState.Loading
+            var latestText = ""
+            try {
+                flowProvider().collect { partial ->
+                    latestText = partial
+                    stateFlow.value = GeminiTextAssistUiState.Streaming(partial)
+                }
+                if (latestText.isNotBlank()) {
+                    stateFlow.value = GeminiTextAssistUiState.Success(latestText)
+                } else {
+                    stateFlow.value = GeminiTextAssistUiState.Error(
+                        tr(lang, "پاسخی از Gemini دریافت نشد.", "No response returned by Gemini.")
+                    )
+                }
+            } catch (e: TimeoutCancellationException) {
+                stateFlow.value = GeminiTextAssistUiState.Error(
+                    tr(
+                        lang,
+                        "زمان ارتباط با Gemini تمام شد. وضعیت VPN را بررسی کرده و دوباره تلاش کنید.",
+                        "Gemini request timed out. Check your VPN or connection and try again.",
+                    )
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                stateFlow.value = GeminiTextAssistUiState.Error(
+                    e.localizedMessage ?: tr(
+                        lang,
+                        "خطا در برقراری ارتباط با Gemini.",
+                        "Failed to reach Gemini.",
+                    )
+                )
+            }
+        }
+        assignJob(job)
+    }
+
     override fun onCleared() {
         super.onCleared()
         timerJob?.cancel()
         geminiWordJob?.cancel()
         geminiJudgeJob?.cancel()
+        geminiReportCoachJob?.cancel()
+        geminiGuideJob?.cancel()
+        geminiSettingsJob?.cancel()
+        geminiSoloHelperJob?.cancel()
+        aboutFeaturesAiJob?.cancel()
+        aboutChangelogAiJob?.cancel()
+        aboutPrivacyAiJob?.cancel()
         localGraceJob?.cancel()
         onlineGraceJob?.cancel()
         onlineObserverJob?.cancel()

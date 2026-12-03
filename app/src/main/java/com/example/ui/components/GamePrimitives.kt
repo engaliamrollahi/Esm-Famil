@@ -38,10 +38,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -68,15 +74,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.VariantTextHelper
 import com.example.model.AppLanguage
+import com.example.model.EconomyAndEnergyEngine
+import com.example.model.EnergyState
 import com.example.model.GameVariant
 import com.example.model.PERSIAN_ALPHABET
 import com.example.model.PlayerAvatar
+import com.example.model.PlayerGender
 import com.example.ui.localization.badge
 import com.example.ui.localization.formatClockText
 import com.example.ui.localization.formatNum
@@ -97,6 +107,8 @@ import com.example.ui.theme.RoyalGoldTop
 import com.example.ui.theme.RoyalNavy
 import com.example.ui.theme.RoyalNavyDark
 import com.example.ui.theme.SaffronGold
+import com.example.ui.theme.ScoreTenGreen
+import com.example.ui.theme.ScoreZeroRed
 import com.example.ui.theme.TerracottaRose
 import kotlinx.coroutines.delay
 
@@ -356,14 +368,18 @@ fun RoyalHudTopBar(
     winStreak: Int,
     onOpenProfile: () -> Unit,
     onOpenAchievements: () -> Unit,
+    coins: Int = 0,
+    energyRemaining: Int = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+    energyMax: Int = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+    onEnergyClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val crownScaleAnim = remember { Animatable(1f) }
-    LaunchedEffect(level, winStreak) {
-        crownScaleAnim.snapTo(0.88f)
+    LaunchedEffect(level, winStreak, coins, energyRemaining) {
+        crownScaleAnim.snapTo(0.92f)
         crownScaleAnim.animateTo(
-            targetValue = 1.12f,
-            animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+            targetValue = 1.08f,
+            animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
         )
         crownScaleAnim.animateTo(
             targetValue = 1f,
@@ -374,44 +390,96 @@ fun RoyalHudTopBar(
         )
     }
 
-    Row(
+    val safeMax = energyMax.coerceAtLeast(1)
+    val safeEnergy = energyRemaining.coerceIn(0, safeMax)
+    val coffeeAccent = if (safeEnergy <= 0) ScoreZeroRed else Color(0xFF8D5524)
+
+    Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        HudResourcePill(
-            icon = Icons.Rounded.WorkspacePremium,
-            iconTint = RoyalGold,
-            iconScaleProvider = { crownScaleAnim.value },
-            label = tr("سطح ${formatNum(level)}", "Lv.${formatNum(level)}"),
-            containerColor = RoyalNavy,
-            contentColor = Color.White,
-            borderColor = RoyalGold.copy(alpha = 0.7f),
-            onClick = onOpenProfile,
-            modifier = Modifier.weight(1f),
-        )
-        HudResourcePill(
-            icon = Icons.Rounded.Star,
-            iconTint = RoyalGoldTop,
-            iconScaleProvider = { 1f },
-            label = formatNum(careerScore),
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            borderColor = RoyalGold.copy(alpha = 0.55f),
-            onClick = onOpenAchievements,
-            modifier = Modifier.weight(1f),
-        )
-        HudResourcePill(
-            icon = Icons.Rounded.LocalFireDepartment,
-            iconTint = if (winStreak > 0) TerracottaRose else MaterialTheme.colorScheme.onSurfaceVariant,
-            iconScaleProvider = { if (winStreak > 0) crownScaleAnim.value else 1f },
-            label = tr("${formatNum(winStreak)} برد", "${formatNum(winStreak)} streak"),
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            borderColor = TerracottaRose.copy(alpha = if (winStreak > 0) 0.55f else 0.3f),
-            onClick = onOpenProfile,
-            modifier = Modifier.weight(1f),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HudResourcePill(
+                icon = Icons.Rounded.WorkspacePremium,
+                iconTint = RoyalGold,
+                iconScaleProvider = { crownScaleAnim.value },
+                label = tr("سطح ${formatNum(level)}", "Lv.${formatNum(level)}"),
+                containerColor = RoyalNavy,
+                contentColor = Color.White,
+                borderColor = RoyalGold.copy(alpha = 0.7f),
+                onClick = onOpenProfile,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("hud_level_pill"),
+            )
+            HudResourcePill(
+                icon = Icons.Rounded.MonetizationOn,
+                iconTint = RoyalGoldTop,
+                iconScaleProvider = { crownScaleAnim.value },
+                label = tr("${formatNum(coins)} سکه", "${formatNum(coins)}"),
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                borderColor = RoyalGold.copy(alpha = 0.7f),
+                onClick = onOpenAchievements,
+                modifier = Modifier
+                    .weight(1.1f)
+                    .testTag("hud_coins_pill"),
+            )
+            HudResourcePill(
+                icon = Icons.Rounded.LocalCafe,
+                iconTint = coffeeAccent,
+                iconScaleProvider = { 1f },
+                label = "${formatNum(safeEnergy)}/${formatNum(safeMax)}",
+                containerColor = if (safeEnergy <= 0) {
+                    ScoreZeroRed.copy(alpha = 0.12f)
+                } else {
+                    MaterialTheme.colorScheme.surface
+                },
+                contentColor = if (safeEnergy <= 0) ScoreZeroRed else MaterialTheme.colorScheme.onSurface,
+                borderColor = coffeeAccent.copy(alpha = 0.65f),
+                onClick = onEnergyClick,
+                modifier = Modifier
+                    .weight(0.9f)
+                    .testTag("hud_coffee_energy_pill"),
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HudResourcePill(
+                icon = Icons.Rounded.Star,
+                iconTint = RoyalGoldTop,
+                iconScaleProvider = { 1f },
+                label = tr("${formatNum(careerScore)} امتیاز کلی", "${formatNum(careerScore)} pts"),
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                borderColor = RoyalGold.copy(alpha = 0.55f),
+                onClick = onOpenAchievements,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("hud_career_pill"),
+            )
+            HudResourcePill(
+                icon = Icons.Rounded.LocalFireDepartment,
+                iconTint = if (winStreak > 0) TerracottaRose else MaterialTheme.colorScheme.onSurfaceVariant,
+                iconScaleProvider = { if (winStreak > 0) crownScaleAnim.value else 1f },
+                label = tr("${formatNum(winStreak)} برد پیاپی", "${formatNum(winStreak)} streak"),
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                borderColor = TerracottaRose.copy(alpha = if (winStreak > 0) 0.55f else 0.3f),
+                onClick = onOpenProfile,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("hud_streak_pill"),
+            )
+        }
     }
 }
 
@@ -977,4 +1045,244 @@ fun SectionCrownHeader(
             color = MaterialTheme.colorScheme.primary,
         )
     }
+}
+
+@Composable
+fun DailyCoffeeEnergyBarCard(
+    energyState: EnergyState,
+    onOpenTiredDialog: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val max = energyState.maxEnergy.coerceAtLeast(1)
+    val current = energyState.clampedEnergy
+    val exhausted = current <= 0
+    val coffeeBrown = Color(0xFF6F4E37)
+    val accentColor = when {
+        exhausted -> ScoreZeroRed
+        current <= 3 -> TerracottaRose
+        else -> coffeeBrown
+    }
+
+    Game3DSurfaceCard(
+        borderColor = accentColor.copy(alpha = 0.55f),
+        lipColor = accentColor.copy(alpha = 0.25f),
+        contentPadding = 12.dp,
+        modifier = modifier.testTag("daily_coffee_energy_card"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = accentColor.copy(alpha = 0.14f),
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.LocalCafe,
+                            contentDescription = tr("انرژی روزانه قهوه", "Daily Coffee Energy"),
+                            tint = accentColor,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Column {
+                    Text(
+                        text = tr("انرژی روزانه بازی (فنجان قهوه)", "Daily Coffee Energy"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = if (exhausted) {
+                            tr(
+                                "انرژی امروز تمام شده — استراحت یا نوشابه انرژی‌زا!",
+                                "Out of energy today — Rest or grab an Energy Drink!",
+                            )
+                        } else {
+                            tr(
+                                "${formatNum(current)} بازی از سهمیه ${formatNum(max)} بازی امروز باقی مانده",
+                                "${formatNum(current)} of ${formatNum(max)} daily matches remaining",
+                            )
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (exhausted) ScoreZeroRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Surface(
+                onClick = onOpenTiredDialog,
+                shape = RoundedCornerShape(999.dp),
+                color = accentColor.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("coffee_energy_badge_button"),
+            ) {
+                Text(
+                    text = "${formatNum(current)} / ${formatNum(max)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accentColor,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("coffee_energy_segments_row"),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            for (idx in 0 until max) {
+                val active = idx < current
+                val segColor = when {
+                    !active -> MaterialTheme.colorScheme.surfaceVariant
+                    current <= 2 -> TerracottaRose
+                    current <= 5 -> RoyalGold
+                    else -> EmeraldPlay
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(9.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(segColor),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun TiredEnergyDialog(
+    playerName: String = "",
+    playerGender: PlayerGender = PlayerGender.UNSPECIFIED,
+    onRestAndCloseApp: () -> Unit,
+    onDrinkEnergyRefill: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val cleanName = playerName.trim().takeIf {
+        it.isNotBlank() && it != "بازیکن" && !it.equals("Player", ignoreCase = true)
+    }
+    val addressedTitleFa = when (playerGender) {
+        PlayerGender.MALE -> if (cleanName != null) "جناب $cleanName عزیز، خیلی خسته شدی یکم استراحت کن" else "آقا، خیلی خسته شدی یکم استراحت کن"
+        PlayerGender.FEMALE -> if (cleanName != null) "بانو $cleanName عزیز، خیلی خسته شدی یکم استراحت کن" else "بانوی گرامی، خیلی خسته شدی یکم استراحت کن"
+        PlayerGender.UNSPECIFIED -> if (cleanName != null) "$cleanName عزیز، خیلی خسته شدی یکم استراحت کن" else "خیلی خسته شدی یکم استراحت کن"
+    }
+    val addressedTitleEn = when (playerGender) {
+        PlayerGender.MALE -> if (cleanName != null) "Mr. $cleanName, you're exhausted! Take a rest" else "Sir, you're exhausted! Take a little rest"
+        PlayerGender.FEMALE -> if (cleanName != null) "Ms. $cleanName, you're exhausted! Take a rest" else "Ma'am, you're exhausted! Take a little rest"
+        PlayerGender.UNSPECIFIED -> if (cleanName != null) "$cleanName, you're exhausted! Take a little rest" else "You're exhausted! Take a little rest"
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Surface(
+                shape = CircleShape,
+                color = Color(0xFF6F4E37).copy(alpha = 0.16f),
+                modifier = Modifier.size(62.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.LocalCafe,
+                        contentDescription = tr("انرژی تمام شد", "Energy depleted"),
+                        tint = Color(0xFF6F4E37),
+                        modifier = Modifier.size(34.dp),
+                    )
+                }
+            }
+        },
+        title = {
+            Text(
+                text = tr(addressedTitleFa, addressedTitleEn),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("tired_energy_dialog_title"),
+            )
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = tr(
+                        "امروز تمام ۱۰ انرژی بازی خودت را مصرف کردی! می‌توانی برای استراحت از برنامه خارج شوی یا با نوشابه انرژی‌زا دوباره هر ۱۰ نوار انرژی را پر کنی.",
+                        "You've played all 10 energy games for today! Take a break and exit, or recharge all 10 energy bars with an Energy Drink.",
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Button(
+                        onClick = onDrinkEnergyRefill,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF2E7D32),
+                            contentColor = Color.White,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .testTag("energy_drink_refill_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Bolt,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = tr("نوشابه انرژی زا خوردم", "I Drank an Energy Drink"),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+
+                    Button(
+                        onClick = onRestAndCloseApp,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFC62828),
+                            contentColor = Color.White,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .testTag("energy_rest_close_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.LocalCafe,
+                            contentDescription = null,
+                            modifier = Modifier.size(19.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = tr("بریم استراحت", "Let's Rest"),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+    )
 }

@@ -246,6 +246,132 @@ enum class AppCornerStyle(
     PILL_SOFT("pill_soft", "نرم و گرد", "Soft Pill"),
 }
 
+enum class AiModelPreset(
+    val id: String,
+    val modelName: String,
+    val titleFa: String,
+    val titleEn: String,
+    val subtitleFa: String,
+    val subtitleEn: String,
+    val supportsMinimalThinking: Boolean,
+) {
+    HYDROGEN_4(
+        id = "hydrogen_4",
+        modelName = "gemini-4-hydrogen",
+        titleFa = "جمنی ۴ هیدروژن",
+        titleEn = "Gemini 4 Hydrogen",
+        subtitleFa = "پیشنهادی • هوشمند و دقیق برای تحلیل و داوری",
+        subtitleEn = "Recommended • Balanced speed & intelligence",
+        supportsMinimalThinking = false,
+    ),
+    FLASH_LITE_35(
+        id = "flash_lite_35",
+        modelName = "gemini-3.5-flash-lite",
+        titleFa = "جمنی ۳.۵ فلش لایت",
+        titleEn = "Gemini 3.5 Flash-Lite",
+        subtitleFa = "فوق‌سریع • کمترین تأخیر و مصرف سبک‌تر",
+        subtitleEn = "Ultra Fast • Minimal latency & lightweight",
+        supportsMinimalThinking = true,
+    ),
+    FLASH_38(
+        id = "flash_38",
+        modelName = "gemini-3.8-flash",
+        titleFa = "جمنی ۳.۸ فلش",
+        titleEn = "Gemini 3.8 Flash",
+        subtitleFa = "پایدار و کلاسیک • مناسب چت و راهنما",
+        subtitleEn = "Classic Flash • Reliable for coaching & Q&A",
+        supportsMinimalThinking = false,
+    ),
+    ARGON_4(
+        id = "argon_4",
+        modelName = "gemini-4-argon",
+        titleFa = "جمنی ۴ آرگون",
+        titleEn = "Gemini 4 Argon",
+        subtitleFa = "قدرت استدلال بالا • تحلیل عمیق (نیازمند سرویس فعال)",
+        subtitleEn = "Pro Reasoning • Deepest analysis (Blaze plan)",
+        supportsMinimalThinking = false,
+    );
+
+    companion object {
+        fun fromId(raw: String?): AiModelPreset {
+            val clean = raw?.trim().orEmpty()
+            return entries.find {
+                it.id == clean || it.modelName == clean || it.name == clean
+            } ?: HYDROGEN_4
+        }
+    }
+}
+
+enum class AiThinkingPreset(
+    val id: String,
+    val titleFa: String,
+    val titleEn: String,
+    val subtitleFa: String,
+    val subtitleEn: String,
+) {
+    FAST(
+        id = "fast",
+        titleFa = "سریع",
+        titleEn = "Fast",
+        subtitleFa = "پاسخ‌دهی فوری با کمترین مکث (مناسب حین مسابقه)",
+        subtitleEn = "Fastest turnaround with minimal latency (ideal mid-round)",
+    ),
+    BALANCED(
+        id = "balanced",
+        titleFa = "متعادل",
+        titleEn = "Balanced",
+        subtitleFa = "تعادل بهینه بین سرعت پاسخ و دقت استدلال",
+        subtitleEn = "Optimal balance between speed and reasoning quality",
+    ),
+    DEEP(
+        id = "deep",
+        titleFa = "عمیق و دقیق",
+        titleEn = "Deep",
+        subtitleFa = "تحلیل عمیق‌تر برای کارنامه، داوری پیچیده و مشاوره",
+        subtitleEn = "Deeper reasoning for report cards, judging & coaching",
+    );
+
+    companion object {
+        fun fromId(raw: String?): AiThinkingPreset {
+            val clean = raw?.trim().orEmpty()
+            return entries.find { it.id == clean || it.name == clean } ?: FAST
+        }
+    }
+}
+
+enum class AiResponseStyle(
+    val id: String,
+    val titleFa: String,
+    val titleEn: String,
+    val promptInstruction: String,
+) {
+    CONCISE(
+        id = "concise",
+        titleFa = "خلاصه و کوتاه",
+        titleEn = "Concise",
+        promptInstruction = "Keep the response ultra-concise (around 50-75 words, 2-3 punchy sentences or bullets).",
+    ),
+    BALANCED(
+        id = "balanced",
+        titleFa = "متعادل و روان",
+        titleEn = "Balanced",
+        promptInstruction = "Keep the response balanced and natural (around 85-115 words, clear 3-4 lines).",
+    ),
+    DETAILED(
+        id = "detailed",
+        titleFa = "کامل و تحلیلی",
+        titleEn = "Detailed",
+        promptInstruction = "Provide a richer, analytical explanation (around 130-175 words) while staying clear and TTS-friendly.",
+    );
+
+    companion object {
+        fun fromId(raw: String?): AiResponseStyle {
+            val clean = raw?.trim().orEmpty()
+            return entries.find { it.id == clean || it.name == clean } ?: BALANCED
+        }
+    }
+}
+
 const val REFEREE_AUTO = "AUTO"
 const val REFEREE_SELF = "SELF"
 const val MAX_MULTIPLAYER_PLAYERS = 12
@@ -278,6 +404,12 @@ data class GameSettings(
     val keepScreenOn: Boolean = true,
     val reduceAnimations: Boolean = false,
     val confirmBeforeStop: Boolean = false,
+    val aiEnabled: Boolean = true,
+    val aiModelPreset: AiModelPreset = AiModelPreset.HYDROGEN_4,
+    val aiThinkingPreset: AiThinkingPreset = AiThinkingPreset.FAST,
+    val aiResponseStyle: AiResponseStyle = AiResponseStyle.BALANCED,
+    val aiCreativity: Float = 0.7f,
+    val aiAutoReadAloud: Boolean = false,
 )
 
 enum class PlayerAvatar(
@@ -384,15 +516,17 @@ enum class HonorBadge(
     val titleFa: String,
     val requirementFa: String,
     val targetValue: Int,
+    val difficulty: AchievementDifficulty,
+    val coinReward: Int,
 ) {
-    FIRST_VICTORY("first_victory", "نشان نخستین پیروزی", "کسب ۱ برد در مسابقات", 1),
-    RISING_STAR("rising_star", "ستاره نوظهور", "کسب ۳ برد در مسابقات", 3),
-    FIVE_WINS_WARRIOR("five_wins", "نشان پنجگانه پیروزی", "کسب ۵ برد در مسابقات", 5),
-    TEN_WINS_MASTER("ten_wins", "مدال استاد ده‌گانه", "کسب ۱۰ برد در مسابقات", 10),
-    TWENTY_WINS_LEGEND("twenty_wins", "تاج اسطوره اسم فامیل", "کسب ۲۰ برد در مسابقات", 20),
-    STREAK_CHAMPION("streak_champion", "قهرمان شکست‌ناپذیر", "۳ برد پیاپی بدون باخت", 3),
-    HARD_MODE_CONQUEROR("hard_conqueror", "فاتح حریف حرفه‌ای", "۱ برد در سطح حریف حرفه‌ای", 1),
-    CAREER_SCORER("career_scorer", "گنجینه امتیاز", "کسب ۱۰۰۰ امتیاز کلی", 1000);
+    FIRST_VICTORY("first_victory", "نشان نخستین پیروزی", "کسب ۱ برد در مسابقات", 1, AchievementDifficulty.EASY, 50),
+    RISING_STAR("rising_star", "ستاره نوظهور", "کسب ۳ برد در مسابقات", 3, AchievementDifficulty.MEDIUM, 75),
+    FIVE_WINS_WARRIOR("five_wins", "نشان پنجگانه پیروزی", "کسب ۵ برد در مسابقات", 5, AchievementDifficulty.MEDIUM, 120),
+    TEN_WINS_MASTER("ten_wins", "مدال استاد ده‌گانه", "کسب ۱۰ برد در مسابقات", 10, AchievementDifficulty.HARD, 200),
+    TWENTY_WINS_LEGEND("twenty_wins", "تاج اسطوره اسم فامیل", "کسب ۲۰ برد در مسابقات", 20, AchievementDifficulty.EPIC, 400),
+    STREAK_CHAMPION("streak_champion", "قهرمان شکست‌ناپذیر", "۳ برد پیاپی بدون باخت", 3, AchievementDifficulty.HARD, 150),
+    HARD_MODE_CONQUEROR("hard_conqueror", "فاتح حریف حرفه‌ای", "۱ برد در سطح حریف حرفه‌ای", 1, AchievementDifficulty.HARD, 250),
+    CAREER_SCORER("career_scorer", "گنجینه امتیاز", "کسب ۱۰۰۰ امتیاز کلی", 1000, AchievementDifficulty.EPIC, 300);
 
     fun currentProgress(stats: AppStats): Int {
         return when (this) {
@@ -410,6 +544,32 @@ enum class HonorBadge(
     }
 }
 
+enum class PlayerGender(
+    val id: String,
+    val titleFa: String,
+    val titleEn: String,
+) {
+    UNSPECIFIED("unspecified", "تعیین نشده", "Not specified"),
+    MALE("male", "آقا", "Male"),
+    FEMALE("female", "خانم", "Female");
+
+    fun title(language: AppLanguage): String = when (language) {
+        AppLanguage.PERSIAN -> titleFa
+        AppLanguage.ENGLISH -> titleEn
+    }
+
+    companion object {
+        fun fromId(raw: String?): PlayerGender {
+            val clean = raw?.trim()?.lowercase().orEmpty()
+            return when (clean) {
+                "male", "m", "man", "آقا", "مرد" -> MALE
+                "female", "f", "woman", "خانم", "زن" -> FEMALE
+                else -> UNSPECIFIED
+            }
+        }
+    }
+}
+
 enum class MatchOutcome {
     WIN,
     DRAW,
@@ -423,6 +583,9 @@ data class AppStats(
     val googleUid: String = "",
     val googleEmail: String = "",
     val googlePhotoUrl: String = "",
+    val gender: PlayerGender = PlayerGender.UNSPECIFIED,
+    val birthDateJalali: String = "",
+    val ageYears: Int? = null,
     val totalGamesPlayed: Int = 0,
     val totalWins: Int = 0,
     val totalDraws: Int = 0,
@@ -433,8 +596,13 @@ data class AppStats(
     val bestWinStreak: Int = 0,
     val hardWins: Int = 0,
     val perfectRounds: Int = 0,
+    val coins: Int = 0,
 ) {
     val isGoogleSignedIn: Boolean get() = googleUid.isNotBlank()
+    val effectiveAgeYears: Int?
+        get() = birthDateJalali.takeIf { it.isNotBlank() }
+            ?.let { PersianCalendarHelper.calculateAgeFromJalaliString(it) }
+            ?: ageYears?.takeIf { it in 1..120 }
     val levelInfo: PlayerLevelInfo get() = LevelProgression.fromWins(totalWins)
     val unlockedBadges: List<HonorBadge> get() = HonorBadge.unlockedFor(this)
     val effectiveLosses: Int
@@ -457,6 +625,8 @@ data class MatchProgressionDelta(
     val oldLevel: PlayerLevelInfo,
     val newLevel: PlayerLevelInfo,
     val newlyUnlockedBadges: List<HonorBadge>,
+    val coinBreakdown: MatchCoinBreakdown = MatchCoinBreakdown(),
+    val newlyUnlockedAchievements: List<AchievementDefinition> = emptyList(),
 ) {
     val leveledUp: Boolean get() = newLevel.level > oldLevel.level
 }
