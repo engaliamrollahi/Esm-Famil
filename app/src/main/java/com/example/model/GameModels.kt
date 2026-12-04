@@ -782,6 +782,7 @@ enum class MatchOutcome {
 data class AppStats(
     val playerName: String = "بازیکن",
     val avatar: PlayerAvatar = PlayerAvatar.PEN_MASTER,
+    val selectedGameCharacterId: String = "",
     val customPhotoBase64: String = "",
     val googleUid: String = "",
     val googleEmail: String = "",

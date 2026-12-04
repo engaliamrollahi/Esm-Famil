@@ -14,8 +14,14 @@ import com.example.ai.UnifiedAiRepository
 import com.example.audio.SoundManager
 import com.example.data.CustomFontManager
 import com.example.data.DailyChallengeEngine
+import com.example.data.LocalAccountAuthManager
+import com.example.data.LocalAccountRecord
+import com.example.data.LocalAccountUiState
+import com.example.data.OtpDeliveryChannel
+import com.example.data.PendingTwoFactorChallenge
 import com.example.data.PlayerReportAnalyzer
 import com.example.data.ProfilePhotoHelper
+import com.example.data.RegistrationValidationResult
 import com.example.data.RoundEvaluator
 import com.example.data.SettingsRepository
 import com.example.data.WordBank
@@ -47,6 +53,7 @@ import com.example.model.DiscoveredPeer
 import com.example.model.EconomyAndEnergyEngine
 import com.example.model.EnergyState
 import com.example.model.FontScalePreset
+import com.example.model.GameCharacterCatalog
 import com.example.model.GameMode
 import com.example.model.GameSettings
 import com.example.model.GameVariant
@@ -202,6 +209,33 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
 
     private val _showTiredEnergyDialog = MutableStateFlow(false)
     val showTiredEnergyDialog: StateFlow<Boolean> = _showTiredEnergyDialog.asStateFlow()
+
+    private val localAccountsFlow: StateFlow<List<LocalAccountRecord>> = repository.localAccountsFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val activeLocalUsernameFlow: StateFlow<String> = repository.activeLocalUsernameFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "")
+    private val _pendingTwoFactorChallenge = MutableStateFlow<PendingTwoFactorChallenge?>(null)
+    private val _localAuthError = MutableStateFlow<String?>(null)
+    private val _localAuthInfo = MutableStateFlow<String?>(null)
+
+    val localAuthUiState: StateFlow<LocalAccountUiState> = combine(
+        localAccountsFlow,
+        activeLocalUsernameFlow,
+        _pendingTwoFactorChallenge,
+        _localAuthError,
+        _localAuthInfo,
+    ) { accounts, activeUsername, pending, error, info ->
+        val signedIn = activeUsername.takeIf { it.isNotBlank() }?.let { active ->
+            accounts.firstOrNull { it.normalizedUsername == active.trim().lowercase() }
+        }
+        LocalAccountUiState(
+            signedInAccount = signedIn,
+            pendingTwoFactor = pending,
+            registeredAccountsCount = accounts.size,
+            authError = error,
+            infoMessage = info,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, LocalAccountUiState())
 
     private var geminiWordJob: Job? = null
     private var geminiJudgeJob: Job? = null
@@ -594,6 +628,292 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     photoUrl = latest.googlePhotoUrl,
                     customPhotoBase64 = "",
                     avatar = latest.avatar,
+                    totalWins = latest.totalWins,
+                    totalCareerScore = latest.totalCareerScore,
+                )
+            }
+            localSyncManager.refreshLocalProfileInRoster()
+            syncOnlineRoomEntryIfJoined()
+        }
+    }
+
+    // --- Local Username/Password + 2FA Account Management ---
+
+    fun clearLocalAuthMessages() {
+        _localAuthError.value = null
+        _localAuthInfo.value = null
+    }
+
+    fun registerLocalAccount(
+        username: String,
+        password: String,
+        email: String,
+        mobile: String,
+        twoFactorEnabled: Boolean = true,
+    ) {
+        soundManager.playTap()
+        val lang = settings.value.language
+        val currentAccounts = localAccountsFlow.value
+        when (
+            val validation = LocalAccountAuthManager.validateRegistration(
+                usernameRaw = username,
+                passwordRaw = password,
+                emailRaw = email,
+                mobileRaw = mobile,
+                existingAccounts = currentAccounts,
+            )
+        ) {
+            is RegistrationValidationResult.Invalid -> {
+                _localAuthError.value = LocalAccountAuthManager.pickLocalized(
+                    lang,
+                    validation.messageFa,
+                    validation.messageSlangFa,
+                    validation.messageEn,
+                )
+                _localAuthInfo.value = null
+            }
+            is RegistrationValidationResult.Valid -> {
+                val newAccount = LocalAccountAuthManager.createAccountRecord(
+                    username = validation.cleanUsername,
+                    password = password,
+                    email = validation.cleanEmail,
+                    mobile = validation.cleanMobile,
+                    twoFactorEnabled = twoFactorEnabled,
+                ).copy(preferredOtpChannel = validation.preferredChannel)
+                val updatedList = currentAccounts + newAccount
+                viewModelScope.launch {
+                    repository.saveLocalAccountsAndActiveUser(
+                        accounts = updatedList,
+                        activeUsername = newAccount.username,
+                        applyUsernameToEmptyName = true,
+                    )
+                    _pendingTwoFactorChallenge.value = null
+                    _localAuthError.value = null
+                    _localAuthInfo.value = LocalAccountAuthManager.pickLocalized(
+                        lang,
+                        "حساب «${newAccount.username}» با موفقیت ساخته شد و تایید دو مرحله‌ای فعال است.",
+                        "ایول! اکانت «${newAccount.username}» ردیف شد و ورودت قفلِ دو مرحله‌ای شد 🔐",
+                        "Account \"${newAccount.username}\" created and signed in with 2FA enabled.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun loginWithUsernameAndPassword(
+        username: String,
+        password: String,
+        preferredChannel: OtpDeliveryChannel? = null,
+    ) {
+        soundManager.playTap()
+        val lang = settings.value.language
+        val cleanUser = LocalAccountAuthManager.normalizeDigits(username).trim().lowercase()
+        if (cleanUser.isBlank() || password.isEmpty()) {
+            _localAuthError.value = LocalAccountAuthManager.pickLocalized(
+                lang,
+                "نام کاربری و رمز عبور را وارد کنید.",
+                "نام کاربری و رمزتو خالی نذار رفیق!",
+                "Enter both username and password.",
+            )
+            return
+        }
+        val accounts = localAccountsFlow.value
+        val record = accounts.firstOrNull { it.normalizedUsername == cleanUser }
+        if (record == null || !LocalAccountAuthManager.verifyPassword(password, record)) {
+            _localAuthError.value = LocalAccountAuthManager.pickLocalized(
+                lang,
+                "نام کاربری یا رمز عبور نادرست است.",
+                "نام کاربری یا رمزت غلطه؛ یه چک دیگه بکن!",
+                "Incorrect username or password.",
+            )
+            return
+        }
+        if (record.twoFactorEnabled && record.availableChannels().isNotEmpty()) {
+            val channel = preferredChannel?.takeIf { it in record.availableChannels() } ?: record.preferredOtpChannel
+            val challenge = LocalAccountAuthManager.createTwoFactorChallenge(
+                account = record,
+                preferredChannel = channel,
+            )
+            _pendingTwoFactorChallenge.value = challenge
+            _localAuthError.value = null
+            _localAuthInfo.value = LocalAccountAuthManager.pickLocalized(
+                lang,
+                "کد ۶ رقمی تایید دو مرحله‌ای به ${challenge.codeSentToDisplay} ارسال شد.",
+                "کد ۶ رقمی رفت رو ${challenge.codeSentToDisplay}! سریع بزن تو گوشش 🔐",
+                "6-digit verification code sent to ${challenge.codeSentToDisplay}.",
+            )
+        } else {
+            viewModelScope.launch {
+                repository.saveLocalAccountsAndActiveUser(
+                    accounts = accounts,
+                    activeUsername = record.username,
+                    applyUsernameToEmptyName = true,
+                )
+                _pendingTwoFactorChallenge.value = null
+                _localAuthError.value = null
+                _localAuthInfo.value = LocalAccountAuthManager.pickLocalized(
+                    lang,
+                    "خوش آمدید، ${record.username}!",
+                    "خوش اومدی رفیق ${record.username}! 🎉",
+                    "Welcome back, ${record.username}!",
+                )
+            }
+        }
+    }
+
+    fun selectTwoFactorChannel(channel: OtpDeliveryChannel) {
+        soundManager.playTap()
+        val current = _pendingTwoFactorChallenge.value ?: return
+        val record = localAccountsFlow.value.firstOrNull {
+            it.normalizedUsername == current.username.trim().lowercase()
+        } ?: return
+        if (channel !in record.availableChannels()) return
+        val lang = settings.value.language
+        val updatedRecord = record.copy(preferredOtpChannel = channel)
+        val updatedAccounts = localAccountsFlow.value.map {
+            if (it.normalizedUsername == record.normalizedUsername) updatedRecord else it
+        }
+        val nextChallenge = LocalAccountAuthManager.createTwoFactorChallenge(
+            account = updatedRecord,
+            preferredChannel = channel,
+        )
+        _pendingTwoFactorChallenge.value = nextChallenge
+        _localAuthError.value = null
+        _localAuthInfo.value = LocalAccountAuthManager.pickLocalized(
+            lang,
+            "کد ۶ رقمی جدید از طریق ${channel.titleFa} به ${nextChallenge.codeSentToDisplay} ارسال شد.",
+            "باشه، این دفعه کد ۶ رقمی رو فرستادم به ${channel.titleSlangFa} (${nextChallenge.codeSentToDisplay})!",
+            "New 6-digit code sent via ${channel.titleEn} to ${nextChallenge.codeSentToDisplay}.",
+        )
+        viewModelScope.launch {
+            repository.saveLocalAccountsAndActiveUser(updatedAccounts, activeUsername = null)
+        }
+    }
+
+    fun resendTwoFactorCode() {
+        val current = _pendingTwoFactorChallenge.value ?: return
+        selectTwoFactorChannel(current.selectedChannel)
+    }
+
+    fun verifyTwoFactorCode(inputCode: String) {
+        soundManager.playTap()
+        val lang = settings.value.language
+        val challenge = _pendingTwoFactorChallenge.value ?: return
+        val normalized = LocalAccountAuthManager.normalizeDigits(inputCode).filter { it.isDigit() }
+        if (normalized.length != 6) {
+            _localAuthError.value = LocalAccountAuthManager.pickLocalized(
+                lang,
+                "لطفاً کد ۶ رقمی کامل را وارد کنید.",
+                "کل ۶ رقم کد رو بنویس، نصفه قبول نیست!",
+                "Please enter the full 6-digit code.",
+            )
+            return
+        }
+        val nowMs = System.currentTimeMillis()
+        if (nowMs > challenge.expiresAtMs) {
+            _localAuthError.value = LocalAccountAuthManager.pickLocalized(
+                lang,
+                "اعتبار کد به پایان رسیده است. روی «ارسال مجدد کد» بزنید.",
+                "کد منقضی شد! دکمه ارسال مجدد رو بزن یه تازه‌ش بیاد.",
+                "Verification code expired. Tap Resend Code.",
+            )
+            return
+        }
+        if (normalized != challenge.issuedCode) {
+            val remaining = (challenge.attemptsRemaining - 1).coerceAtLeast(0)
+            if (remaining <= 0) {
+                _pendingTwoFactorChallenge.value = null
+                _localAuthError.value = LocalAccountAuthManager.pickLocalized(
+                    lang,
+                    "تعداد تلاش‌های ناموفق بیش از حد شد. لطفاً دوباره وارد شوید.",
+                    "خیلی اشتباه زدی! دوباره از اول رمزتو بزن.",
+                    "Too many invalid attempts. Please sign in again.",
+                )
+            } else {
+                _pendingTwoFactorChallenge.value = challenge.copy(attemptsRemaining = remaining)
+                _localAuthError.value = LocalAccountAuthManager.pickLocalized(
+                    lang,
+                    "کد وارد شده صحیح نیست ($remaining تلاش باقی‌مانده).",
+                    "کدت اشتباهه! حواستو جمع کن ($remaining بار دیگه وقت داری).",
+                    "Invalid code ($remaining attempts remaining).",
+                )
+            }
+            return
+        }
+
+        val accounts = localAccountsFlow.value
+        val record = accounts.firstOrNull {
+            it.normalizedUsername == challenge.username.trim().lowercase()
+        }
+        if (record == null) {
+            _pendingTwoFactorChallenge.value = null
+            return
+        }
+        viewModelScope.launch {
+            repository.saveLocalAccountsAndActiveUser(
+                accounts = accounts,
+                activeUsername = record.username,
+                applyUsernameToEmptyName = true,
+            )
+            _pendingTwoFactorChallenge.value = null
+            _localAuthError.value = null
+            _localAuthInfo.value = LocalAccountAuthManager.pickLocalized(
+                lang,
+                "تایید دو مرحله‌ای با موفقیت انجام شد. خوش آمدید، ${record.username}!",
+                "حله! هویتت تایید شد و وارد حساب «${record.username}» شدی 🎉",
+                "2FA verified! Signed in as ${record.username}.",
+            )
+        }
+    }
+
+    fun cancelTwoFactorChallenge() {
+        soundManager.playTap()
+        _pendingTwoFactorChallenge.value = null
+        _localAuthError.value = null
+        _localAuthInfo.value = null
+    }
+
+    fun setLocalAccountTwoFactorEnabled(enabled: Boolean) {
+        soundManager.playTap()
+        val signedIn = localAuthUiState.value.signedInAccount ?: return
+        val updated = signedIn.copy(twoFactorEnabled = enabled)
+        val updatedList = localAccountsFlow.value.map {
+            if (it.normalizedUsername == signedIn.normalizedUsername) updated else it
+        }
+        viewModelScope.launch {
+            repository.saveLocalAccountsAndActiveUser(updatedList, activeUsername = null)
+        }
+    }
+
+    fun signOutLocalAccount() {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.setActiveLocalUsername("")
+            _pendingTwoFactorChallenge.value = null
+            _localAuthError.value = null
+            _localAuthInfo.value = LocalAccountAuthManager.pickLocalized(
+                settings.value.language,
+                "از حساب کاربری خارج شدید.",
+                "از اکانت اومدی بیرون!",
+                "Signed out of username account.",
+            )
+        }
+    }
+
+    fun selectGameCharacterAvatar(heroId: String) {
+        soundManager.playTap()
+        val hero = GameCharacterCatalog.byId(heroId) ?: return
+        viewModelScope.launch {
+            repository.updateGameCharacterSelection(hero)
+            val latest = stats.value
+            if (latest.isGoogleSignedIn) {
+                onlineRepository.syncUserProfile(
+                    uid = latest.googleUid,
+                    displayName = latest.playerName,
+                    email = latest.googleEmail,
+                    photoUrl = latest.googlePhotoUrl,
+                    customPhotoBase64 = latest.customPhotoBase64,
+                    avatar = hero.linkedAvatar,
                     totalWins = latest.totalWins,
                     totalCareerScore = latest.totalCareerScore,
                 )
@@ -1683,6 +2003,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         gender: PlayerGender? = null,
         birthDateJalali: String? = null,
         ageYears: Int? = null,
+        selectedGameCharacterId: String? = null,
     ) {
         soundManager.playTap()
         viewModelScope.launch {
@@ -1693,6 +2014,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 gender = gender,
                 birthDateJalali = birthDateJalali,
                 ageYears = ageYears,
+                selectedGameCharacterId = selectedGameCharacterId,
             )
             val latest = stats.value
             if (latest.isGoogleSignedIn) {

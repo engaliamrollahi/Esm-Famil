@@ -82,6 +82,7 @@ import com.example.ai.AiTtsController
 import com.example.ai.GeminiTextAssistUiState
 import com.example.ai.GeminiWordFinderUiState
 import com.example.ai.rememberAiTtsController
+import com.example.data.LocalAccountUiState
 import com.example.games.PlayGamesState
 import com.example.model.AchievementProgress
 import com.example.model.AppLanguage
@@ -175,6 +176,7 @@ fun EsmFamilApp(
     val aboutPrivacyAiState by viewModel.aboutPrivacyAiState.collectAsStateWithLifecycle()
     val energyState by viewModel.energyState.collectAsStateWithLifecycle()
     val showTiredEnergyDialog by viewModel.showTiredEnergyDialog.collectAsStateWithLifecycle()
+    val localAuthUiState by viewModel.localAuthUiState.collectAsStateWithLifecycle()
     var showDailyLeaderboardDialog by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
@@ -352,6 +354,7 @@ fun EsmFamilApp(
                         aboutFeaturesAiState = aboutFeaturesAiState,
                         aboutChangelogAiState = aboutChangelogAiState,
                         aboutPrivacyAiState = aboutPrivacyAiState,
+                        localAuthUiState = localAuthUiState,
                         ttsController = ttsController,
                         onOpenDailyLeaderboard = {
                             viewModel.refreshDailyLeaderboard(showLoading = true)
@@ -411,6 +414,7 @@ private fun MainHubScaffold(
     aboutFeaturesAiState: GeminiTextAssistUiState,
     aboutChangelogAiState: GeminiTextAssistUiState,
     aboutPrivacyAiState: GeminiTextAssistUiState,
+    localAuthUiState: LocalAccountUiState,
     ttsController: AiTtsController,
     onOpenDailyLeaderboard: () -> Unit,
     activity: Activity?,
@@ -632,6 +636,17 @@ private fun MainHubScaffold(
                                         viewModel.updateProfile(name, avatar, clearPhoto)
                                     },
                                     onUpdateDemographics = viewModel::updateProfileDemographics,
+                                    onSelectGameCharacter = viewModel::selectGameCharacterAvatar,
+                                    localAuthState = localAuthUiState,
+                                    onLoginLocal = viewModel::loginWithUsernameAndPassword,
+                                    onRegisterLocal = viewModel::registerLocalAccount,
+                                    onSelectTwoFactorChannel = viewModel::selectTwoFactorChannel,
+                                    onVerifyTwoFactorCode = viewModel::verifyTwoFactorCode,
+                                    onResendTwoFactorCode = viewModel::resendTwoFactorCode,
+                                    onCancelTwoFactor = viewModel::cancelTwoFactorChallenge,
+                                    onToggleTwoFactor = viewModel::setLocalAccountTwoFactorEnabled,
+                                    onSignOutLocal = viewModel::signOutLocalAccount,
+                                    onClearLocalAuthMessages = viewModel::clearLocalAuthMessages,
                                     onGoogleSignIn = { ctx, applyProfile ->
                                         viewModel.signInWithGoogle(activity ?: ctx, applyProfileFromGoogle = applyProfile)
                                     },

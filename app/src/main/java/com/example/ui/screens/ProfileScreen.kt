@@ -2,9 +2,6 @@ package com.example.ui.screens
 
 import android.content.Context
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,31 +22,23 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Face
-import androidx.compose.material.icons.rounded.Female
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.Male
+import androidx.compose.material.icons.rounded.Female
 import androidx.compose.material.icons.rounded.MilitaryTech
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PrivacyTip
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Star
@@ -59,7 +48,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -85,14 +73,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.LocalAccountUiState
+import com.example.data.OtpDeliveryChannel
+import com.example.model.AppLanguage
 import com.example.model.AppStats
+import com.example.model.GameCharacterCatalog
 import com.example.model.HonorBadge
 import com.example.model.JalaliDate
 import com.example.model.LevelProgression
@@ -101,8 +92,9 @@ import com.example.model.PersianHumorAndPersonaEngine
 import com.example.model.PersonaProfile
 import com.example.model.PlayerAvatar
 import com.example.model.PlayerGender
+import com.example.ui.components.CategorizedGameAvatarPicker
 import com.example.ui.components.PlayerAvatarBadge
-import com.example.ui.components.avatarIcon
+import com.example.ui.components.ProfileAuthAndGoogleCard
 import com.example.ui.components.badgeIcon
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatNum
@@ -130,6 +122,17 @@ fun ProfileScreen(
     stats: AppStats,
     onUpdateProfile: (String, PlayerAvatar, Boolean) -> Unit,
     onUpdateDemographics: (PlayerGender, String, Int?) -> Unit = { _, _, _ -> },
+    onSelectGameCharacter: (String) -> Unit = {},
+    localAuthState: LocalAccountUiState = LocalAccountUiState(),
+    onLoginLocal: (String, String) -> Unit = { _, _ -> },
+    onRegisterLocal: (String, String, String, String, Boolean) -> Unit = { _, _, _, _, _ -> },
+    onSelectTwoFactorChannel: (OtpDeliveryChannel) -> Unit = {},
+    onVerifyTwoFactorCode: (String) -> Unit = {},
+    onResendTwoFactorCode: () -> Unit = {},
+    onCancelTwoFactor: () -> Unit = {},
+    onToggleTwoFactor: (Boolean) -> Unit = {},
+    onSignOutLocal: () -> Unit = {},
+    onClearLocalAuthMessages: () -> Unit = {},
     onGoogleSignIn: (Context, Boolean) -> Unit = { _, _ -> },
     onApplyGoogleProfile: () -> Unit = {},
     onGoogleSignOut: () -> Unit = {},
@@ -147,20 +150,11 @@ fun ProfileScreen(
     var showEditDialog by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val lang = currentAppLanguage()
-    val context = LocalContext.current
     val levelInfo = stats.levelInfo
     val unlockedCount = stats.unlockedBadges.size
 
-    val photoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
-    ) { uri ->
-        if (uri != null) {
-            onPickPhoto(uri)
-        }
-    }
-
     val humanAvatars = remember { PlayerAvatar.entries.filter { it.isHumanCharacter } }
-    val gameAvatars = remember { PlayerAvatar.entries.filter { it.isGameCharacter } }
+    val gameAvatarsCount = remember { GameCharacterCatalog.allCharacters.size }
     val classicAvatars = remember { PlayerAvatar.entries.filter { !it.isHumanCharacter && !it.isGameCharacter } }
     var avatarCategoryFilter by remember { mutableStateOf(AvatarCategoryFilter.ALL) }
     val hasActivePhoto = stats.customPhotoBase64.isNotBlank() || stats.googlePhotoUrl.isNotBlank()
@@ -202,7 +196,7 @@ fun ProfileScreen(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = tr("حساب گوگل، عکس شخصی، آواتارهای آماده و آمار بازیکن", "Google account, personal photo, character avatars & stats"),
+                        text = tr("حساب کاربری، ورود دو مرحله‌ای، گوگل، آواتارهای ژانر بازی و آمار", "Username & 2FA auth, Google Sign-In, Game Heroes & Stats"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -239,6 +233,7 @@ fun ProfileScreen(
                                 size = 66.dp,
                                 photoBase64 = stats.customPhotoBase64,
                                 photoUrl = stats.googlePhotoUrl,
+                                gameCharacterId = stats.selectedGameCharacterId,
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
@@ -247,9 +242,26 @@ fun ProfileScreen(
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White,
                                 )
-                                if (stats.googleEmail.isNotBlank()) {
+                                val heroSubtitle = remember(stats.selectedGameCharacterId, stats.avatar, lang) {
+                                    GameCharacterCatalog.byId(stats.selectedGameCharacterId)?.let { h ->
+                                        if (lang == AppLanguage.ENGLISH) "${h.nameEn} • ${h.franchise.titleEn}" else "${h.nameFa} • ${h.franchise.titleFa}"
+                                    }
+                                }
+                                if (heroSubtitle != null && !hasActivePhoto) {
                                     Text(
-                                        text = stats.googleEmail,
+                                        text = heroSubtitle,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = RoyalGoldTop.copy(alpha = 0.92f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                val accountContactSummary = localAuthState.signedInAccount?.let { acc ->
+                                    tr("@${acc.username} (حساب کاربری)", "@${acc.username} (Account)")
+                                } ?: stats.googleEmail.takeIf { it.isNotBlank() }
+                                if (!accountContactSummary.isNullOrBlank()) {
+                                    Text(
+                                        text = accountContactSummary,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color.White.copy(alpha = 0.8f),
                                         maxLines = 1,
@@ -375,243 +387,29 @@ fun ProfileScreen(
                 }
             }
 
-            // Google Account & Custom Personal Photo Upload Card
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.2.dp, LapisBlue.copy(alpha = 0.45f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("profile_google_photo_card"),
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (!googleAuthError.isNullOrBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("profile_google_error_banner"),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ErrorOutline,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                                )
-                                Text(
-                                    text = googleAuthError,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                IconButton(
-                                    onClick = onClearGoogleError,
-                                    modifier = Modifier.size(28.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = tr("بستن خطا", "Dismiss error"),
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Google Sign-In Section
-                    if (!stats.isGoogleSignedIn) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AccountCircle,
-                                contentDescription = null,
-                                tint = LapisBlue,
-                                modifier = Modifier.size(30.dp),
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = tr("ورود با حساب گوگل", "Sign in with Google"),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    text = tr(
-                                        "نام، ایمیل و عکس گوگل شما خودکار روی پروفایل می‌آید و برای بازی آنلاین آماده می‌شوید.",
-                                        "Automatically imports your Google name, email & photo and enables Online play.",
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        Button(
-                            onClick = { onGoogleSignIn(context, true) },
-                            enabled = !isGoogleAuthenticating,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = LapisBlue),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("profile_google_signin_button"),
-                        ) {
-                            if (isGoogleAuthenticating) {
-                                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Rounded.Login, contentDescription = null, modifier = Modifier.size(18.dp))
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (isGoogleAuthenticating) {
-                                    tr("در حال اتصال به گوگل...", "Connecting to Google...")
-                                } else {
-                                    tr("ورود با گوگل (دریافت خودکار نام، ایمیل و عکس)", "Sign in with Google")
-                                },
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    } else {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = LapisBlue.copy(alpha = 0.08f),
-                            border = BorderStroke(1.dp, LapisBlue.copy(alpha = 0.25f)),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    PlayerAvatarBadge(
-                                        avatar = stats.avatar,
-                                        size = 40.dp,
-                                        photoBase64 = "",
-                                        photoUrl = stats.googlePhotoUrl,
-                                    )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = tr("حساب گوگل متصل است", "Google Account Connected"),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = ScoreTenGreen,
-                                        )
-                                        Text(
-                                            text = stats.googleEmail.ifBlank { stats.playerName },
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    OutlinedButton(
-                                        onClick = onApplyGoogleProfile,
-                                        shape = RoundedCornerShape(12.dp),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                        modifier = Modifier
-                                            .weight(1.3f)
-                                            .testTag("profile_apply_google_button"),
-                                    ) {
-                                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = tr("بروزرسانی اسم و عکس گوگل", "Use Google Name & Photo"),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                    OutlinedButton(
-                                        onClick = onGoogleSignOut,
-                                        shape = RoundedCornerShape(12.dp),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                        modifier = Modifier
-                                            .weight(0.8f)
-                                            .testTag("profile_google_signout_button"),
-                                    ) {
-                                        Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(tr("خروج", "Sign Out"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Personal Photo Upload Row (Zero-Permission Photo Picker)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Button(
-                            onClick = {
-                                photoPickerLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = PersianTeal),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                            modifier = Modifier
-                                .weight(1.3f)
-                                .height(48.dp)
-                                .testTag("profile_upload_photo_button"),
-                        ) {
-                            Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = tr("آپلود عکس شخصی", "Upload Personal Photo"),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                        if (hasActivePhoto) {
-                            OutlinedButton(
-                                onClick = {
-                                    onClearCustomPhoto()
-                                    onUpdateProfile(stats.playerName, stats.avatar, true)
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                                modifier = Modifier
-                                    .weight(0.9f)
-                                    .height(48.dp)
-                                    .testTag("profile_remove_photo_button"),
-                            ) {
-                                Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = tr("استفاده از آواتار", "Use Avatar"),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        text = tr(
-                            "عکس شخصی یا عکس گوگل شما در لابی و رقابت‌های شبکه محلی و آنلاین برای بقیه نمایش داده می‌شود.",
-                            "Your personal or Google photo is shared with peers in Local Network and Online matches.",
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            // Username/Password Sign-In & Sign-Up + 2FA Card, with Google Sign-In at the bottom
+            ProfileAuthAndGoogleCard(
+                stats = stats,
+                localAuthState = localAuthState,
+                onLoginLocal = onLoginLocal,
+                onRegisterLocal = onRegisterLocal,
+                onSelectTwoFactorChannel = onSelectTwoFactorChannel,
+                onVerifyTwoFactorCode = onVerifyTwoFactorCode,
+                onResendTwoFactorCode = onResendTwoFactorCode,
+                onCancelTwoFactor = onCancelTwoFactor,
+                onToggleTwoFactor = onToggleTwoFactor,
+                onSignOutLocal = onSignOutLocal,
+                onClearLocalAuthMessages = onClearLocalAuthMessages,
+                onGoogleSignIn = onGoogleSignIn,
+                onApplyGoogleProfile = onApplyGoogleProfile,
+                onGoogleSignOut = onGoogleSignOut,
+                onPickPhoto = onPickPhoto,
+                onClearCustomPhoto = onClearCustomPhoto,
+                onUpdateProfileAvatarOnly = onUpdateProfile,
+                isGoogleAuthenticating = isGoogleAuthenticating,
+                googleAuthError = googleAuthError,
+                onClearGoogleError = onClearGoogleError,
+            )
 
             // Gender, Solar Hijri Birth Date & Age-to-Today Card
             PersonalDemographicsCard(
@@ -663,8 +461,8 @@ fun ProfileScreen(
                             )
                             Text(
                                 text = tr(
-                                    "مدل‌های ۳بعدی جذاب (بانوان و آقایان) + ۱۲ کاراکتر بازی‌های معروف و نشان‌های ۳بعدی",
-                                    "Stylish 3D portraits + 12 iconic video game heroes + 3D crests",
+                                    "مدل‌های ۳بعدی جذاب + ${formatNum(gameAvatarsCount)} شخصیت معروف بازی‌ها در ۳ ژانر + نشان‌ها",
+                                    "Stylish 3D portraits + $gameAvatarsCount famous game heroes across 3 genres + 3D crests",
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -676,7 +474,7 @@ fun ProfileScreen(
                         selected = avatarCategoryFilter,
                         onSelect = { avatarCategoryFilter = it },
                         humanCount = humanAvatars.size,
-                        gameCount = gameAvatars.size,
+                        gameCount = gameAvatarsCount,
                         classicCount = classicAvatars.size,
                     )
 
@@ -688,7 +486,7 @@ fun ProfileScreen(
                         )
                         Avatar3DGrid(
                             avatars = humanAvatars,
-                            selectedAvatar = if (hasActivePhoto) null else stats.avatar,
+                            selectedAvatar = if (hasActivePhoto || stats.selectedGameCharacterId.isNotBlank()) null else stats.avatar,
                             tileWidth = 88.dp,
                             badgeSize = 58.dp,
                             onSelect = { avatar -> onUpdateProfile(stats.playerName, avatar, true) },
@@ -696,17 +494,10 @@ fun ProfileScreen(
                     }
 
                     if (avatarCategoryFilter == AvatarCategoryFilter.ALL || avatarCategoryFilter == AvatarCategoryFilter.GAMES) {
-                        AvatarSectionHeader(
-                            title = tr("قهرمانان بازی‌های معروف (${formatNum(gameAvatars.size)})", "Famous Game Heroes (${formatNum(gameAvatars.size)})"),
-                            icon = Icons.Rounded.SportsEsports,
-                            accent = LapisBlue,
-                        )
-                        Avatar3DGrid(
-                            avatars = gameAvatars,
-                            selectedAvatar = if (hasActivePhoto) null else stats.avatar,
-                            tileWidth = 88.dp,
-                            badgeSize = 58.dp,
-                            onSelect = { avatar -> onUpdateProfile(stats.playerName, avatar, true) },
+                        CategorizedGameAvatarPicker(
+                            selectedHeroId = if (hasActivePhoto) "" else stats.selectedGameCharacterId,
+                            selectedAvatar = stats.avatar,
+                            onSelectHero = { hero -> onSelectGameCharacter(hero.id) },
                         )
                     }
 
@@ -1026,12 +817,16 @@ fun ProfileScreen(
         EditProfileDialog(
             initialName = stats.playerName,
             initialAvatar = stats.avatar,
+            initialSelectedHeroId = stats.selectedGameCharacterId,
             initialGender = stats.gender,
             initialBirthDateJalali = stats.birthDateJalali,
             initialAgeYears = stats.effectiveAgeYears,
             onDismiss = { showEditDialog = false },
-            onSave = { name, avatar, clearPhoto, gender, birthJalali, ageYears ->
+            onSave = { name, avatar, heroId, clearPhoto, gender, birthJalali, ageYears ->
                 onUpdateProfile(name, avatar, clearPhoto)
+                if (heroId.isNotBlank()) {
+                    onSelectGameCharacter(heroId)
+                }
                 onUpdateDemographics(gender, birthJalali, ageYears)
                 showEditDialog = false
             },
@@ -1918,16 +1713,18 @@ private fun Avatar3DGrid(
 private fun EditProfileDialog(
     initialName: String,
     initialAvatar: PlayerAvatar,
+    initialSelectedHeroId: String,
     initialGender: PlayerGender,
     initialBirthDateJalali: String,
     initialAgeYears: Int?,
     onDismiss: () -> Unit,
-    onSave: (String, PlayerAvatar, Boolean, PlayerGender, String, Int?) -> Unit,
+    onSave: (String, PlayerAvatar, String, Boolean, PlayerGender, String, Int?) -> Unit,
 ) {
     val lang = currentAppLanguage()
     val todayJalali = remember { PersianCalendarHelper.todayJalali() }
     var nameInput by remember { mutableStateOf(initialName) }
     var selectedAvatar by remember { mutableStateOf(initialAvatar) }
+    var selectedHeroId by remember { mutableStateOf(initialSelectedHeroId) }
     var selectedGender by remember { mutableStateOf(initialGender) }
     var birthInput by remember { mutableStateOf(initialBirthDateJalali) }
     var ageInput by remember { mutableStateOf(initialAgeYears?.toString().orEmpty()) }
@@ -1952,7 +1749,7 @@ private fun EditProfileDialog(
     }
 
     val humanAvatars = remember { PlayerAvatar.entries.filter { it.isHumanCharacter } }
-    val gameAvatars = remember { PlayerAvatar.entries.filter { it.isGameCharacter } }
+    val gameAvatarsCount = remember { GameCharacterCatalog.allCharacters.size }
     val classicAvatars = remember { PlayerAvatar.entries.filter { !it.isHumanCharacter && !it.isGameCharacter } }
 
     AlertDialog(
@@ -2018,7 +1815,7 @@ private fun EditProfileDialog(
                     selected = filter,
                     onSelect = { filter = it },
                     humanCount = humanAvatars.size,
-                    gameCount = gameAvatars.size,
+                    gameCount = gameAvatarsCount,
                     classicCount = classicAvatars.size,
                 )
                 if (filter == AvatarCategoryFilter.ALL || filter == AvatarCategoryFilter.HUMAN) {
@@ -2029,32 +1826,26 @@ private fun EditProfileDialog(
                     )
                     Avatar3DGrid(
                         avatars = humanAvatars,
-                        selectedAvatar = selectedAvatar,
+                        selectedAvatar = if (selectedHeroId.isBlank()) selectedAvatar else null,
                         tileWidth = 76.dp,
                         badgeSize = 46.dp,
                         onSelect = {
                             selectedAvatar = it
+                            selectedHeroId = ""
                             avatarChanged = true
                         },
                         useTestTags = false,
                     )
                 }
                 if (filter == AvatarCategoryFilter.ALL || filter == AvatarCategoryFilter.GAMES) {
-                    AvatarSectionHeader(
-                        title = tr("قهرمانان بازی‌ها:", "Game Heroes:"),
-                        icon = Icons.Rounded.SportsEsports,
-                        accent = LapisBlue,
-                    )
-                    Avatar3DGrid(
-                        avatars = gameAvatars,
+                    CategorizedGameAvatarPicker(
+                        selectedHeroId = selectedHeroId,
                         selectedAvatar = selectedAvatar,
-                        tileWidth = 76.dp,
-                        badgeSize = 46.dp,
-                        onSelect = {
-                            selectedAvatar = it
+                        onSelectHero = { hero ->
+                            selectedAvatar = hero.linkedAvatar
+                            selectedHeroId = hero.id
                             avatarChanged = true
                         },
-                        useTestTags = false,
                     )
                 }
                 if (filter == AvatarCategoryFilter.ALL || filter == AvatarCategoryFilter.CLASSIC) {
@@ -2065,11 +1856,12 @@ private fun EditProfileDialog(
                     )
                     Avatar3DGrid(
                         avatars = classicAvatars,
-                        selectedAvatar = selectedAvatar,
+                        selectedAvatar = if (selectedHeroId.isBlank()) selectedAvatar else null,
                         tileWidth = 76.dp,
                         badgeSize = 44.dp,
                         onSelect = {
                             selectedAvatar = it
+                            selectedHeroId = ""
                             avatarChanged = true
                         },
                         useTestTags = false,
@@ -2082,11 +1874,11 @@ private fun EditProfileDialog(
                 onClick = {
                     val resolvedBirth = (parsedJalali ?: convertedGreg)?.toCanonicalString() ?: ""
                     val resolvedAge = if (resolvedBirth.isNotBlank()) {
-                        PersianCalendarHelper.calculateAgeFromJalaliString(resolvedBirth, todayJalali)
+                        PersianCalendarHelper.calculateAgeYears(parsedJalali ?: convertedGreg!!, todayJalali)
                     } else {
                         ageInput.toIntOrNull()?.takeIf { it in 1..120 }
                     }
-                    onSave(nameInput, selectedAvatar, avatarChanged, selectedGender, resolvedBirth, resolvedAge)
+                    onSave(nameInput, selectedAvatar, selectedHeroId, avatarChanged, selectedGender, resolvedBirth, resolvedAge)
                 },
                 modifier = Modifier.testTag("save_profile_button"),
             ) {

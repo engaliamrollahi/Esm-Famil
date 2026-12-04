@@ -95,6 +95,6 @@ class AiSettingsAndVpnV33Test {
         val uniqueDates = ReleaseHistoryCatalog.entries.map { it.releaseGregorianDate }.toSet()
         assertEquals(setOf("2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"), uniqueDates)
         val versions = ReleaseHistoryCatalog.entries.map { it.version }
-        assertEquals((1..39).toList(), versions)
+        assertEquals((1..40).toList(), versions)
     }
 }

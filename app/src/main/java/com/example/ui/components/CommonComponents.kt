@@ -549,10 +549,14 @@ fun PlayerAvatarBadge(
     useOpponentPalette: Boolean = false,
     photoBase64: String = "",
     photoUrl: String = "",
+    gameCharacterId: String = "",
 ) {
     val lang = currentAppLanguage()
     val decodedBitmap = remember(photoBase64) {
         com.example.data.ProfilePhotoHelper.decodeBase64Image(photoBase64)
+    }
+    val selectedHero = remember(gameCharacterId) {
+        com.example.model.GameCharacterCatalog.byId(gameCharacterId)
     }
     val drawableRes = remember(avatar) { avatarDrawableRes(avatar) }
     val ringBrush = Brush.linearGradient(
@@ -604,6 +608,13 @@ fun PlayerAvatarBadge(
                         model = photoUrl,
                         contentDescription = tr("عکس گوگل", "Google profile photo"),
                         contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                    )
+                }
+                selectedHero != null -> {
+                    GameCharacterPortrait3D(
+                        hero = selectedHero,
+                        size = size,
                         modifier = Modifier.fillMaxSize().clip(CircleShape),
                     )
                 }

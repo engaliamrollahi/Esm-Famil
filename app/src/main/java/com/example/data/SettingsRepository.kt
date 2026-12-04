@@ -35,6 +35,7 @@ import com.example.model.DailyLeaderboardEntry
 import com.example.model.EconomyAndEnergyEngine
 import com.example.model.EnergyState
 import com.example.model.FontScalePreset
+import com.example.model.GameCharacterHero
 import com.example.model.GameMode
 import com.example.model.GameSettings
 import com.example.model.GameVariant
@@ -105,10 +106,13 @@ class SettingsRepository(private val context: Context) {
 
         val PLAYER_NAME = stringPreferencesKey("player_name")
         val PLAYER_AVATAR = stringPreferencesKey("player_avatar")
+        val SELECTED_GAME_CHARACTER_ID = stringPreferencesKey("selected_game_character_id")
         val CUSTOM_PHOTO_BASE64 = stringPreferencesKey("custom_photo_base64")
         val GOOGLE_UID = stringPreferencesKey("google_uid")
         val GOOGLE_EMAIL = stringPreferencesKey("google_email")
         val GOOGLE_PHOTO_URL = stringPreferencesKey("google_photo_url")
+        val LOCAL_ACCOUNTS_JSON = stringPreferencesKey("local_accounts_json")
+        val ACTIVE_LOCAL_USERNAME = stringPreferencesKey("active_local_username")
         val PLAYER_GENDER = stringPreferencesKey("player_gender")
         val BIRTH_DATE_JALALI = stringPreferencesKey("birth_date_jalali")
         val PLAYER_AGE_YEARS = intPreferencesKey("player_age_years")
@@ -238,6 +242,14 @@ class SettingsRepository(private val context: Context) {
         readStatsFromPrefs(prefs)
     }
 
+    val localAccountsFlow: Flow<List<LocalAccountRecord>> = context.dataStore.data.map { prefs ->
+        LocalAccountAuthManager.decodeAccounts(prefs[Keys.LOCAL_ACCOUNTS_JSON])
+    }
+
+    val activeLocalUsernameFlow: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[Keys.ACTIVE_LOCAL_USERNAME].orEmpty()
+    }
+
     val energyStateFlow: Flow<EnergyState> = context.dataStore.data.map { prefs ->
         val nowMs = System.currentTimeMillis()
         val rawState = EnergyState(
@@ -319,6 +331,7 @@ class SettingsRepository(private val context: Context) {
             avatar = prefs[Keys.PLAYER_AVATAR]?.let { id ->
                 PlayerAvatar.entries.find { it.name == id }
             } ?: PlayerAvatar.PEN_MASTER,
+            selectedGameCharacterId = prefs[Keys.SELECTED_GAME_CHARACTER_ID] ?: "",
             customPhotoBase64 = prefs[Keys.CUSTOM_PHOTO_BASE64] ?: "",
             googleUid = prefs[Keys.GOOGLE_UID] ?: "",
             googleEmail = prefs[Keys.GOOGLE_EMAIL] ?: "",
@@ -457,10 +470,16 @@ class SettingsRepository(private val context: Context) {
         gender: PlayerGender? = null,
         birthDateJalali: String? = null,
         ageYears: Int? = null,
+        selectedGameCharacterId: String? = null,
     ) {
         context.dataStore.edit { prefs ->
             prefs[Keys.PLAYER_NAME] = playerName.trim().ifEmpty { "بازیکن" }
             prefs[Keys.PLAYER_AVATAR] = avatar.name
+            if (selectedGameCharacterId != null) {
+                prefs[Keys.SELECTED_GAME_CHARACTER_ID] = selectedGameCharacterId
+            } else if (!avatar.isGameCharacter) {
+                prefs[Keys.SELECTED_GAME_CHARACTER_ID] = ""
+            }
             if (clearDisplayPhoto) {
                 prefs[Keys.CUSTOM_PHOTO_BASE64] = ""
                 prefs[Keys.GOOGLE_PHOTO_URL] = ""
@@ -475,6 +494,39 @@ class SettingsRepository(private val context: Context) {
             } else if (ageYears != null) {
                 prefs[Keys.PLAYER_AGE_YEARS] = ageYears.coerceIn(0, 120)
             }
+        }
+    }
+
+    suspend fun updateGameCharacterSelection(hero: GameCharacterHero) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.PLAYER_AVATAR] = hero.linkedAvatar.name
+            prefs[Keys.SELECTED_GAME_CHARACTER_ID] = hero.id
+            prefs[Keys.CUSTOM_PHOTO_BASE64] = ""
+        }
+    }
+
+    suspend fun saveLocalAccountsAndActiveUser(
+        accounts: List<LocalAccountRecord>,
+        activeUsername: String?,
+        applyUsernameToEmptyName: Boolean = false,
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.LOCAL_ACCOUNTS_JSON] = LocalAccountAuthManager.encodeAccounts(accounts)
+            if (activeUsername != null) {
+                prefs[Keys.ACTIVE_LOCAL_USERNAME] = activeUsername
+                if (applyUsernameToEmptyName && activeUsername.isNotBlank()) {
+                    val currentName = prefs[Keys.PLAYER_NAME]?.trim().orEmpty()
+                    if (currentName.isEmpty() || currentName == "بازیکن" || currentName == "Player") {
+                        prefs[Keys.PLAYER_NAME] = activeUsername.take(40)
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun setActiveLocalUsername(username: String) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.ACTIVE_LOCAL_USERNAME] = username
         }
     }
 
