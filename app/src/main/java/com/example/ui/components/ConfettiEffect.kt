@@ -206,6 +206,7 @@ fun ConfettiCelebrationOverlay(
 @Composable
 fun All20CompletedCelebrationBanner(
     visible: Boolean,
+    bannerText: String? = null,
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -236,7 +237,7 @@ fun All20CompletedCelebrationBanner(
                     modifier = Modifier.size(20.dp),
                 )
                 Text(
-                    text = tr(
+                    text = bannerText ?: tr(
                         "فوق‌العاده! هر ۲۰ بخش را کامل کردید!",
                         "Amazing! All 20 Categories Completed!",
                     ),

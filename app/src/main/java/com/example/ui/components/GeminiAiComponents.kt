@@ -63,6 +63,7 @@ import com.example.ai.GeminiTextAssistUiState
 import com.example.ai.GeminiWordFinderUiState
 import com.example.ai.rememberAiTtsController
 import com.example.model.Category
+import com.example.ui.localization.currentAiBrand
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.title
@@ -180,6 +181,7 @@ fun GeminiWordFinderCard(
     modifier: Modifier = Modifier,
 ) {
     val lang = currentAppLanguage()
+    val aiBrand = currentAiBrand()
     val effectiveTts = ttsController ?: rememberAiTtsController()
     val categoryDesc = selectedCategory?.title(lang) ?: tr("دسته‌های کلیدی", "Key Categories")
 
@@ -216,14 +218,14 @@ fun GeminiWordFinderCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = tr("هوش مصنوعی Gemini", "Gemini AI"),
+                            contentDescription = tr("هوش مصنوعی $aiBrand", "$aiBrand AI"),
                             tint = RoyalGoldTop,
                             modifier = Modifier.padding(6.dp),
                         )
                     }
                     Column {
                         Text(
-                            text = tr("دستیار کلمه‌ساز Gemini", "Gemini Word Finder"),
+                            text = tr("دستیار کلمه‌ساز $aiBrand", "$aiBrand Word Finder"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.ExtraBold,
                         )
@@ -246,7 +248,7 @@ fun GeminiWordFinderCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Clear,
-                            contentDescription = tr("بستن پیشنهادها", "Clear Gemini results"),
+                            contentDescription = tr("بستن پیشنهادها", "Clear AI results"),
                         )
                     }
                 }
@@ -329,8 +331,8 @@ fun GeminiWordFinderCard(
                             )
                             Text(
                                 text = tr(
-                                    "در حال پرس‌وجو از Gemini برای حرف «$selectedLetter»...",
-                                    "Asking Gemini for «$selectedLetter» ideas...",
+                                    "در حال پرس‌وجو از $aiBrand برای حرف «$selectedLetter»...",
+                                    "Asking $aiBrand for «$selectedLetter» ideas...",
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -522,6 +524,7 @@ fun GeminiRoundJudgeCard(
     modifier: Modifier = Modifier,
 ) {
     val lang = currentAppLanguage()
+    val aiBrand = currentAiBrand()
     val effectiveTts = ttsController ?: rememberAiTtsController()
     val scopedState = if (judgeState is GeminiJudgeUiState.Success && judgeState.roundNumber != roundNumber) {
         GeminiJudgeUiState.Idle
@@ -553,21 +556,21 @@ fun GeminiRoundJudgeCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Psychology,
-                            contentDescription = tr("داور هوشمند Gemini", "Gemini Smart Judge"),
+                            contentDescription = tr("داور هوشمند $aiBrand", "$aiBrand Smart Judge"),
                             tint = RoyalGoldTop,
                             modifier = Modifier.padding(6.dp),
                         )
                     }
                     Column {
                         Text(
-                            text = tr("داور هوشمند Gemini", "Gemini AI Referee"),
+                            text = tr("داور هوشمند $aiBrand", "$aiBrand AI Referee"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.ExtraBold,
                         )
                         Text(
                             text = tr(
                                 "بررسی اعتبار کلمات خاص یا غیرمتعارف دور با هوش مصنوعی",
-                                "Verify uncommon or disputed answers with Gemini AI",
+                                "Verify uncommon or disputed answers with $aiBrand AI",
                             ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -595,7 +598,7 @@ fun GeminiRoundJudgeCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = tr("داوری هوشمند پاسخ‌های من با Gemini", "Judge My Answers with Gemini"),
+                            text = tr("داوری هوشمند پاسخ‌های من با $aiBrand", "Judge My Answers with $aiBrand"),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                         )
@@ -617,7 +620,7 @@ fun GeminiRoundJudgeCard(
                             modifier = Modifier.size(20.dp),
                         )
                         Text(
-                            text = tr("Gemini در حال بررسی تمام پاسخ‌های این دور است...", "Gemini is evaluating your round answers..."),
+                            text = tr("$aiBrand در حال بررسی تمام پاسخ‌های این دور است...", "$aiBrand is evaluating your round answers..."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -641,8 +644,8 @@ fun GeminiRoundJudgeCard(
                         ) {
                             Text(
                                 text = tr(
-                                    "نتیجه داوری Gemini: ${formatNum(acceptedByAi)} از ${formatNum(totalReviewed)} پاسخ تایید شد",
-                                    "Gemini Ruling: ${formatNum(acceptedByAi)} of ${formatNum(totalReviewed)} accepted",
+                                    "نتیجه داوری $aiBrand: ${formatNum(acceptedByAi)} از ${formatNum(totalReviewed)} پاسخ تایید شد",
+                                    "$aiBrand Ruling: ${formatNum(acceptedByAi)} of ${formatNum(totalReviewed)} accepted",
                                 ),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.ExtraBold,
@@ -702,9 +705,9 @@ fun GeminiRoundJudgeCard(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = if (scopedState.verdictsApplied) {
-                                        tr("رای Gemini اعمال شد ✓", "Gemini Applied ✓")
+                                        tr("رای $aiBrand اعمال شد ✓", "$aiBrand Applied ✓")
                                     } else {
-                                        tr("اعمال رای‌های Gemini", "Apply Gemini Verdicts")
+                                        tr("اعمال رای‌های $aiBrand", "Apply $aiBrand Verdicts")
                                     },
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
@@ -783,6 +786,7 @@ fun GeminiVerdictCategoryBadge(
     verdict: GeminiCategoryVerdict,
     modifier: Modifier = Modifier,
 ) {
+    val aiBrand = currentAiBrand()
     val bgColor = if (verdict.isValid) ScoreTenGreenBg.copy(alpha = 0.6f) else ScoreZeroRed.copy(alpha = 0.1f)
     val accent = if (verdict.isValid) ScoreTenGreen else ScoreZeroRed
     Surface(
@@ -804,7 +808,7 @@ fun GeminiVerdictCategoryBadge(
             )
             Text(
                 text = buildString {
-                    append(if (verdict.isValid) tr("نظر Gemini: قبول", "Gemini: Valid") else tr("نظر Gemini: رد", "Gemini: Invalid"))
+                    append(if (verdict.isValid) tr("نظر $aiBrand: قبول", "$aiBrand: Valid") else tr("نظر $aiBrand: رد", "$aiBrand: Invalid"))
                     if (verdict.reason.isNotBlank()) {
                         append(" — ")
                         append(verdict.reason)
@@ -835,6 +839,7 @@ fun GeminiTextAssistCard(
     ttsController: AiTtsController? = null,
     modifier: Modifier = Modifier,
 ) {
+    val aiBrand = currentAiBrand()
     val effectiveTts = ttsController ?: rememberAiTtsController()
     var questionText by rememberSaveable(utteranceId) { mutableStateOf("") }
     var lastSubmittedQuery by rememberSaveable(utteranceId) { mutableStateOf("") }
@@ -871,7 +876,7 @@ fun GeminiTextAssistCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = tr("هوش مصنوعی Gemini", "Gemini AI"),
+                            contentDescription = tr("هوش مصنوعی $aiBrand", "$aiBrand AI"),
                             tint = RoyalGoldTop,
                             modifier = Modifier.padding(6.dp),
                         )
@@ -1024,7 +1029,7 @@ fun GeminiTextAssistCard(
                                 modifier = Modifier.size(20.dp),
                             )
                             Text(
-                                text = tr("در حال دریافت پاسخ هوشمند Gemini...", "Asking Gemini AI..."),
+                                text = tr("در حال دریافت پاسخ هوشمند $aiBrand...", "Asking $aiBrand AI..."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1032,10 +1037,10 @@ fun GeminiTextAssistCard(
                     }
 
                     is GeminiTextAssistUiState.Streaming, is GeminiTextAssistUiState.Success -> {
-                        val responseText = when (state) {
-                            is GeminiTextAssistUiState.Streaming -> state.text
-                            is GeminiTextAssistUiState.Success -> state.text
-                            else -> ""
+                        val responseText = if (state is GeminiTextAssistUiState.Streaming) {
+                            state.text
+                        } else {
+                            (state as GeminiTextAssistUiState.Success).text
                         }
                         val isStreaming = state is GeminiTextAssistUiState.Streaming
                         Column(

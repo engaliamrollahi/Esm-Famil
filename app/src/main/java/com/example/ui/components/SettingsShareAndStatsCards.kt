@@ -71,6 +71,7 @@ import com.example.data.AppShareExporter
 import com.example.data.NeedsDocumentCreateException
 import com.example.model.AppLanguage
 import com.example.ui.localization.tr
+import com.example.ui.localization.trTone
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.LapisBlue
 import com.example.ui.theme.RoyalGold
@@ -616,12 +617,13 @@ fun SettingsResetCard(
     if (showResetStatsDialog) {
         AlertDialog(
             onDismissRequest = { showResetStatsDialog = false },
-            title = { Text(tr(language, "بازنشانی آمار و کارنامه", "Reset Report & Stats")) },
+            title = { Text(trTone(language, "بازنشانی آمار و کارنامه", "پاک کردن کلِ سابقه؟ 🧹😂", "Reset Report & Stats")) },
             text = {
                 Text(
-                    tr(
+                    trTone(
                         language,
                         "آیا مطمئن هستید که می‌خواهید آمار برد، تساوی، باخت و تحلیل حروف کارنامه خود را صفر کنید؟",
+                        "مطمئنی می‌خوای همه برد و باختا و کل کارنامتو بندازی تو سطل آشغال و از صفر شروع کنی؟ 🗑️",
                         "Are you sure you want to reset wins, draws, losses, scores, and your letter report card?",
                     ),
                 )
@@ -633,12 +635,12 @@ fun SettingsResetCard(
                         showResetStatsDialog = false
                     },
                 ) {
-                    Text(tr(language, "بله، پاک کن", "Yes, Reset"), color = MaterialTheme.colorScheme.error)
+                    Text(trTone(language, "بله، پاک کن", "آره، بسوزون بره!", "Yes, Reset"), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showResetStatsDialog = false }) {
-                    Text(tr(language, "انصراف", "Cancel"))
+                    Text(trTone(language, "انصراف", "دست نگه دار! 😅", "Cancel"))
                 }
             },
         )
@@ -647,12 +649,13 @@ fun SettingsResetCard(
     if (showResetStyleDialog) {
         AlertDialog(
             onDismissRequest = { showResetStyleDialog = false },
-            title = { Text(tr(language, "بازگردانی تنظیمات ظاهری", "Restore Appearance Defaults")) },
+            title = { Text(trTone(language, "بازگردانی تنظیمات ظاهری", "برگشت به قیافه کارخونه 🎨", "Restore Appearance Defaults")) },
             text = {
                 Text(
-                    tr(
+                    trTone(
                         language,
                         "فونت، اندازه متن، پالت رنگی، گوشه کارت‌ها و بلندی صدا به حالت پیش‌فرض بازمی‌گردند (آمار و کارنامه حفظ می‌شود).",
+                        "رنگ و فونت و قیافه برنامه برمی‌گرده به روز اولِ کارخونه! (خیالت راحت، رکورد و کارنامه‌ات سر جاش می‌مونه 😎)",
                         "Font, text size, color palette, corner style, and audio levels will reset to defaults (game report & stats remain safe).",
                     ),
                 )
@@ -664,12 +667,12 @@ fun SettingsResetCard(
                         showResetStyleDialog = false
                     },
                 ) {
-                    Text(tr(language, "بازگردانی", "Restore"))
+                    Text(trTone(language, "بازگردانی", "برش گردون به کارخونه!", "Restore"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showResetStyleDialog = false }) {
-                    Text(tr(language, "انصراف", "Cancel"))
+                    Text(trTone(language, "انصراف", "بی‌خیال", "Cancel"))
                 }
             },
         )

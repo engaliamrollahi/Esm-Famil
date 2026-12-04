@@ -55,14 +55,14 @@ class EconomyEnergyAndAiTest {
         assertFalse(state.isExhausted)
 
         repeat(10) { idx ->
-            val (ok, next) = EconomyAndEnergyEngine.tryConsumeEnergy(state, day1)
+            val (ok, next) = EconomyAndEnergyEngine.tryConsumeEnergy(state, day1, nowMs = 1_000_000L + idx * 100L)
             assertTrue("Consume #${idx + 1} should succeed", ok)
             state = next
         }
         assertEquals(0, state.currentEnergy)
         assertTrue(state.isExhausted)
 
-        val (blocked, afterBlocked) = EconomyAndEnergyEngine.tryConsumeEnergy(state, day1)
+        val (blocked, afterBlocked) = EconomyAndEnergyEngine.tryConsumeEnergy(state, day1, nowMs = 1_005_000L)
         assertFalse(blocked)
         assertEquals(0, afterBlocked.currentEnergy)
 
@@ -73,6 +73,72 @@ class EconomyEnergyAndAiTest {
         val rolledOver = EconomyAndEnergyEngine.normalizeEnergyForDate(state, day2)
         assertEquals(10, rolledOver.currentEnergy)
         assertEquals(day2, rolledOver.lastResetDateKey)
+    }
+
+    @Test
+    fun `progressive recovery timer scales 1 3 5 up to 19 minutes and auto-recovers`() {
+        assertEquals(0, EconomyAndEnergyEngine.recoveryDurationMinutesForEnergy(10))
+        assertEquals(1, EconomyAndEnergyEngine.recoveryDurationMinutesForEnergy(9))
+        assertEquals(3, EconomyAndEnergyEngine.recoveryDurationMinutesForEnergy(8))
+        assertEquals(5, EconomyAndEnergyEngine.recoveryDurationMinutesForEnergy(7))
+        assertEquals(19, EconomyAndEnergyEngine.recoveryDurationMinutesForEnergy(0))
+
+        val day = "2026-12-04"
+        val t0 = 10_000_000L
+        // Consume 1 -> energy 9, timer should be +1 minute
+        val (ok1, s9) = EconomyAndEnergyEngine.tryConsumeEnergy(EnergyState(lastResetDateKey = day), day, t0)
+        assertTrue(ok1)
+        assertEquals(9, s9.currentEnergy)
+        assertEquals(t0 + 60_000L, s9.nextRecoveryAtMs)
+
+        // Consume 2nd -> energy 8, timer should be +3 minutes
+        val t1 = t0 + 10_000L
+        val (ok2, s8) = EconomyAndEnergyEngine.tryConsumeEnergy(s9, day, t1)
+        assertTrue(ok2)
+        assertEquals(8, s8.currentEnergy)
+        assertEquals(t1 + 180_000L, s8.nextRecoveryAtMs)
+
+        // Advance +3 minutes -> auto recovers to 9 and schedules +1 minute for 10
+        val tAfter3m = t1 + 180_000L
+        val recovered9 = EconomyAndEnergyEngine.processRecoveryTicks(s8, tAfter3m)
+        assertEquals(9, recovered9.currentEnergy)
+        assertEquals(tAfter3m + 60_000L, recovered9.nextRecoveryAtMs)
+
+        // Advance +1 more minute -> reaches 10 and clears timer
+        val recovered10 = EconomyAndEnergyEngine.processRecoveryTicks(recovered9, tAfter3m + 60_000L)
+        assertEquals(10, recovered10.currentEnergy)
+        assertEquals(0L, recovered10.nextRecoveryAtMs)
+    }
+
+    @Test
+    fun `coffee adds 1 energy and energy drink sets 15 with orange bar until reaching 10`() {
+        val day = "2026-12-04"
+        val t0 = 50_000_000L
+
+        val lowState = EnergyState(currentEnergy = 8, lastResetDateKey = day, nextRecoveryAtMs = t0 + 180_000L)
+        val afterCoffee = EconomyAndEnergyEngine.addCoffeeEnergy(lowState, day, t0)
+        assertEquals(9, afterCoffee.currentEnergy)
+        assertFalse(afterCoffee.isOrangeBoosted)
+
+        val boosted = EconomyAndEnergyEngine.activateEnergyDrink(day)
+        assertEquals(15, boosted.currentEnergy)
+        assertTrue(boosted.isOrangeBoosted)
+
+        // Consuming 15 -> 14 -> 13 -> 12 -> 11 keeps orange boost active
+        var cursor = boosted
+        repeat(4) { idx ->
+            val (ok, next) = EconomyAndEnergyEngine.tryConsumeEnergy(cursor, day, t0 + idx * 1_000L)
+            assertTrue(ok)
+            assertTrue("Should stay orange at ${next.currentEnergy} (>10)", next.isOrangeBoosted)
+            cursor = next
+        }
+        assertEquals(11, cursor.currentEnergy)
+
+        // Dropping to 10 turns the bar back to green (isOrangeBoosted == false)
+        val (okLastBoost, atTen) = EconomyAndEnergyEngine.tryConsumeEnergy(cursor, day, t0 + 5_000L)
+        assertTrue(okLastBoost)
+        assertEquals(10, atTen.currentEnergy)
+        assertFalse("Bar must return to green upon reaching 10", atTen.isOrangeBoosted)
     }
 
     @Test

@@ -15,17 +15,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.example.model.AiProvider
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
 import com.example.model.AppFontPreset
 import com.example.model.AppLanguage
 import com.example.model.FontScalePreset
+import com.example.model.PersonaProfile
 import com.example.model.ThemeMode
 import com.example.ui.localization.LocalAppLanguage
 
 val LocalReduceAnimations = staticCompositionLocalOf { false }
 val LocalHapticsEnabled = staticCompositionLocalOf { true }
 val LocalAiAutoReadAloud = staticCompositionLocalOf { false }
+val LocalAiProvider = staticCompositionLocalOf { AiProvider.GEMINI }
+val LocalPersonaProfile = staticCompositionLocalOf { PersonaProfile() }
 
 private val DarkColorScheme = darkColorScheme(
     primary = SoftTealDark,
@@ -277,6 +281,8 @@ fun EsmFamilTheme(
     reduceAnimations: Boolean = false,
     hapticsEnabled: Boolean = true,
     aiAutoReadAloud: Boolean = false,
+    aiProvider: AiProvider = AiProvider.GEMINI,
+    persona: PersonaProfile = PersonaProfile(),
     content: @Composable () -> Unit,
 ) {
     val useDarkTheme = when (themeMode) {
@@ -305,6 +311,8 @@ fun EsmFamilTheme(
         LocalReduceAnimations provides reduceAnimations,
         LocalHapticsEnabled provides hapticsEnabled,
         LocalAiAutoReadAloud provides aiAutoReadAloud,
+        LocalAiProvider provides aiProvider,
+        LocalPersonaProfile provides persona,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

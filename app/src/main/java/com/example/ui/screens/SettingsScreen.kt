@@ -51,7 +51,9 @@ import androidx.compose.ui.unit.dp
 import com.example.ai.AiTtsController
 import com.example.ai.GeminiTextAssistUiState
 import com.example.model.AiModelPreset
+import com.example.model.AiProvider
 import com.example.model.AiResponseStyle
+import com.example.model.AiSpeechTone
 import com.example.model.AiThinkingPreset
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
@@ -63,6 +65,7 @@ import com.example.model.FontScalePreset
 import com.example.model.GameSettings
 import com.example.model.LetterPickMode
 import com.example.model.MusicTrack
+import com.example.model.OpenAiModelPreset
 import com.example.model.PlayerAnalyticsState
 import com.example.model.SoundEffectPack
 import com.example.model.ThemeMode
@@ -79,8 +82,10 @@ import com.example.ui.components.LanguageAndBehaviorCard
 import com.example.ui.components.PlayerReportCard
 import com.example.ui.components.SettingsResetCard
 import com.example.ui.components.TypographyCustomizationCard
+import com.example.ui.localization.currentAiBrand
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatDuration
+import com.example.ui.localization.shortBrand
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
 import com.example.ui.theme.EmeraldPlay
@@ -94,7 +99,7 @@ private enum class SettingsCategoryFilter(
     val icon: ImageVector,
 ) {
     ALL("all", "همه بخش‌ها", "All", Icons.Rounded.Apps),
-    AI("ai", "هوش مصنوعی", "Gemini AI", Icons.Rounded.AutoAwesome),
+    AI("ai", "هوش مصنوعی", "AI Studio", Icons.Rounded.AutoAwesome),
     APPEARANCE("appearance", "ظاهر و فونت", "Look & Font", Icons.Rounded.Palette),
     AUDIO("audio", "صدا و لرزش", "Audio & Haptics", Icons.Rounded.LibraryMusic),
     GAMEPLAY("gameplay", "قوانین و زبان", "Rules & App", Icons.Rounded.Tune),
@@ -150,9 +155,12 @@ fun SettingsScreen(
     onAskGeminiSettings: (String) -> Unit = {},
     onClearGeminiSettings: () -> Unit = {},
     onSetAiEnabled: (Boolean) -> Unit = {},
+    onSetAiProvider: (AiProvider) -> Unit = {},
     onSetAiModelPreset: (AiModelPreset) -> Unit = {},
+    onSetOpenAiModelPreset: (OpenAiModelPreset) -> Unit = {},
     onSetAiThinkingPreset: (AiThinkingPreset) -> Unit = {},
     onSetAiResponseStyle: (AiResponseStyle) -> Unit = {},
+    onSetAiSpeechTone: (AiSpeechTone) -> Unit = {},
     onSetAiCreativity: (Float) -> Unit = {},
     onSetAiAutoReadAloud: (Boolean) -> Unit = {},
     onResetAiSettingsDefaults: () -> Unit = {},
@@ -160,6 +168,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val lang = currentAppLanguage()
+    val aiBrand = currentAiBrand()
     val scrollState = rememberScrollState()
     val (vpnStatus, refreshVpnStatus) = rememberVpnStatus()
 
@@ -304,15 +313,15 @@ fun SettingsScreen(
                 )
             }
 
-            // Gemini Smart Settings Advisor Card
+            // Smart Settings Advisor Card
             GeminiTextAssistCard(
-                title = tr(lang, "مشاور هوشمند تنظیمات Gemini", "Gemini Settings Advisor"),
+                title = tr(lang, "مشاور هوشمند تنظیمات $aiBrand", "$aiBrand Settings Advisor"),
                 subtitle = tr(
                     lang,
                     "پیشنهاد بهترین زمان، سختی، حروف و ظاهر بر اساس تنظیمات و سطح شما",
                     "Personalized timer, difficulty, letter pool & UI recommendations",
                 ),
-                primaryButtonLabel = tr(lang, "مشورت با Gemini", "Ask Gemini"),
+                primaryButtonLabel = tr(lang, "مشورت با $aiBrand", "Ask $aiBrand"),
                 state = geminiSettingsState,
                 utteranceId = "settings_advisor",
                 testTagPrefix = "settings_gemini",
@@ -328,7 +337,7 @@ fun SettingsScreen(
                 ttsController = ttsController,
             )
 
-            // Category 0: Gemini AI Personalization & VPN Status
+            // Category 0: AI Provider, Models & VPN Status
             if (selectedFilter == SettingsCategoryFilter.ALL || selectedFilter == SettingsCategoryFilter.AI) {
                 AiCustomizationCard(
                     settings = settings,
@@ -338,9 +347,12 @@ fun SettingsScreen(
                     onToggle = { aiExpanded = !aiExpanded },
                     onRefreshVpn = refreshVpnStatus,
                     onSetAiEnabled = onSetAiEnabled,
+                    onSetAiProvider = onSetAiProvider,
                     onSetAiModelPreset = onSetAiModelPreset,
+                    onSetOpenAiModelPreset = onSetOpenAiModelPreset,
                     onSetAiThinkingPreset = onSetAiThinkingPreset,
                     onSetAiResponseStyle = onSetAiResponseStyle,
+                    onSetAiSpeechTone = onSetAiSpeechTone,
                     onSetAiCreativity = onSetAiCreativity,
                     onSetAiAutoReadAloud = onSetAiAutoReadAloud,
                     onResetAiDefaults = onResetAiSettingsDefaults,
@@ -479,12 +491,17 @@ private fun SettingsOverviewStrip(
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        val activeModelTitle = if (settings.aiProvider == AiProvider.CHATGPT) {
+            settings.openAiModelPreset.title(language)
+        } else {
+            settings.aiModelPreset.title(language)
+        }
         OverviewPill(
             icon = if (vpnStatus.isConnected) Icons.Rounded.VpnKey else Icons.Rounded.GppBad,
             label = if (!vpnStatus.isConnected) {
                 tr(language, "VPN خاموش!", "VPN OFF!")
             } else if (settings.aiEnabled) {
-                settings.aiModelPreset.title(language)
+                "${settings.aiProvider.shortBrand(language)}: $activeModelTitle • ${settings.aiSpeechTone.title(language)}"
             } else {
                 tr(language, "AI خاموش", "AI Off")
             },

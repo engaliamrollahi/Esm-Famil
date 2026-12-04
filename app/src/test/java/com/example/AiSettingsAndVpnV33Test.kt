@@ -1,9 +1,13 @@
 package com.example
 
+import com.example.ai.AiPromptBuilder
 import com.example.ai.GeminiAiRepository
 import com.example.model.AiModelPreset
 import com.example.model.AiResponseStyle
+import com.example.model.AiSpeechTone
 import com.example.model.AiThinkingPreset
+import com.example.model.AppLanguage
+import com.example.model.Category
 import com.example.model.GameSettings
 import com.example.model.ReleaseHistoryCatalog
 import com.google.firebase.ai.type.ThinkingLevel
@@ -53,20 +57,44 @@ class AiSettingsAndVpnV33Test {
         assertEquals(AiModelPreset.HYDROGEN_4, defaults.aiModelPreset)
         assertEquals(AiThinkingPreset.FAST, defaults.aiThinkingPreset)
         assertEquals(AiResponseStyle.BALANCED, defaults.aiResponseStyle)
+        assertEquals(AiSpeechTone.FORMAL, defaults.aiSpeechTone)
         assertEquals(0.7f, defaults.aiCreativity, 0.001f)
         assertFalse(defaults.aiAutoReadAloud)
 
         assertEquals(AiModelPreset.HYDROGEN_4, AiModelPreset.fromId("unknown_model"))
         assertEquals(AiThinkingPreset.FAST, AiThinkingPreset.fromId("invalid_speed"))
         assertEquals(AiResponseStyle.BALANCED, AiResponseStyle.fromId(null))
+        assertEquals(AiSpeechTone.FORMAL, AiSpeechTone.fromId("invalid_tone"))
+        assertEquals(AiSpeechTone.LITTLE_GIRL, AiSpeechTone.fromId("little_girl"))
+        assertEquals(AiSpeechTone.LATI, AiSpeechTone.fromId("lati"))
+        assertEquals(AiSpeechTone.GEN_Z_80S, AiSpeechTone.fromId("gen_z_80s"))
         assertEquals(AiModelPreset.ARGON_4, AiModelPreset.fromId(AiModelPreset.ARGON_4.modelName))
     }
 
     @Test
-    fun `release history spans strictly across the 3 build days`() {
+    fun `ai speech tones cover all 7 personas and inject authentic vocabulary into prompts`() {
+        assertEquals(7, AiSpeechTone.entries.size)
+        assertTrue(AiSpeechTone.LITTLE_GIRL.promptInstruction.contains("اوجولات"))
+        assertTrue(AiSpeechTone.LATI.promptInstruction.contains("ملوان"))
+        assertTrue(AiSpeechTone.GEN_Z_80S.promptInstruction.contains("پیک‌می"))
+
+        val genZSettings = GameSettings(aiSpeechTone = AiSpeechTone.GEN_Z_80S)
+        val prompt = AiPromptBuilder.buildWordFinderPrompt(
+            targetLetter = "م",
+            scriptModeLabel = "PERSIAN",
+            categoryFilter = Category.BOY_NAME,
+            language = AppLanguage.PERSIAN,
+            aiSettings = genZSettings,
+        )
+        assertTrue(prompt.contains("دهه هشتادی"))
+        assertTrue(prompt.contains("رل"))
+    }
+
+    @Test
+    fun `release history spans accurately across active build days`() {
         val uniqueDates = ReleaseHistoryCatalog.entries.map { it.releaseGregorianDate }.toSet()
-        assertEquals(setOf("2026-12-01", "2026-12-02", "2026-12-03"), uniqueDates)
+        assertEquals(setOf("2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"), uniqueDates)
         val versions = ReleaseHistoryCatalog.entries.map { it.version }
-        assertEquals((1..33).toList(), versions)
+        assertEquals((1..39).toList(), versions)
     }
 }

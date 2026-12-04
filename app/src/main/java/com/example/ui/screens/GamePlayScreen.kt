@@ -99,6 +99,7 @@ import com.example.model.ActiveRoundState
 import com.example.model.Category
 import com.example.model.GameMode
 import com.example.model.GameVariant
+import com.example.model.PersianHumorAndPersonaEngine
 import com.example.model.PlayerAvatar
 import com.example.ui.components.All20CompletedCelebrationBanner
 import com.example.ui.components.CircularCountdownRing
@@ -109,12 +110,15 @@ import com.example.ui.components.LetterRouletteBanner
 import com.example.ui.components.PersianTileBackdrop
 import com.example.ui.components.RoyalDuelArenaBanner
 import com.example.ui.components.categoryIcon
+import com.example.ui.localization.currentAiBrand
 import com.example.ui.localization.currentAppLanguage
+import com.example.ui.localization.currentPersonaProfile
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.localizedOpponentName
 import com.example.ui.localization.localizedPlayerName
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
+import com.example.ui.localization.trTone
 import com.example.ui.theme.CarvedWoodInk
 import com.example.ui.theme.CarvedWoodTop
 import com.example.ui.theme.EmeraldPlay
@@ -185,6 +189,7 @@ fun GamePlayScreen(
     val haptic = LocalHapticFeedback.current
     val currentView = LocalView.current
     val lang = currentAppLanguage()
+    val persona = currentPersonaProfile()
 
     DisposableEffect(currentView, keepScreenOn) {
         val prevKeepScreenOn = currentView.keepScreenOn
@@ -304,6 +309,7 @@ fun GamePlayScreen(
                                 )
                             }
                             if (roundState.gameMode == GameMode.AI) {
+                                val aiBrand = currentAiBrand()
                                 IconButton(
                                     onClick = { showGeminiSoloSheet = true },
                                     modifier = Modifier
@@ -312,7 +318,7 @@ fun GamePlayScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.AutoAwesome,
-                                        contentDescription = tr("همیار هوشمند Gemini", "Gemini AI Companion"),
+                                        contentDescription = tr("همیار هوشمند $aiBrand", "$aiBrand AI Companion"),
                                         tint = RoyalGold,
                                     )
                                 }
@@ -411,8 +417,9 @@ fun GamePlayScreen(
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                 ) {
                     Game3DButton(
-                        text = tr(
+                        text = trTone(
                             "استپ! تمام کردم (${formatNum(filledCount)}/${formatNum(totalCount)})",
+                            "استپ بزن بترکه! (${formatNum(filledCount)}/${formatNum(totalCount)}) 🚩",
                             "STOP! Done (${formatNum(filledCount)}/${formatNum(totalCount)})",
                         ),
                         onClick = {
@@ -959,6 +966,7 @@ fun GamePlayScreen(
 
         All20CompletedCelebrationBanner(
             visible = show20CompletedBanner,
+            bannerText = PersianHumorAndPersonaEngine.all20BannerText(persona, lang),
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
@@ -978,12 +986,13 @@ fun GamePlayScreen(
     if (showStopConfirm) {
         AlertDialog(
             onDismissRequest = { showStopConfirm = false },
-            title = { Text(tr("توقف و پایان دور", "Stop This Round?")) },
+            title = { Text(PersianHumorAndPersonaEngine.stopConfirmTitle(persona, lang)) },
             text = {
                 Text(
-                    tr(
-                        "هنوز ${formatNum(totalCount - filledCount)} بخش خالی مانده است. مطمئنید می‌خواهید دور را تمام کنید؟",
-                        "You still have ${formatNum(totalCount - filledCount)} empty categories. Finish the round now?",
+                    PersianHumorAndPersonaEngine.stopConfirmBody(
+                        persona = persona,
+                        language = lang,
+                        emptyCount = (totalCount - filledCount).coerceAtLeast(0),
                     ),
                 )
             },
@@ -994,12 +1003,16 @@ fun GamePlayScreen(
                         onSubmitRound()
                     },
                 ) {
-                    Text(tr("بله، استپ!", "Yes, STOP!"), color = TerracottaRose, fontWeight = FontWeight.Bold)
+                    Text(
+                        trTone("بله، استپ!", "آره بابا، استپ! 🚩", "Yes, STOP!"),
+                        color = TerracottaRose,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showStopConfirm = false }) {
-                    Text(tr("ادامه بازی", "Keep Writing"))
+                    Text(trTone("ادامه بازی", "نه صبر کن بنویسم!", "Keep Writing"))
                 }
             },
         )
@@ -1008,7 +1021,7 @@ fun GamePlayScreen(
     if (waitingForOpponentAnswers) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text(tr("همگام‌سازی پاسخ‌ها", "Syncing Answers")) },
+            title = { Text(trTone("همگام‌سازی پاسخ‌ها", "در حال جمع کردن برگه‌ها 📋", "Syncing Answers")) },
             text = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1017,13 +1030,15 @@ fun GamePlayScreen(
                     CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
                     Text(
                         text = if (roundState.participants.size > 2) {
-                            tr(
+                            trTone(
                                 "پاسخ‌های شما ارسال شد. در حال دریافت پاسخ‌های سایر بازیکنان (${formatNum(roundState.participants.size)} نفر)...",
+                                "برگه تو اومد دست داور! وایسا بقیه (${formatNum(roundState.participants.size)} نفر) هم قاشق‌چنگال بذارن زمین...",
                                 "Your answers were sent. Waiting for the other players (${formatNum(roundState.participants.size)} total)...",
                             )
                         } else {
-                            tr(
+                            trTone(
                                 "پاسخ‌های شما ارسال شد. در حال دریافت پاسخ‌های $displayOpponent...",
+                                "پاسخات رسید! منتظریم ببینیم $displayOpponent چه گُلی کاشته... 👀",
                                 "Your answers were sent. Waiting for $displayOpponent...",
                             )
                         },
@@ -1033,7 +1048,7 @@ fun GamePlayScreen(
             },
             confirmButton = {
                 TextButton(onClick = onExitGame) {
-                    Text(tr("لغو و خروج", "Cancel & Exit"), color = MaterialTheme.colorScheme.error)
+                    Text(trTone("لغو و خروج", "بی‌خیال، بزن بیرون", "Cancel & Exit"), color = MaterialTheme.colorScheme.error)
                 }
             },
         )
@@ -1042,14 +1057,9 @@ fun GamePlayScreen(
     if (showExitConfirm) {
         AlertDialog(
             onDismissRequest = { showExitConfirm = false },
-            title = { Text(tr("خروج از بازی", "Leave Match")) },
+            title = { Text(PersianHumorAndPersonaEngine.exitMatchTitle(persona, lang)) },
             text = {
-                Text(
-                    tr(
-                        "آیا می‌خواهید از این دور خارج شوید؟ پیشرفت فعلی ذخیره نخواهد شد.",
-                        "Are you sure you want to leave this round? Current progress won't be saved.",
-                    )
-                )
+                Text(PersianHumorAndPersonaEngine.exitMatchBody(persona, lang))
             },
             confirmButton = {
                 TextButton(
@@ -1058,18 +1068,22 @@ fun GamePlayScreen(
                         onExitGame()
                     }
                 ) {
-                    Text(tr("خروج به خانه", "Back to Home"), color = MaterialTheme.colorScheme.error)
+                    Text(
+                        trTone("خروج به خانه", "آره، فرار به خانه 🏃", "Back to Home"),
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showExitConfirm = false }) {
-                    Text(tr("ادامه بازی", "Keep Playing"))
+                    Text(trTone("ادامه بازی", "نه، می‌مونم می‌جنگم! 💪", "Keep Playing"))
                 }
             },
         )
     }
 
     if (showGeminiSoloSheet && roundState.gameMode == GameMode.AI) {
+        val aiBrand = currentAiBrand()
         AlertDialog(
             onDismissRequest = { showGeminiSoloSheet = false },
             title = {
@@ -1083,19 +1097,28 @@ fun GamePlayScreen(
                         tint = RoyalGold,
                     )
                     Text(
-                        text = tr("همیار هوشمند Gemini در بازی", "Gemini Solo Companion"),
+                        text = trTone(
+                            "همیار هوشمند $aiBrand در بازی",
+                            "رسوندن تقلبِ حلال با $aiBrand 💡😂",
+                            "$aiBrand Solo Companion",
+                        ),
                         fontWeight = FontWeight.ExtraBold,
                     )
                 }
             },
             text = {
                 GeminiTextAssistCard(
-                    title = tr("پیشنهاد سریع برای دور ${formatNum(roundState.roundNumber)}", "Round ${formatNum(roundState.roundNumber)} Quick Ideas"),
-                    subtitle = tr(
+                    title = trTone(
+                        "پیشنهاد سریع برای دور ${formatNum(roundState.roundNumber)}",
+                        "ایده‌های آتیشی برای دور ${formatNum(roundState.roundNumber)}",
+                        "Round ${formatNum(roundState.roundNumber)} Quick Ideas",
+                    ),
+                    subtitle = trTone(
                         "کمک هوشمند بر اساس حرف و بخش‌های خالی مانده",
+                        "اگه مخت قفل کرده، یواشکی از هوش‌مصنوعی ایده بقاپ!",
                         "Smart clues for active letters & empty categories",
                     ),
-                    primaryButtonLabel = tr("دریافت ایده و کمک از Gemini", "Get Gemini Ideas"),
+                    primaryButtonLabel = trTone("دریافت ایده و کمک از $aiBrand", "از $aiBrand تقلبِ فکری بگیر!", "Get $aiBrand Ideas"),
                     state = geminiSoloHelperState,
                     utteranceId = "solo_round_helper_${roundState.roundNumber}",
                     testTagPrefix = "gameplay_gemini",
@@ -1107,7 +1130,7 @@ fun GamePlayScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showGeminiSoloSheet = false }) {
-                    Text(tr("بازگشت به بازی", "Back to Match"), fontWeight = FontWeight.Bold)
+                    Text(trTone("بازگشت به بازی", "بزن بریم تو بازی!", "Back to Match"), fontWeight = FontWeight.Bold)
                 }
             },
         )

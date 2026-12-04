@@ -84,6 +84,7 @@ import com.example.model.Category
 import com.example.model.GameVariant
 import com.example.ui.components.GeminiTextAssistCard
 import com.example.ui.localization.badge
+import com.example.ui.localization.currentAiBrand
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.title
@@ -222,13 +223,14 @@ fun GuideScreen(
                         GuideSection.GAME_VARIANTS -> GameVariantsSection(lang)
                         GuideSection.CONVERTERS -> ConvertersSection(onShowMessage = onShowMessage)
                     }
+                    val aiBrand = currentAiBrand()
                     GeminiTextAssistCard(
-                        title = tr("دستیار هوشمند راهنمای Gemini", "Gemini AI Guide Assistant"),
+                        title = tr("دستیار هوشمند راهنمای $aiBrand", "$aiBrand AI Guide Assistant"),
                         subtitle = tr(
                             "هر سوالی درباره قوانین، امتیازدهی، حالت چلنجر، سکه یا انرژی قهوه دارید بپرسید",
                             "Ask anything about rules, 10/5/0 scoring, Challenger, Coins or Coffee Energy",
                         ),
-                        primaryButtonLabel = tr("پرسش از Gemini", "Ask Gemini"),
+                        primaryButtonLabel = tr("پرسش از $aiBrand", "Ask $aiBrand"),
                         state = geminiGuideState,
                         utteranceId = "guide_assistant",
                         testTagPrefix = "guide_gemini",

@@ -77,6 +77,7 @@ import com.example.ui.localization.formatDuration
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
+import com.example.ui.localization.trTone
 import com.example.ui.theme.CarvedWoodInk
 import com.example.ui.theme.CarvedWoodLip
 import com.example.ui.theme.CarvedWoodTop
@@ -353,6 +354,7 @@ fun AudioAndHapticsCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LanguageAndBehaviorCard(
     settings: GameSettings,
@@ -365,10 +367,14 @@ fun LanguageAndBehaviorCard(
     onSetReduceAnimations: (Boolean) -> Unit,
 ) {
     val summary = "${settings.language.nativeTitle} • " +
-        if (settings.keepScreenOn) tr(language, "صفحه روشن در بازی", "Awake in match") else tr(language, "قفل عادی صفحه", "Normal screen timeout")
+        if (settings.keepScreenOn) {
+            trTone(language, "صفحه روشن در بازی", "صفحه همیشه بیدار", "Awake in match")
+        } else {
+            trTone(language, "قفل عادی صفحه", "خواب عادی گوشی", "Normal screen timeout")
+        }
 
     SettingsAccordionCard(
-        title = tr(language, "زبان و رفتار هوشمند برنامه", "Language & App Behavior"),
+        title = trTone(language, "زبان و رفتار هوشمند برنامه", "زبون و اخلاقِ برنامه 😂", "Language & App Behavior"),
         summary = summary,
         icon = Icons.Rounded.Translate,
         accentColor = EmeraldPlay,
@@ -381,22 +387,32 @@ fun LanguageAndBehaviorCard(
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                text = tr(language, "زبان برنامه / App Language:", "App Language / زبان برنامه:"),
+                text = trTone(
+                    language,
+                    "زبان و لحن برنامه / App Language:",
+                    "لحن و زبون برنامه (خودمونیِ خنده‌دار فعاله 😄):",
+                    "App Language / زبان برنامه:",
+                ),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 AppLanguage.entries.forEach { option ->
                     FilterChip(
                         selected = settings.language == option,
                         onClick = { onSetLanguage(option) },
-                        label = { Text(option.nativeTitle) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("settings_lang_${option.code}"),
+                        label = {
+                            Text(
+                                text = option.nativeTitle,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        },
+                        modifier = Modifier.testTag("settings_lang_${option.code}"),
                     )
                 }
             }
@@ -406,8 +422,13 @@ fun LanguageAndBehaviorCard(
 
         SettingsSwitchRow(
             icon = Icons.Rounded.BrightnessHigh,
-            title = tr(language, "روشن ماندن صفحه هنگام بازی", "Keep Screen Awake During Match"),
-            subtitle = tr(language, "جلوگیری از خاموش شدن صفحه حین تایپ کلمات", "Prevents screen dimming while writing answers"),
+            title = trTone(language, "روشن ماندن صفحه هنگام بازی", "بیدار نگه داشتن صفحه وسط بازی", "Keep Screen Awake During Match"),
+            subtitle = trTone(
+                language,
+                "جلوگیری از خاموش شدن صفحه حین تایپ کلمات",
+                "نذاریم وسط فکر کردن، گوشی بره لالا و حریف ازت جلو بیفته!",
+                "Prevents screen dimming while writing answers",
+            ),
             checked = settings.keepScreenOn,
             onCheckedChange = onSetKeepScreenOn,
             switchTestTag = "settings_keep_screen_switch",
@@ -415,8 +436,13 @@ fun LanguageAndBehaviorCard(
 
         SettingsSwitchRow(
             icon = Icons.Rounded.Flag,
-            title = tr(language, "تایید قبل از زدن استاپ", "Confirm Before Stop"),
-            subtitle = tr(language, "نمایش سوال تایید اگر همه بخش‌ها پر نشده باشند", "Ask confirmation if categories are still empty"),
+            title = trTone(language, "تایید قبل از زدن استاپ", "ترمز دستی قبل از استپ", "Confirm Before Stop"),
+            subtitle = trTone(
+                language,
+                "نمایش سوال تایید اگر همه بخش‌ها پر نشده باشند",
+                "یه «مطمئنی؟» بهت بگه که یهو با ده تا خونه خالی استپ نزنی!",
+                "Ask confirmation if categories are still empty",
+            ),
             checked = settings.confirmBeforeStop,
             onCheckedChange = onSetConfirmBeforeStop,
             switchTestTag = "settings_confirm_stop_switch",
@@ -424,8 +450,13 @@ fun LanguageAndBehaviorCard(
 
         SettingsSwitchRow(
             icon = Icons.Rounded.Animation,
-            title = tr(language, "کاهش انیمیشن‌ها (حالت آرام)", "Reduce Motion & Confetti"),
-            subtitle = tr(language, "مناسب برای تمرکز بیشتر و صرفه‌جویی در باتری", "Minimal motion effects and battery-friendly UI"),
+            title = trTone(language, "کاهش انیمیشن‌ها (حالت آرام)", "حالت ذن و بی‌سروصدا", "Reduce Motion & Confetti"),
+            subtitle = trTone(
+                language,
+                "مناسب برای تمرکز بیشتر و صرفه‌جویی در باتری",
+                "رقص و کاغذرنگی کمتر، تمرکز و باتری بیشتر!",
+                "Minimal motion effects and battery-friendly UI",
+            ),
             checked = settings.reduceAnimations,
             onCheckedChange = onSetReduceAnimations,
             switchTestTag = "settings_reduce_animations_switch",

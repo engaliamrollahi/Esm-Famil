@@ -15,7 +15,7 @@ data class JalaliDate(
 
     fun formatForDisplay(language: AppLanguage): String {
         val raw = toCanonicalString()
-        return if (language == AppLanguage.PERSIAN) toPersianDigits(raw) else raw
+        return if (language.isPersian) toPersianDigits(raw) else raw
     }
 
     companion object {
@@ -64,7 +64,7 @@ object PersianCalendarHelper {
 
     fun monthName(month: Int, language: AppLanguage): String {
         val idx = (month - 1).coerceIn(0, 11)
-        return if (language == AppLanguage.PERSIAN) MONTH_NAMES_FA[idx] else MONTH_NAMES_EN[idx]
+        return if (language.isPersian) MONTH_NAMES_FA[idx] else MONTH_NAMES_EN[idx]
     }
 
     fun todayJalali(nowMs: Long = System.currentTimeMillis()): JalaliDate {

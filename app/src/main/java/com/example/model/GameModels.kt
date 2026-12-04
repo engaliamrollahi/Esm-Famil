@@ -60,7 +60,11 @@ enum class ThemeMode(val titleFa: String) {
 
 enum class AppLanguage(val code: String, val nativeTitle: String) {
     PERSIAN("fa", "فارسی"),
-    ENGLISH("en", "English"),
+    PERSIAN_SLANG("fa_slang", "فارسی خودمونی"),
+    ENGLISH("en", "English");
+
+    val isPersian: Boolean get() = this != ENGLISH
+    val isColloquial: Boolean get() = this == PERSIAN_SLANG
 }
 
 enum class GameVariant(
@@ -246,6 +250,100 @@ enum class AppCornerStyle(
     PILL_SOFT("pill_soft", "نرم و گرد", "Soft Pill"),
 }
 
+enum class AiProvider(
+    val id: String,
+    val titleFa: String,
+    val titleEn: String,
+    val subtitleFa: String,
+    val subtitleEn: String,
+    val shortFa: String,
+    val shortEn: String,
+) {
+    GEMINI(
+        id = "gemini",
+        titleFa = "گوگل جمنای (Gemini)",
+        titleEn = "Google Gemini",
+        subtitleFa = "هوش مصنوعی پیش‌فرض برنامه (بدون نیاز به کلید مجزا)",
+        subtitleEn = "Built-in Gemini engine (no extra API key needed)",
+        shortFa = "جمنای",
+        shortEn = "Gemini",
+    ),
+    CHATGPT(
+        id = "chatgpt",
+        titleFa = "چت‌جی‌پی‌تی (ChatGPT)",
+        titleEn = "OpenAI ChatGPT",
+        subtitleFa = "مدل‌های OpenAI با انتخاب مدل اختصاصی (نیازمند کلید در Secrets)",
+        subtitleEn = "OpenAI GPT / Reasoning models (uses OPENAI_API_KEY secret)",
+        shortFa = "چت‌جی‌پی‌تی",
+        shortEn = "ChatGPT",
+    );
+
+    companion object {
+        fun fromId(raw: String?): AiProvider {
+            val clean = raw?.trim().orEmpty()
+            return entries.find {
+                it.id.equals(clean, ignoreCase = true) || it.name.equals(clean, ignoreCase = true)
+            } ?: GEMINI
+        }
+    }
+}
+
+enum class OpenAiModelPreset(
+    val id: String,
+    val modelName: String,
+    val titleFa: String,
+    val titleEn: String,
+    val subtitleFa: String,
+    val subtitleEn: String,
+    val supportsTemperature: Boolean,
+) {
+    GPT_4O_MINI(
+        id = "gpt_4o_mini",
+        modelName = "gpt-4o-mini",
+        titleFa = "جی‌پی‌تی ۴o مینی",
+        titleEn = "GPT-4o mini",
+        subtitleFa = "پیشنهادی • سریع، سبک و دقیق برای بازی و داوری",
+        subtitleEn = "Recommended • Fast, lightweight & sharp for gameplay",
+        supportsTemperature = true,
+    ),
+    GPT_4O(
+        id = "gpt_4o",
+        modelName = "gpt-4o",
+        titleFa = "جی‌پی‌تی ۴o",
+        titleEn = "GPT-4o",
+        subtitleFa = "مدل پرچمدار • تحلیل عمیق، فارسی روان و کلمات خلاقانه",
+        subtitleEn = "Flagship Omni • Rich reasoning & creative word suggestions",
+        supportsTemperature = true,
+    ),
+    GPT_4_1_MINI(
+        id = "gpt_4_1_mini",
+        modelName = "gpt-4.1-mini",
+        titleFa = "جی‌پی‌تی ۴.۱ مینی",
+        titleEn = "GPT-4.1 mini",
+        subtitleFa = "نسل جدید چابک • اجرای بسیار دقیق قوانین و خروجی JSON",
+        subtitleEn = "Next-gen agile • Strong rule following & structured judging",
+        supportsTemperature = true,
+    ),
+    O4_MINI(
+        id = "o4_mini",
+        modelName = "o4-mini",
+        titleFa = "مدل استدلالی o4-mini",
+        titleEn = "o4-mini (Reasoning)",
+        subtitleFa = "استدلال منطقی عمیق • ایده‌آل برای داوری پیچیده و کارنامه",
+        subtitleEn = "Reasoning specialist • Deep logic for tricky judging & coaching",
+        supportsTemperature = false,
+    );
+
+    companion object {
+        fun fromId(raw: String?): OpenAiModelPreset {
+            val clean = raw?.trim().orEmpty()
+            return entries.find {
+                it.id == clean || it.modelName == clean || it.name == clean
+            } ?: GPT_4O_MINI
+        }
+    }
+}
+
 enum class AiModelPreset(
     val id: String,
     val modelName: String,
@@ -372,6 +470,103 @@ enum class AiResponseStyle(
     }
 }
 
+enum class AiSpeechTone(
+    val id: String,
+    val titleFa: String,
+    val titleSlangFa: String,
+    val titleEn: String,
+    val subtitleFa: String,
+    val subtitleEn: String,
+    val sampleFa: String,
+    val sampleEn: String,
+    val promptInstruction: String,
+) {
+    FORMAL(
+        id = "formal",
+        titleFa = "رسمی",
+        titleSlangFa = "رسمی و اتوکشیده 👔",
+        titleEn = "Formal",
+        subtitleFa = "محترمانه، کتابی و دقیق بدون اصطلاحات عامیانه",
+        subtitleEn = "Polite, structured, and crisp without slang",
+        sampleFa = "سلام! در این دور با حرف «م» واژگان «مرجان» و «ماکارونی» بیشترین امتیاز را کسب می‌کنند.",
+        sampleEn = "Greetings. For this round, uncommon nouns earn the maximum ten points.",
+        promptInstruction = "Speech Tone — FORMAL (رسمی): Speak in a polished, respectful, dignified formal style with accurate literary vocabulary and zero street slang.",
+    ),
+    CREATIVE(
+        id = "creative",
+        titleFa = "خلاقانه",
+        titleSlangFa = "خلاق و شاعرانه ✨",
+        titleEn = "Creative",
+        subtitleFa = "تصویرساز، پر از استعاره و ترکیب‌های تازه و ادبی",
+        subtitleEn = "Imaginative metaphors, wordplay & storytelling flair",
+        sampleFa = "حرف «م» دریچه‌ای به باغ واژه‌هاست؛ با «مهتاب» و «مسقطی» صحنه را جادویی کن!",
+        sampleEn = "Let this letter paint a vivid canvas—pick rare gems that leave opponents dazzled!",
+        promptInstruction = "Speech Tone — CREATIVE (خلاقانه): Speak imaginatively with vivid imagery, poetic metaphors, clever wordplay, and original expressive phrasing.",
+    ),
+    EDUCATIONAL(
+        id = "educational",
+        titleFa = "آموزنده",
+        titleSlangFa = "معلم و نکته‌سنج 📚",
+        subtitleFa = "توضیح شفاف، نکات لغوی، املایی و ترفندهای یادگیری",
+        titleEn = "Educational",
+        subtitleEn = "Mentor-like tips, word facts & memory tricks",
+        sampleFa = "نکته طلایی حرف «م»: اسم‌های کمیاب مثل «میترا» یا «مربای به» شانس امتیاز ۱۰ را دوچندان می‌کنند!",
+        sampleEn = "Pro vocabulary tip: pairing rarer proper nouns with specific dishes doubles your 10-point odds.",
+        promptInstruction = "Speech Tone — EDUCATIONAL (آموزنده): Speak like a warm, sharp mentor; highlight interesting word meanings, cultural/geographic facts, spelling nuances, or memory tricks.",
+    ),
+    FUNNY(
+        id = "funny",
+        titleFa = "خنده‌دار",
+        titleSlangFa = "بامزه و روده‌بر 😂",
+        titleEn = "Funny",
+        subtitleFa = "شوخ‌طبع، بانمک و پر از تیکه‌های خنده‌دار درباره کلمات",
+        subtitleEn = "Playful banter, witty jokes & comedic punchlines",
+        sampleFa = "فقط تو حرف «م» ننویسی «موز» که همسایه‌تونم همین الان نوشته! یه کلمه بیار حریف کُپ کنه!",
+        sampleEn = "Whatever you do, skip the obvious words everyone and their grandma already picked!",
+        promptInstruction = "Speech Tone — FUNNY (خنده‌دار): Speak in a genuinely hilarious, witty comedic style full of light jokes, playful teasing, and punchy humor while keeping facts and rules accurate.",
+    ),
+    LITTLE_GIRL(
+        id = "little_girl",
+        titleFa = "دختر کوچولو",
+        titleSlangFa = "دختر کوچولوی ناز (اوجولات) 🎀",
+        titleEn = "Little Girl",
+        subtitleFa = "لحن شیرین و نینی‌وار بچگانه (اوجولات، نینی، دد، موخوام، جوجو، به‌به)",
+        subtitleEn = "Cute playful toddler talk (Ojoolat, Nini, Dada, Mokham)",
+        sampleFa = "آخ جونییی! موخوام با «م» کلی کلمه کیوت بنویسم، مثلاً «مامانی» و «موز»؛ بعدشم بریم دَدَ اوجولات بخوریم نینی! 🎀🍬",
+        sampleEn = "Yayyy! I wanna write super cute words like a sweet little princess, then go get yummy choco-treats! 🎀",
+        promptInstruction = "Speech Tone — LITTLE GIRL / PERSIAN BABY-TALK (دختر کوچولو): Speak in an adorable, playful little-girl Persian toddler voice. Naturally weave in authentic Persian baby-talk terms like «اوجولات / اوجولی» (instead of شکلات), «نینی» (baby/doll), «دَدَ» (going out), «بِه‌بِه‌ / نَنا» (food), «اَبی / آبو» (water), «جوجو» (little birdie/cutie), «تاتی‌تاتی», «موخوام / نَمخوام», «آجی», and cute suffixes like «ـول / ـوجی» (e.g., عروسوک، گولوجو) with playful phonetic charm—while still returning 100% valid, accurate game words and fair verdicts!",
+    ),
+    LATI(
+        id = "lati",
+        titleFa = "لاتی",
+        titleSlangFa = "لاتی و داش‌مشتی (ملوان کشتی) ⚓",
+        titleEn = "Lati / Dash Mashti",
+        subtitleFa = "داش‌مشتی، لوطی‌وار و بامرام (مشتی، ملوان کشتی، ستون، چاکریم، سالار، لنگر بنداز)",
+        subtitleEn = "Old-school chivalrous street slang (Mashti, Sotoun, Chakrim)",
+        sampleFa = "به مولا که مشتی هستی، ملوانِ کشتی هستی! لنگر بنداز ستون، یه کلمه با «م» بذار رو میز که کل بندر حظ کنه! چاکریم سالار ⚓🦁",
+        sampleEn = "Pure legend, captain of the ship! Drop anchor right here and smash this round with pure style!",
+        promptInstruction = "Speech Tone — LATI / DASH MASHTI (لاتی و داش‌مشتی): Speak in authentic, respectful, chivalrous old-school Iranian Lati / Dash-Mashti street slang (کاملاً بامرام و بدون فحش یا بی‌ادبی). Naturally sprinkle classic phrases like «مشتی هستی، ملوانِ کشتی هستی!», «ستون / ستونِ رفاقت», «سالار / سلطان», «چاکریم به مولا / کَرتم», «خاک زیر پاتیم», «ناز نفست», «بامرام / بامعرفت», «لنگر بنداز رفیق», «جلوی امواج وایسادن», and «سلامتی رفقای کاردرست» while keeping all game answers and judging accurate!",
+    ),
+    GEN_Z_80S(
+        id = "gen_z_80s",
+        titleFa = "دهه هشتادی",
+        titleSlangFa = "دهه هشتادی و گنگ (رل، اکس، پیک‌می) 🎧",
+        titleEn = "80s Gen-Z",
+        subtitleFa = "اصطلاحات نسل زد (رل، اکس، پیک‌می، کراش، وایب، کرینج، مود، رد فلگ)",
+        subtitleEn = "Trendy Iranian Gen-Z slang (Rel, Ex, Pick Me, Crush, Vibe, Cringe)",
+        sampleFa = "وایب این دور خیلی موده! فیک و پیک‌می نباش رفیق، یه کلمه گنگ بنویس که نه اکس کرینج شه، نه کراش رد فلگ بزنه! 😎✨",
+        sampleEn = "This round passes the vibe check! Drop a low-key iconic word—zero cringe, pure main-character mood! ✨",
+        promptInstruction = "Speech Tone — DAHEH HASHTADI / IRANIAN GEN-Z (دهه هشتادی): Speak like a trendy Iranian Gen-Z / Daheh-Hashtadi teenager/young adult. Naturally mix modern Persian chat slang with authentic buzzwords like «رل» (relationship/partner), «اکس» (ex), «پیک‌می» (Pick Me), «کراش» (crush), «وایب» (vibe / وایب خفن یا سمی), «کرینج» (cringe), «مود» (mood / فاز لحظه‌ای), «رد فلگ» (red flag), «فیک» (fake), «سینگل» (single), and «گنگ» with playful social-media energy, while keeping actual words, rules, and scores 100% accurate!",
+    );
+
+    companion object {
+        fun fromId(raw: String?): AiSpeechTone {
+            val clean = raw?.trim().orEmpty()
+            return entries.find { it.id == clean || it.name == clean } ?: FORMAL
+        }
+    }
+}
+
 const val REFEREE_AUTO = "AUTO"
 const val REFEREE_SELF = "SELF"
 const val MAX_MULTIPLAYER_PLAYERS = 12
@@ -405,9 +600,12 @@ data class GameSettings(
     val reduceAnimations: Boolean = false,
     val confirmBeforeStop: Boolean = false,
     val aiEnabled: Boolean = true,
+    val aiProvider: AiProvider = AiProvider.GEMINI,
     val aiModelPreset: AiModelPreset = AiModelPreset.HYDROGEN_4,
+    val openAiModelPreset: OpenAiModelPreset = OpenAiModelPreset.GPT_4O_MINI,
     val aiThinkingPreset: AiThinkingPreset = AiThinkingPreset.FAST,
     val aiResponseStyle: AiResponseStyle = AiResponseStyle.BALANCED,
+    val aiSpeechTone: AiSpeechTone = AiSpeechTone.FORMAL,
     val aiCreativity: Float = 0.7f,
     val aiAutoReadAloud: Boolean = false,
 )
@@ -555,6 +753,11 @@ enum class PlayerGender(
 
     fun title(language: AppLanguage): String = when (language) {
         AppLanguage.PERSIAN -> titleFa
+        AppLanguage.PERSIAN_SLANG -> when (this) {
+            UNSPECIFIED -> "تعیین نشده"
+            MALE -> "آقا / داداش"
+            FEMALE -> "خانم / آبجی"
+        }
         AppLanguage.ENGLISH -> titleEn
     }
 

@@ -136,6 +136,7 @@ import com.example.ui.components.Game3DButton
 import com.example.ui.components.Game3DSurfaceCard
 import com.example.ui.components.SectionCrownHeader
 import com.example.ui.components.bouncyPressScale
+import com.example.ui.localization.currentAiBrand
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatDigits
 import com.example.ui.localization.formatNum
@@ -176,6 +177,7 @@ fun AboutScreen(
 ) {
     val scrollState = rememberScrollState()
     val lang = currentAppLanguage()
+    val aiBrand = currentAiBrand()
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val clipboard = LocalClipboardManager.current
@@ -565,7 +567,7 @@ fun AboutScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = tr("خلاصه هوشمند ویژگی‌ها با جمنای:", "Gemini quick summary:"),
+                            text = tr("خلاصه هوشمند ویژگی‌ها با $aiBrand:", "$aiBrand quick summary:"),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -615,28 +617,28 @@ fun AboutScreen(
                     AboutFeatureRow(
                         icon = Icons.Rounded.Gavel,
                         accent = RoyalGold,
-                        title = tr("۴. داوری هوشمند Gemini و انتخاب داور پیش از بازی", "4. Gemini AI Referee & Pre-Match Judge"),
+                        title = tr("۴. داوری هوشمند Gemini و ChatGPT و انتخاب داور", "4. Gemini & ChatGPT AI Referee"),
                         subtitle = tr(
-                            "انتخاب داور خودکار یا دستی پیش از شروع به همراه بررسی و تایید کلمات غیرمتعارف با هوش مصنوعی Gemini.",
-                            "Choose Auto or Player Referee before matches and verify uncommon answers with Gemini AI judging.",
+                            "انتخاب داور خودکار یا دستی پیش از شروع به همراه بررسی کلمات غیرمتعارف با Gemini یا ChatGPT.",
+                            "Choose Auto or Player Referee before matches and verify uncommon answers with Gemini or ChatGPT.",
                         ),
                     )
                     AboutFeatureRow(
                         icon = Icons.Rounded.AutoAwesome,
                         accent = PersianTeal,
-                        title = tr("۵. همیار زنده بازی تک‌نفره و کلمه‌ساز Gemini", "5. Live Solo Companion & Word Finder AI"),
+                        title = tr("۵. همیار زنده بازی تک‌نفره و کلمه‌ساز هوشمند", "5. Live Solo Companion & Word Finder AI"),
                         subtitle = tr(
-                            "پیشنهاد ایده لحظه‌ای در وسط بازی تک‌نفره برای بخش‌های خالی و یافتن کلمات + ترفند در بخش تقلب با Gemini.",
+                            "پیشنهاد ایده لحظه‌ای در وسط بازی تک‌نفره و یافتن کلمات + ترفند در بخش تقلب با موتور هوش مصنوعی منتخب شما.",
                             "Real-time solo round helper for blank categories plus AI word finder & coaching tips in the Word Bank.",
                         ),
                     )
                     AboutFeatureRow(
                         icon = Icons.Rounded.Psychology,
                         accent = LapisBlue,
-                        title = tr("۶. دستیار راهنما و مشاور تنظیمات Gemini", "6. Interactive Guide Q&A & Settings AI"),
+                        title = tr("۶. دستیار راهنما و استودیو شخصی‌سازی Gemini و ChatGPT", "6. Guide Q&A & Multi-Provider AI Studio"),
                         subtitle = tr(
-                            "پرسش‌وپاسخ تعاملی درباره قوانین در صفحه راهنما و پیشنهاد بهترین تنظیمات مسابقه در استودیو تنظیمات با Gemini.",
-                            "Interactive rules Q&A in Guide and personalized difficulty, timer & UI tuning advice inside Settings.",
+                            "انتخاب بین Gemini و ChatGPT با مدل دلخواه در تنظیمات، پرسش‌وپاسخ در راهنما و مشاور تنظیمات.",
+                            "Switch between Google Gemini and OpenAI ChatGPT models in Settings with Guide Q&A & Settings Advisor.",
                         ),
                     )
                     AboutFeatureRow(
@@ -644,8 +646,8 @@ fun AboutScreen(
                         accent = TerracottaRose,
                         title = tr("۷. روخوانی صوتی (TTS) پاسخ‌های هوش مصنوعی", "7. Voice Read-Aloud (TTS) for AI Output"),
                         subtitle = tr(
-                            "خواندن صوتی متن‌های تولیدشده توسط Gemini در کارنامه، راهنما، تنظیمات، داور دور، همیار بازی و کتابخانه کلمات.",
-                            "Listen to Gemini AI coaching, rulings & explanations read aloud via built-in Android Text-to-Speech.",
+                            "خواندن صوتی متن‌های تولیدشده توسط هوش مصنوعی در کارنامه، راهنما، تنظیمات، داور دور، همیار بازی و کتابخانه کلمات.",
+                            "Listen to AI coaching, rulings & explanations read aloud via built-in Android Text-to-Speech.",
                         ),
                     )
                     AboutFeatureRow(
@@ -668,11 +670,11 @@ fun AboutScreen(
                     )
                     AboutFeatureRow(
                         icon = Icons.Rounded.LocalCafe,
-                        accent = Color(0xFF8D5524),
-                        title = tr("۱۰. سیستم انرژی قهوه روزانه (۱۰ بازی در روز)", "10. Daily Coffee Energy (10 Games/Day)"),
+                        accent = Color(0xFFF57C00),
+                        title = tr("۱۰. سیستم انرژی قهوه با بازیابی افزایشی", "10. Progressive Coffee Energy & 15-Boost"),
                         subtitle = tr(
-                            "نوار ۱۰ فنجان قهوه روزانه با صفر شدن خودکار نیمه‌شب؛ پس از ۱۰ بازی پنجره استراحت یا نوشابه انرژی‌زا فعال می‌شود.",
-                            "Daily 10-cup Coffee Energy bar with auto midnight reset plus Rest or Energy Drink refill prompt after 10 games.",
+                            "تایمر بازیابی افزایشی (۱، ۳، ۵... دقیقه تا ۱۰)، گزینه قهوه خوردم (+۱ انرژی) و نوشابه انرژی‌زا با ۱۵ انرژی و نوار نارنجی تا رسیدن به ۱۰.",
+                            "Progressive recovery timer (1, 3, 5... min up to 10), Coffee (+1 energy) and Energy Drink (15 energy with orange bar until reaching 10).",
                         ),
                     )
                     AboutFeatureRow(
@@ -962,7 +964,7 @@ fun AboutScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = tr("خلاصه حریم خصوصی با جمنای:", "Gemini privacy brief:"),
+                            text = tr("خلاصه حریم خصوصی با $aiBrand:", "$aiBrand privacy brief:"),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -996,8 +998,8 @@ fun AboutScreen(
                         accent = PersianTeal,
                         title = tr("اینترنت و وضعیت شبکه", "Internet & Network State"),
                         subtitle = tr(
-                            "برای بازی آنلاین ابری با دوستان، چالش روزانه جهانی، رده‌بندی، ورود با گوگل و هوش مصنوعی Gemini.",
-                            "Needed for Cloud Online rooms, Daily Global Leaderboard, Google Sign-In, and Gemini AI features.",
+                            "برای بازی آنلاین ابری با دوستان، چالش روزانه جهانی، رده‌بندی، ورود با گوگل و هوش مصنوعی Gemini و ChatGPT.",
+                            "Needed for Cloud Online rooms, Daily Global Leaderboard, Google Sign-In, and Gemini / ChatGPT AI features.",
                         ),
                     )
                     AboutFeatureRow(
@@ -1497,6 +1499,7 @@ private fun AboutGeminiOutputBox(
 ) {
     if (state is GeminiTextAssistUiState.Idle) return
 
+    val aiBrand = currentAiBrand()
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -1520,7 +1523,7 @@ private fun AboutGeminiOutputBox(
                 ) {
                     GeminiSparkleStar(size = 18.dp)
                     Text(
-                        text = tr("پاسخ هوشمند Gemini AI", "Gemini AI Summary"),
+                        text = tr("پاسخ هوشمند $aiBrand", "$aiBrand AI Summary"),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.ExtraBold,
                         color = LapisBlue,
@@ -1537,7 +1540,7 @@ private fun AboutGeminiOutputBox(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Clear,
-                        contentDescription = tr("بستن خلاصه جمنای", "Close AI summary"),
+                        contentDescription = tr("بستن خلاصه هوش مصنوعی", "Close AI summary"),
                     )
                 }
             }
@@ -1556,7 +1559,7 @@ private fun AboutGeminiOutputBox(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = tr("Gemini در حال تحلیل و نگارش خلاصه است...", "Gemini is drafting a concise summary..."),
+                            text = tr("$aiBrand در حال تحلیل و نگارش خلاصه است...", "$aiBrand is drafting a concise summary..."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

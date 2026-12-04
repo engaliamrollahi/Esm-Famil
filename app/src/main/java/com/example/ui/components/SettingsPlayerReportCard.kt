@@ -66,6 +66,7 @@ import com.example.model.PlayerAnalyticsState
 import com.example.model.PlayerReportGrade
 import com.example.model.PlayerReportSummary
 import com.example.model.WordFrequencyStat
+import com.example.ui.localization.currentAiBrand
 import com.example.ui.localization.formatDigits
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.title
@@ -451,15 +452,16 @@ fun PlayerReportCard(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 
-        // 4b. Gemini AI Report Card Coach
+        // 4b. Smart AI Report Card Coach
+        val aiBrand = currentAiBrand()
         GeminiTextAssistCard(
-            title = tr(language, "مربی هوشمند کارنامه Gemini", "Gemini AI Report Coach"),
+            title = tr(language, "مربی هوشمند کارنامه $aiBrand", "$aiBrand AI Report Coach"),
             subtitle = tr(
                 language,
                 "تحلیل عمیق نقاط قوت، مودها، کلمات پرتکرار، حروف ضعیف و برنامه تمرین شخصی",
                 "Personalized playstyle, mode mastery, top words & letter practice plan",
             ),
-            primaryButtonLabel = tr(language, "تحلیل کارنامه با Gemini", "Analyze Report Card with Gemini"),
+            primaryButtonLabel = tr(language, "تحلیل کارنامه با $aiBrand", "Analyze Report Card with $aiBrand"),
             state = geminiCoachState,
             utteranceId = "report_coach",
             testTagPrefix = "report_gemini_coach",

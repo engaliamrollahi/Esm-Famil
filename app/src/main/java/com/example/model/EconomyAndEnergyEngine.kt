@@ -30,9 +30,18 @@ data class EnergyState(
     val currentEnergy: Int = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
     val maxEnergy: Int = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
     val lastResetDateKey: String = "",
+    val nextRecoveryAtMs: Long = 0L,
+    val energyDrinkBoostActive: Boolean = false,
 ) {
     val isExhausted: Boolean get() = currentEnergy <= 0
-    val clampedEnergy: Int get() = currentEnergy.coerceIn(0, maxEnergy)
+    val isFullOrBoosted: Boolean get() = currentEnergy >= maxEnergy
+    val clampedEnergy: Int get() = currentEnergy.coerceIn(0, EconomyAndEnergyEngine.MAX_BOOSTED_ENERGY)
+    val isOrangeBoosted: Boolean get() = energyDrinkBoostActive && currentEnergy > maxEnergy
+
+    fun remainingRecoveryMs(nowMs: Long = System.currentTimeMillis()): Long {
+        if (currentEnergy >= maxEnergy || nextRecoveryAtMs <= 0L) return 0L
+        return (nextRecoveryAtMs - nowMs).coerceAtLeast(0L)
+    }
 }
 
 object EconomyAndEnergyEngine {
@@ -41,6 +50,8 @@ object EconomyAndEnergyEngine {
     const val COINS_FOR_LOSS = 10
     const val COINS_PER_GAME_POINT = 1
     const val MAX_DAILY_ENERGY = 10
+    const val ENERGY_DRINK_AMOUNT = 15
+    const val MAX_BOOSTED_ENERGY = 15
 
     fun localTodayDateKey(nowMs: Long = System.currentTimeMillis()): String {
         val formatter = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -67,22 +78,86 @@ object EconomyAndEnergyEngine {
         )
     }
 
+    /**
+     * Progressive odd-minute recovery schedule:
+     * 9/10 -> 1m, 8/10 -> 3m, 7/10 -> 5m, ..., 0/10 -> 19m.
+     */
+    fun recoveryDurationMinutesForEnergy(currentEnergy: Int): Int {
+        if (currentEnergy >= MAX_DAILY_ENERGY) return 0
+        val missing = (MAX_DAILY_ENERGY - currentEnergy.coerceAtLeast(0)).coerceIn(1, MAX_DAILY_ENERGY)
+        return (missing * 2) - 1
+    }
+
+    fun recoveryDurationMsForEnergy(currentEnergy: Int): Long {
+        return recoveryDurationMinutesForEnergy(currentEnergy) * 60_000L
+    }
+
+    fun processRecoveryTicks(
+        state: EnergyState,
+        nowMs: Long = System.currentTimeMillis(),
+    ): EnergyState {
+        var energy = state.currentEnergy.coerceIn(0, MAX_BOOSTED_ENERGY)
+        if (energy >= MAX_DAILY_ENERGY) {
+            return state.copy(
+                currentEnergy = energy,
+                maxEnergy = MAX_DAILY_ENERGY,
+                nextRecoveryAtMs = 0L,
+                energyDrinkBoostActive = state.energyDrinkBoostActive && energy > MAX_DAILY_ENERGY,
+            )
+        }
+        var nextAt = state.nextRecoveryAtMs
+        if (nextAt <= 0L) {
+            nextAt = nowMs + recoveryDurationMsForEnergy(energy)
+        }
+        while (energy < MAX_DAILY_ENERGY && nextAt > 0L && nowMs >= nextAt) {
+            val completedAt = nextAt
+            energy += 1
+            nextAt = if (energy >= MAX_DAILY_ENERGY) {
+                0L
+            } else {
+                completedAt + recoveryDurationMsForEnergy(energy)
+            }
+        }
+        return state.copy(
+            currentEnergy = energy,
+            maxEnergy = MAX_DAILY_ENERGY,
+            nextRecoveryAtMs = nextAt,
+            energyDrinkBoostActive = false,
+        )
+    }
+
     fun normalizeEnergyForDate(
         state: EnergyState,
         todayDateKey: String = localTodayDateKey(),
+        nowMs: Long = System.currentTimeMillis(),
     ): EnergyState {
-        return if (state.lastResetDateKey != todayDateKey) {
-            EnergyState(
-                currentEnergy = MAX_DAILY_ENERGY,
-                maxEnergy = MAX_DAILY_ENERGY,
-                lastResetDateKey = todayDateKey,
-            )
-        } else {
-            state.copy(
-                currentEnergy = state.currentEnergy.coerceIn(0, MAX_DAILY_ENERGY),
-                maxEnergy = MAX_DAILY_ENERGY,
-            )
+        val clamped = state.currentEnergy.coerceIn(0, MAX_BOOSTED_ENERGY)
+        if (state.lastResetDateKey != todayDateKey) {
+            return if (clamped < MAX_DAILY_ENERGY) {
+                EnergyState(
+                    currentEnergy = MAX_DAILY_ENERGY,
+                    maxEnergy = MAX_DAILY_ENERGY,
+                    lastResetDateKey = todayDateKey,
+                    nextRecoveryAtMs = 0L,
+                    energyDrinkBoostActive = false,
+                )
+            } else {
+                EnergyState(
+                    currentEnergy = clamped,
+                    maxEnergy = MAX_DAILY_ENERGY,
+                    lastResetDateKey = todayDateKey,
+                    nextRecoveryAtMs = 0L,
+                    energyDrinkBoostActive = state.energyDrinkBoostActive && clamped > MAX_DAILY_ENERGY,
+                )
+            }
         }
+        return processRecoveryTicks(
+            state = state.copy(
+                currentEnergy = clamped,
+                maxEnergy = MAX_DAILY_ENERGY,
+            ),
+            nowMs = nowMs,
+        )
     }
 
     /**
@@ -91,12 +166,61 @@ object EconomyAndEnergyEngine {
     fun tryConsumeEnergy(
         state: EnergyState,
         todayDateKey: String = localTodayDateKey(),
+        nowMs: Long = System.currentTimeMillis(),
     ): Pair<Boolean, EnergyState> {
-        val normalized = normalizeEnergyForDate(state, todayDateKey)
+        val normalized = normalizeEnergyForDate(state, todayDateKey, nowMs)
         if (normalized.currentEnergy <= 0) {
             return false to normalized
         }
-        return true to normalized.copy(currentEnergy = normalized.currentEnergy - 1)
+        val nextEnergy = normalized.currentEnergy - 1
+        val nextBoost = normalized.energyDrinkBoostActive && nextEnergy > MAX_DAILY_ENERGY
+        val nextTimer = if (nextEnergy < MAX_DAILY_ENERGY) {
+            nowMs + recoveryDurationMsForEnergy(nextEnergy)
+        } else {
+            0L
+        }
+        return true to normalized.copy(
+            currentEnergy = nextEnergy,
+            maxEnergy = MAX_DAILY_ENERGY,
+            nextRecoveryAtMs = nextTimer,
+            energyDrinkBoostActive = nextBoost,
+        )
+    }
+
+    fun addCoffeeEnergy(
+        state: EnergyState,
+        todayDateKey: String = localTodayDateKey(),
+        nowMs: Long = System.currentTimeMillis(),
+    ): EnergyState {
+        val normalized = normalizeEnergyForDate(state, todayDateKey, nowMs)
+        if (normalized.currentEnergy >= MAX_DAILY_ENERGY) {
+            return normalized
+        }
+        val nextEnergy = (normalized.currentEnergy + 1).coerceAtMost(MAX_DAILY_ENERGY)
+        val nextTimer = if (nextEnergy >= MAX_DAILY_ENERGY) {
+            0L
+        } else {
+            val capped = nowMs + recoveryDurationMsForEnergy(nextEnergy)
+            if (normalized.nextRecoveryAtMs > nowMs) minOf(normalized.nextRecoveryAtMs, capped) else capped
+        }
+        return normalized.copy(
+            currentEnergy = nextEnergy,
+            maxEnergy = MAX_DAILY_ENERGY,
+            nextRecoveryAtMs = nextTimer,
+            energyDrinkBoostActive = false,
+        )
+    }
+
+    fun activateEnergyDrink(
+        todayDateKey: String = localTodayDateKey(),
+    ): EnergyState {
+        return EnergyState(
+            currentEnergy = ENERGY_DRINK_AMOUNT,
+            maxEnergy = MAX_DAILY_ENERGY,
+            lastResetDateKey = todayDateKey,
+            nextRecoveryAtMs = 0L,
+            energyDrinkBoostActive = true,
+        )
     }
 
     fun refillFullEnergy(
@@ -106,6 +230,8 @@ object EconomyAndEnergyEngine {
             currentEnergy = MAX_DAILY_ENERGY,
             maxEnergy = MAX_DAILY_ENERGY,
             lastResetDateKey = todayDateKey,
+            nextRecoveryAtMs = 0L,
+            energyDrinkBoostActive = false,
         )
     }
 }

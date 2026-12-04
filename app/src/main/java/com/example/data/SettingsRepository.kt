@@ -17,7 +17,9 @@ import com.example.model.AchievementTrackerState
 import com.example.model.AchievementsCatalog
 import com.example.model.ActiveRoundState
 import com.example.model.AiModelPreset
+import com.example.model.AiProvider
 import com.example.model.AiResponseStyle
+import com.example.model.AiSpeechTone
 import com.example.model.AiThinkingPreset
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
@@ -43,6 +45,7 @@ import com.example.model.MatchCoinBreakdown
 import com.example.model.MatchOutcome
 import com.example.model.MatchProgressionDelta
 import com.example.model.MusicTrack
+import com.example.model.OpenAiModelPreset
 import com.example.model.PERSIAN_ALPHABET
 import com.example.model.PersianCalendarHelper
 import com.example.model.PlayerAnalyticsState
@@ -91,9 +94,12 @@ class SettingsRepository(private val context: Context) {
         val REDUCE_ANIMATIONS = booleanPreferencesKey("reduce_animations")
         val CONFIRM_BEFORE_STOP = booleanPreferencesKey("confirm_before_stop")
         val AI_ENABLED = booleanPreferencesKey("ai_enabled")
+        val AI_PROVIDER = stringPreferencesKey("ai_provider")
         val AI_MODEL_PRESET = stringPreferencesKey("ai_model_preset")
+        val OPENAI_MODEL_PRESET = stringPreferencesKey("openai_model_preset")
         val AI_THINKING_PRESET = stringPreferencesKey("ai_thinking_preset")
         val AI_RESPONSE_STYLE = stringPreferencesKey("ai_response_style")
+        val AI_SPEECH_TONE = stringPreferencesKey("ai_speech_tone")
         val AI_CREATIVITY = floatPreferencesKey("ai_creativity")
         val AI_AUTO_READ_ALOUD = booleanPreferencesKey("ai_auto_read_aloud")
 
@@ -152,6 +158,8 @@ class SettingsRepository(private val context: Context) {
         val PLAYER_COINS = intPreferencesKey("player_coins")
         val ENERGY_REMAINING = intPreferencesKey("energy_remaining")
         val ENERGY_DATE_KEY = stringPreferencesKey("energy_date_key")
+        val ENERGY_NEXT_RECOVERY_MS = longPreferencesKey("energy_next_recovery_ms")
+        val ENERGY_DRINK_BOOST_ACTIVE = booleanPreferencesKey("energy_drink_boost_active")
         val REWARDED_ACHIEVEMENT_IDS = stringSetPreferencesKey("rewarded_achievement_ids")
         val REWARDED_BADGE_IDS = stringSetPreferencesKey("rewarded_badge_ids")
     }
@@ -215,9 +223,12 @@ class SettingsRepository(private val context: Context) {
             reduceAnimations = prefs[Keys.REDUCE_ANIMATIONS] ?: false,
             confirmBeforeStop = prefs[Keys.CONFIRM_BEFORE_STOP] ?: false,
             aiEnabled = prefs[Keys.AI_ENABLED] ?: true,
+            aiProvider = AiProvider.fromId(prefs[Keys.AI_PROVIDER]),
             aiModelPreset = AiModelPreset.fromId(prefs[Keys.AI_MODEL_PRESET]),
+            openAiModelPreset = OpenAiModelPreset.fromId(prefs[Keys.OPENAI_MODEL_PRESET]),
             aiThinkingPreset = AiThinkingPreset.fromId(prefs[Keys.AI_THINKING_PRESET]),
             aiResponseStyle = AiResponseStyle.fromId(prefs[Keys.AI_RESPONSE_STYLE]),
+            aiSpeechTone = AiSpeechTone.fromId(prefs[Keys.AI_SPEECH_TONE]),
             aiCreativity = (prefs[Keys.AI_CREATIVITY] ?: 0.7f).coerceIn(0.2f, 1.2f),
             aiAutoReadAloud = prefs[Keys.AI_AUTO_READ_ALOUD] ?: false,
         )
@@ -228,14 +239,18 @@ class SettingsRepository(private val context: Context) {
     }
 
     val energyStateFlow: Flow<EnergyState> = context.dataStore.data.map { prefs ->
+        val nowMs = System.currentTimeMillis()
         val rawState = EnergyState(
             currentEnergy = prefs[Keys.ENERGY_REMAINING] ?: EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
             maxEnergy = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
             lastResetDateKey = prefs[Keys.ENERGY_DATE_KEY].orEmpty(),
+            nextRecoveryAtMs = prefs[Keys.ENERGY_NEXT_RECOVERY_MS] ?: 0L,
+            energyDrinkBoostActive = prefs[Keys.ENERGY_DRINK_BOOST_ACTIVE] ?: false,
         )
         EconomyAndEnergyEngine.normalizeEnergyForDate(
             state = rawState,
-            todayDateKey = EconomyAndEnergyEngine.localTodayDateKey(),
+            todayDateKey = EconomyAndEnergyEngine.localTodayDateKey(nowMs),
+            nowMs = nowMs,
         )
     }
 
@@ -384,9 +399,12 @@ class SettingsRepository(private val context: Context) {
                 reduceAnimations = prefs[Keys.REDUCE_ANIMATIONS] ?: false,
                 confirmBeforeStop = prefs[Keys.CONFIRM_BEFORE_STOP] ?: false,
                 aiEnabled = prefs[Keys.AI_ENABLED] ?: true,
+                aiProvider = AiProvider.fromId(prefs[Keys.AI_PROVIDER]),
                 aiModelPreset = AiModelPreset.fromId(prefs[Keys.AI_MODEL_PRESET]),
+                openAiModelPreset = OpenAiModelPreset.fromId(prefs[Keys.OPENAI_MODEL_PRESET]),
                 aiThinkingPreset = AiThinkingPreset.fromId(prefs[Keys.AI_THINKING_PRESET]),
                 aiResponseStyle = AiResponseStyle.fromId(prefs[Keys.AI_RESPONSE_STYLE]),
+                aiSpeechTone = AiSpeechTone.fromId(prefs[Keys.AI_SPEECH_TONE]),
                 aiCreativity = (prefs[Keys.AI_CREATIVITY] ?: 0.7f).coerceIn(0.2f, 1.2f),
                 aiAutoReadAloud = prefs[Keys.AI_AUTO_READ_ALOUD] ?: false,
             )
@@ -420,9 +438,12 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.REDUCE_ANIMATIONS] = updated.reduceAnimations
             prefs[Keys.CONFIRM_BEFORE_STOP] = updated.confirmBeforeStop
             prefs[Keys.AI_ENABLED] = updated.aiEnabled
+            prefs[Keys.AI_PROVIDER] = updated.aiProvider.id
             prefs[Keys.AI_MODEL_PRESET] = updated.aiModelPreset.id
+            prefs[Keys.OPENAI_MODEL_PRESET] = updated.openAiModelPreset.id
             prefs[Keys.AI_THINKING_PRESET] = updated.aiThinkingPreset.id
             prefs[Keys.AI_RESPONSE_STYLE] = updated.aiResponseStyle.id
+            prefs[Keys.AI_SPEECH_TONE] = updated.aiSpeechTone.id
             prefs[Keys.AI_CREATIVITY] = updated.aiCreativity.coerceIn(0.2f, 1.2f)
             prefs[Keys.AI_AUTO_READ_ALOUD] = updated.aiAutoReadAloud
         }
@@ -882,31 +903,106 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun consumeEnergyForGame(): Boolean {
         var consumed = false
-        val todayKey = EconomyAndEnergyEngine.localTodayDateKey()
+        val nowMs = System.currentTimeMillis()
+        val todayKey = EconomyAndEnergyEngine.localTodayDateKey(nowMs)
         context.dataStore.edit { prefs ->
             val currentState = EnergyState(
                 currentEnergy = prefs[Keys.ENERGY_REMAINING] ?: EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
                 maxEnergy = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
                 lastResetDateKey = prefs[Keys.ENERGY_DATE_KEY].orEmpty(),
+                nextRecoveryAtMs = prefs[Keys.ENERGY_NEXT_RECOVERY_MS] ?: 0L,
+                energyDrinkBoostActive = prefs[Keys.ENERGY_DRINK_BOOST_ACTIVE] ?: false,
             )
             val (canStart, updated) = EconomyAndEnergyEngine.tryConsumeEnergy(
                 state = currentState,
                 todayDateKey = todayKey,
+                nowMs = nowMs,
             )
             prefs[Keys.ENERGY_REMAINING] = updated.currentEnergy
             prefs[Keys.ENERGY_DATE_KEY] = updated.lastResetDateKey
+            prefs[Keys.ENERGY_NEXT_RECOVERY_MS] = updated.nextRecoveryAtMs
+            prefs[Keys.ENERGY_DRINK_BOOST_ACTIVE] = updated.energyDrinkBoostActive
             consumed = canStart
         }
         return consumed
     }
 
-    suspend fun refillDailyEnergy() {
-        val todayKey = EconomyAndEnergyEngine.localTodayDateKey()
-        val full = EconomyAndEnergyEngine.refillFullEnergy(todayKey)
+    suspend fun drinkCoffeeForOneEnergy(): EnergyState {
+        val nowMs = System.currentTimeMillis()
+        val todayKey = EconomyAndEnergyEngine.localTodayDateKey(nowMs)
+        var result = EnergyState()
         context.dataStore.edit { prefs ->
-            prefs[Keys.ENERGY_REMAINING] = full.currentEnergy
-            prefs[Keys.ENERGY_DATE_KEY] = full.lastResetDateKey
+            val currentState = EnergyState(
+                currentEnergy = prefs[Keys.ENERGY_REMAINING] ?: EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+                maxEnergy = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+                lastResetDateKey = prefs[Keys.ENERGY_DATE_KEY].orEmpty(),
+                nextRecoveryAtMs = prefs[Keys.ENERGY_NEXT_RECOVERY_MS] ?: 0L,
+                energyDrinkBoostActive = prefs[Keys.ENERGY_DRINK_BOOST_ACTIVE] ?: false,
+            )
+            val updated = EconomyAndEnergyEngine.addCoffeeEnergy(
+                state = currentState,
+                todayDateKey = todayKey,
+                nowMs = nowMs,
+            )
+            prefs[Keys.ENERGY_REMAINING] = updated.currentEnergy
+            prefs[Keys.ENERGY_DATE_KEY] = updated.lastResetDateKey
+            prefs[Keys.ENERGY_NEXT_RECOVERY_MS] = updated.nextRecoveryAtMs
+            prefs[Keys.ENERGY_DRINK_BOOST_ACTIVE] = updated.energyDrinkBoostActive
+            result = updated
         }
+        return result
+    }
+
+    suspend fun drinkEnergyDrinkForBoost(): EnergyState {
+        val todayKey = EconomyAndEnergyEngine.localTodayDateKey()
+        val boosted = EconomyAndEnergyEngine.activateEnergyDrink(todayKey)
+        context.dataStore.edit { prefs ->
+            prefs[Keys.ENERGY_REMAINING] = boosted.currentEnergy
+            prefs[Keys.ENERGY_DATE_KEY] = boosted.lastResetDateKey
+            prefs[Keys.ENERGY_NEXT_RECOVERY_MS] = boosted.nextRecoveryAtMs
+            prefs[Keys.ENERGY_DRINK_BOOST_ACTIVE] = boosted.energyDrinkBoostActive
+        }
+        return boosted
+    }
+
+    suspend fun tickEnergyRecoveryIfDue(): Boolean {
+        val nowMs = System.currentTimeMillis()
+        val todayKey = EconomyAndEnergyEngine.localTodayDateKey(nowMs)
+        var changed = false
+        context.dataStore.edit { prefs ->
+            val rawEnergy = prefs[Keys.ENERGY_REMAINING] ?: EconomyAndEnergyEngine.MAX_DAILY_ENERGY
+            val rawDate = prefs[Keys.ENERGY_DATE_KEY].orEmpty()
+            val rawNext = prefs[Keys.ENERGY_NEXT_RECOVERY_MS] ?: 0L
+            val rawBoost = prefs[Keys.ENERGY_DRINK_BOOST_ACTIVE] ?: false
+            val rawState = EnergyState(
+                currentEnergy = rawEnergy,
+                maxEnergy = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+                lastResetDateKey = rawDate,
+                nextRecoveryAtMs = rawNext,
+                energyDrinkBoostActive = rawBoost,
+            )
+            val normalized = EconomyAndEnergyEngine.normalizeEnergyForDate(
+                state = rawState,
+                todayDateKey = todayKey,
+                nowMs = nowMs,
+            )
+            if (normalized.currentEnergy != rawEnergy ||
+                normalized.lastResetDateKey != rawDate ||
+                normalized.nextRecoveryAtMs != rawNext ||
+                normalized.energyDrinkBoostActive != rawBoost
+            ) {
+                prefs[Keys.ENERGY_REMAINING] = normalized.currentEnergy
+                prefs[Keys.ENERGY_DATE_KEY] = normalized.lastResetDateKey
+                prefs[Keys.ENERGY_NEXT_RECOVERY_MS] = normalized.nextRecoveryAtMs
+                prefs[Keys.ENERGY_DRINK_BOOST_ACTIVE] = normalized.energyDrinkBoostActive
+                changed = normalized.currentEnergy != rawEnergy
+            }
+        }
+        return changed
+    }
+
+    suspend fun refillDailyEnergy() {
+        drinkEnergyDrinkForBoost()
     }
 
     suspend fun resetStats() {

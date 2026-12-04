@@ -110,7 +110,7 @@ class AiTtsController(context: Context) {
         val cleanText = sanitizeForSpeech(rawText)
         if (cleanText.isBlank()) return
         if (engine == null || !isReady) {
-            statusMessage = if (appLanguage == AppLanguage.PERSIAN) {
+            statusMessage = if (appLanguage.isPersian) {
                 "موتور خواندن متن (TTS) هنوز آماده نیست."
             } else {
                 "Text-to-Speech engine is still initializing."
@@ -119,10 +119,10 @@ class AiTtsController(context: Context) {
         }
 
         val hasPersianChars = PERSIAN_CHAR_REGEX.containsMatchIn(cleanText)
-        val wantsPersian = hasPersianChars || appLanguage == AppLanguage.PERSIAN
+        val wantsPersian = hasPersianChars || appLanguage.isPersian
         val localeApplied = configureLanguage(engine, wantsPersian)
         if (!localeApplied) {
-            statusMessage = if (appLanguage == AppLanguage.PERSIAN) {
+            statusMessage = if (appLanguage.isPersian) {
                 "بسته صوتی فارسی (TTS) روی دستگاه نصب نیست. می‌توانید در تنظیمات گوگل زبان فارسی را دانلود کنید."
             } else {
                 "Persian TTS voice data is not installed on this device."
@@ -140,7 +140,7 @@ class AiTtsController(context: Context) {
         if (res != TextToSpeech.SUCCESS) {
             isSpeaking = false
             activeUtteranceId = null
-            statusMessage = if (appLanguage == AppLanguage.PERSIAN) {
+            statusMessage = if (appLanguage.isPersian) {
                 "امکان پخش صوتی این متن وجود ندارد."
             } else {
                 "Unable to play speech for this text."

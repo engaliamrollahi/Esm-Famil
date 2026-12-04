@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -12,9 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,33 +33,24 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import android.content.Context
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LooksTwo
-import androidx.compose.material.icons.rounded.MilitaryTech
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Spellcheck
-import androidx.compose.material.icons.rounded.SportsEsports
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -72,17 +62,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.data.DailyChallengeEngine
 import com.example.model.AppStats
 import com.example.model.DailyChallengeUiState
@@ -99,31 +85,27 @@ import com.example.model.LocalRole
 import com.example.model.LocalTransportType
 import com.example.model.OnlineLobbyState
 import com.example.model.OnlineRoomStatus
-import com.example.model.PlayerGender
+import com.example.model.PersianHumorAndPersonaEngine
 import com.example.model.REFEREE_AUTO
 import com.example.model.REFEREE_SELF
 import com.example.ui.components.DailyChallengeHomeCard
-import com.example.ui.components.DailyCoffeeEnergyBarCard
 import com.example.ui.components.Game3DButton
 import com.example.ui.components.Game3DSurfaceCard
-import com.example.ui.components.LetterTileBadge
 import com.example.ui.components.LocalNetworkLobbyCard
-import com.example.ui.components.OfflineCacheStatusPill
 import com.example.ui.components.OnlineLobbyCard
-import com.example.ui.components.PlayerAvatarBadge
 import com.example.ui.components.RoyalHudTopBar
 import com.example.ui.components.SectionCrownHeader
 import com.example.ui.components.bouncyPressScale
 import com.example.ui.localization.badge
 import com.example.ui.localization.currentAppLanguage
+import com.example.ui.localization.currentPersonaProfile
 import com.example.ui.localization.formatDuration
 import com.example.ui.localization.formatNum
-import com.example.ui.localization.localizedPlayerName
-import com.example.ui.localization.localizedTitle
 import com.example.ui.localization.shortSubtitle
 import com.example.ui.localization.subtitle
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
+import com.example.ui.localization.trTone
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.EmeraldPlayLip
 import com.example.ui.theme.EmeraldPlayTop
@@ -131,11 +113,6 @@ import com.example.ui.theme.LapisBlue
 import com.example.ui.theme.PersianTeal
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.RoyalGoldLip
-import com.example.ui.theme.RoyalGoldTop
-import com.example.ui.theme.RoyalNavy
-import com.example.ui.theme.RoyalNavyDark
-import com.example.ui.theme.SaffronGold
-import com.example.ui.theme.ScoreTenGreen
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -183,23 +160,12 @@ fun HomeSetupScreen(
 ) {
     val scrollState = rememberScrollState()
     val lang = currentAppLanguage()
+    val persona = currentPersonaProfile()
     val context = LocalContext.current
 
-    val profileInteraction = remember { MutableInteractionSource() }
-    val achievementsInteraction = remember { MutableInteractionSource() }
     val rulesChipInteraction = remember { MutableInteractionSource() }
 
-    val tileFloat = remember { Animatable(-10f) }
     val ctaIntroScale = remember { Animatable(0.95f) }
-    LaunchedEffect(Unit) {
-        tileFloat.animateTo(
-            targetValue = 0f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessLow,
-            ),
-        )
-    }
     LaunchedEffect(selectedGameMode) {
         ctaIntroScale.snapTo(0.96f)
         ctaIntroScale.animateTo(
@@ -210,8 +176,6 @@ fun HomeSetupScreen(
             ),
         )
     }
-
-    val levelInfo = stats.levelInfo
 
     Box(
         contentAlignment = Alignment.TopCenter,
@@ -225,321 +189,14 @@ fun HomeSetupScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Royal Top Currency & Crown HUD Strip
+            // Top HUD Strip: Coins on the right, Coffee Energy bar on the left
             RoyalHudTopBar(
-                level = levelInfo.level,
-                careerScore = stats.totalCareerScore,
-                winStreak = stats.currentWinStreak,
-                onOpenProfile = onOpenProfile,
                 onOpenAchievements = onOpenAchievements,
                 coins = stats.coins,
                 energyRemaining = energyState.clampedEnergy,
                 energyMax = energyState.maxEnergy,
-                onEnergyClick = onOpenTiredDialog,
-            )
-
-            DailyCoffeeEnergyBarCard(
                 energyState = energyState,
-                onOpenTiredDialog = onOpenTiredDialog,
-            )
-
-            // Royal Hero Arena Banner
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 4.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .offset(y = 4.dp)
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(RoyalNavyDark),
-                )
-                Card(
-                    shape = RoundedCornerShape(26.dp),
-                    border = BorderStroke(1.8.dp, RoyalGold.copy(alpha = 0.72f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(190.dp),
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_royal_arena_hero),
-                            contentDescription = tr("تصویر تالار بازی اسم فامیل", "Esm Famil royal arena illustration"),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            RoyalNavyDark.copy(alpha = 0.25f),
-                                            RoyalNavyDark.copy(alpha = 0.88f),
-                                        )
-                                    )
-                                ),
-                        )
-
-                        // Floating Carved Wood Tiles Trio in top-end corner
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(12.dp)
-                                .graphicsLayer { translationY = tileFloat.value },
-                        ) {
-                            LetterTileBadge(letter = "ا", size = 32.dp)
-                            LetterTileBadge(letter = "س", size = 32.dp)
-                            LetterTileBadge(letter = "م", size = 32.dp)
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = RoyalGold,
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(12.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = Color(0xFF3A1E04),
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Text(
-                                    text = tr("۲۰ بخش • ۳۲ حرف", "20 Categories • 32 Letters"),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFF3A1E04),
-                                )
-                            }
-                        }
-
-                        Column(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Text(
-                                text = tr("دفترچه پادشاهان اسم فامیل", "Royal Esm Famil Arena"),
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                            )
-                            Text(
-                                text = tr(
-                                    "رقابت هیجان‌انگیز با ربات هوشمند یا دوستانتان — سریع‌تر از حریف پر کنید!",
-                                    "Challenge AI or friends in real-time word duels across all 20 categories!",
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = RoyalGoldTop,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Player Profile & Crown Rank Card (Royal Medallion Style)
-            Game3DSurfaceCard(
-                borderColor = RoyalGold.copy(alpha = 0.55f),
-                lipColor = RoyalGoldLip.copy(alpha = 0.28f),
-                contentPadding = 0.dp,
-            ) {
-                Surface(
-                    onClick = onOpenProfile,
-                    interactionSource = profileInteraction,
-                    color = Color.Transparent,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bouncyPressScale(profileInteraction)
-                        .testTag("home_profile_card"),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                PlayerAvatarBadge(
-                                    avatar = stats.avatar,
-                                    size = 48.dp,
-                                    photoBase64 = stats.customPhotoBase64,
-                                    photoUrl = stats.googlePhotoUrl,
-                                )
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        text = localizedPlayerName(stats.playerName, lang),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                    )
-                                    val ageVal = stats.effectiveAgeYears
-                                    val hasDemographicContext = stats.gender != PlayerGender.UNSPECIFIED || ageVal != null
-                                    if (hasDemographicContext) {
-                                        val greetingFa = buildString {
-                                            append("خوش آمدید ")
-                                            when (stats.gender) {
-                                                PlayerGender.MALE -> append("جناب ")
-                                                PlayerGender.FEMALE -> append("بانو ")
-                                                PlayerGender.UNSPECIFIED -> Unit
-                                            }
-                                            append(localizedPlayerName(stats.playerName, lang))
-                                            if (ageVal != null) {
-                                                append(" • ${formatNum(ageVal)} ساله")
-                                            }
-                                        }
-                                        val greetingEn = buildString {
-                                            append("Welcome ")
-                                            when (stats.gender) {
-                                                PlayerGender.MALE -> append("Mr. ")
-                                                PlayerGender.FEMALE -> append("Ms. ")
-                                                PlayerGender.UNSPECIFIED -> Unit
-                                            }
-                                            append(localizedPlayerName(stats.playerName, lang))
-                                            if (ageVal != null) {
-                                                append(" • Age $ageVal")
-                                            }
-                                        }
-                                        Text(
-                                            text = tr(lang, greetingFa, greetingEn),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = PersianTeal,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            modifier = Modifier.testTag("home_personalized_greeting"),
-                                        )
-                                    }
-                                    if (stats.googleEmail.isNotBlank()) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Email,
-                                                contentDescription = null,
-                                                tint = LapisBlue,
-                                                modifier = Modifier.size(13.dp),
-                                            )
-                                            Text(
-                                                text = stats.googleEmail,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                            )
-                                        }
-                                    }
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Star,
-                                            contentDescription = null,
-                                            tint = RoyalGold,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Text(
-                                            text = tr(
-                                                "رتبه ${formatNum(levelInfo.level)}: ${levelInfo.localizedTitle(lang)}",
-                                                "Rank ${formatNum(levelInfo.level)}: ${levelInfo.localizedTitle(lang)}",
-                                            ),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    }
-                                }
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = RoyalNavy,
-                                border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.65f)),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.MilitaryTech,
-                                        contentDescription = null,
-                                        tint = RoyalGoldTop,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Text(
-                                        text = tr(
-                                            "${formatNum(stats.unlockedBadges.size)} نشان",
-                                            "${formatNum(stats.unlockedBadges.size)} Badges",
-                                        ),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White,
-                                    )
-                                }
-                            }
-                        }
-
-                        LinearProgressIndicator(
-                            progress = { levelInfo.progressFraction(stats.totalWins) },
-                            color = RoyalGold,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(7.dp)
-                                .clip(RoundedCornerShape(999.dp)),
-                        )
-                    }
-                }
-            }
-
-            // Stats Strip (3D Beveled Stat Badges)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                StatChipCard(
-                    title = tr("امتیاز کلی", "Career Score"),
-                    value = formatNum(stats.totalCareerScore),
-                    accent = PersianTeal,
-                    modifier = Modifier.weight(1f),
-                )
-                StatChipCard(
-                    title = tr("بردها", "Wins"),
-                    value = formatNum(stats.totalWins),
-                    accent = ScoreTenGreen,
-                    modifier = Modifier.weight(1f),
-                )
-                StatChipCard(
-                    title = tr("بهترین امتیاز", "High Score"),
-                    value = formatNum(stats.highScore),
-                    accent = SaffronGold,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            OfflineCacheStatusPill(
-                cacheStatus = localCacheStatus,
-                onSyncNow = onSyncOfflineProgress,
+                onEnergyClick = onOpenTiredDialog,
             )
 
             DailyChallengeHomeCard(
@@ -548,111 +205,10 @@ fun HomeSetupScreen(
                 onOpenLeaderboard = onOpenDailyLeaderboard,
             )
 
-            // 100 Achievements & Google Play Games Showcase Entry Card
-            Game3DSurfaceCard(
-                borderColor = RoyalGold.copy(alpha = 0.72f),
-                lipColor = RoyalGoldLip.copy(alpha = 0.35f),
-                contentPadding = 0.dp,
-            ) {
-                Surface(
-                    onClick = onOpenAchievements,
-                    interactionSource = achievementsInteraction,
-                    color = Color.Transparent,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .bouncyPressScale(achievementsInteraction)
-                        .testTag("home_achievements_button"),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(RoyalGoldTop, SaffronGold)))
-                                .border(1.5.dp, RoyalGoldLip.copy(alpha = 0.55f), CircleShape),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.EmojiEvents,
-                                contentDescription = tr("اچیومنت‌ها", "Achievements"),
-                                tint = Color.White,
-                                modifier = Modifier.size(26.dp),
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(
-                                    text = tr("۱۰۰ اچیومنت بازی", "100 Achievements"),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = if (isPlayGamesConnected) {
-                                        ScoreTenGreen.copy(alpha = 0.16f)
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceVariant
-                                    },
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.SportsEsports,
-                                            contentDescription = null,
-                                            tint = if (isPlayGamesConnected) ScoreTenGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(12.dp),
-                                        )
-                                        Text(
-                                            text = if (isPlayGamesConnected) {
-                                                tr("متصل", "Play Games")
-                                            } else {
-                                                tr("گوگل پلی گیمز", "Play Games")
-                                            },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (isPlayGamesConnected) ScoreTenGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    }
-                                }
-                            }
-                            Text(
-                                text = tr(
-                                    "${formatNum(achievementsUnlockedCount)} از ${formatNum(achievementsTotalCount)} باز شده • نمایش شبکه‌ای و همگام‌سازی",
-                                    "${formatNum(achievementsUnlockedCount)} / ${formatNum(achievementsTotalCount)} unlocked • Visual grid & sync",
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
             // 3 Duel Mode Cards
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionCrownHeader(
-                    title = tr("انتخاب میدان رقابت", "Choose Arena Mode"),
+                    title = PersianHumorAndPersonaEngine.homeArenaHeader(persona, lang),
                     icon = Icons.Rounded.AutoAwesome,
                 )
                 Row(
@@ -855,16 +411,18 @@ fun HomeSetupScreen(
                                     modifier = Modifier.size(20.dp),
                                 )
                                 Text(
-                                    text = tr("انتخاب داور پیش از شروع بازی", "Select Referee Before Match"),
+                                    text = trTone(language = lang, fa = "انتخاب داور پیش از شروع بازی", slangFa = "داور کی باشه این دست؟ ⚖️", en = "Select Referee Before Match"),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                             }
                             Text(
-                                text = tr(
-                                    "مشخص کنید چه کسی در پایان هر دور صلاحیت تایید یا رد کلمات را دارد:",
-                                    "Choose who judges word acceptance at the end of each round:",
+                                text = trTone(
+                                    language = lang,
+                                    fa = "مشخص کنید چه کسی در پایان هر دور صلاحیت تایید یا رد کلمات را دارد:",
+                                    slangFa = "بگو آخر دور کی قیچی دستش بگیره و کلمه‌ها رو تایید یا رد کنه:",
+                                    en = "Choose who judges word acceptance at the end of each round:",
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -878,7 +436,7 @@ fun HomeSetupScreen(
                                     onClick = { onSelectSoloReferee(REFEREE_AUTO) },
                                     label = {
                                         Text(
-                                            text = tr("داور هوشمند خودکار", "Auto Referee"),
+                                            text = trTone(lang, "داور هوشمند خودکار", "داور هوش‌مصنوعی بی‌طرف", "Auto Referee"),
                                             style = MaterialTheme.typography.labelMedium,
                                         )
                                     },
@@ -895,7 +453,7 @@ fun HomeSetupScreen(
                                     onClick = { onSelectSoloReferee(REFEREE_SELF) },
                                     label = {
                                         Text(
-                                            text = tr("خودم داور باشم", "I'm Referee"),
+                                            text = trTone(lang, "خودم داور باشم", "خودم قاضی‌القضاتم! 😎", "I'm Referee"),
                                             style = MaterialTheme.typography.labelMedium,
                                         )
                                     },
@@ -920,7 +478,7 @@ fun HomeSetupScreen(
             if (showVariantSelector) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionCrownHeader(
-                        title = tr("انتخاب سبک و حالت بازی", "Choose Game Variant"),
+                        title = trTone(lang, "انتخاب سبک و حالت بازی", "چجوری حال می‌کنی بازی کنیم؟ 🎭", "Choose Game Variant"),
                         icon = Icons.Rounded.Bolt,
                         accentColor = PersianTeal,
                     )
@@ -1172,15 +730,19 @@ fun HomeSetupScreen(
 
             if (canStartAi || canStartLocalHost || canStartOnlineHost) {
                 val startCtaLabel = when {
-                    selectedGameMode == GameMode.LOCAL_NETWORK -> tr(
+                    selectedGameMode == GameMode.LOCAL_NETWORK -> trTone(
+                        lang,
                         "شروع مسابقه با ${formatNum(localLobbyState.participants.size)} بازیکن (${localLobbyState.transport.title(lang)})",
+                        "بزن بریم کل‌کل ${formatNum(localLobbyState.participants.size)}نفره (${localLobbyState.transport.title(lang)})! 🔥",
                         "Start ${formatNum(localLobbyState.participants.size)}-Player Match (${localLobbyState.transport.title(lang)})",
                     )
-                    selectedGameMode == GameMode.ONLINE -> tr(
+                    selectedGameMode == GameMode.ONLINE -> trTone(
+                        lang,
                         "شروع مسابقه آنلاین با ${formatNum(onlineLobbyState.participants.size)} بازیکن",
+                        "شروع کل‌کل آنلاین ${formatNum(onlineLobbyState.participants.size)}نفره! 🌍🔥",
                         "Start Online Match (${formatNum(onlineLobbyState.participants.size)} Players)",
                     )
-                    else -> tr("شروع مسابقه اسم فامیل!", "Start Royal Duel vs AI!")
+                    else -> PersianHumorAndPersonaEngine.homeStartDuelCta(persona, lang)
                 }
                 Game3DButton(
                     text = startCtaLabel,
@@ -1204,49 +766,6 @@ fun HomeSetupScreen(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
-        }
-    }
-}
-
-@Composable
-private fun StatChipCard(
-    title: String,
-    value: String,
-    accent: Color,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier.padding(bottom = 3.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .offset(y = 3.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(accent.copy(alpha = 0.25f)),
-        )
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.2.dp, accent.copy(alpha = 0.45f)),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
-            ) {
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = accent,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
     }
 }

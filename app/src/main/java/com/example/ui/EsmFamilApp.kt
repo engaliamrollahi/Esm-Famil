@@ -93,11 +93,13 @@ import com.example.model.GameSettings
 import com.example.model.LocalCacheStatus
 import com.example.model.LocalLobbyState
 import com.example.model.OnlineLobbyState
+import com.example.model.PersonaProfile
 import com.example.model.PlayerAnalyticsState
 import com.example.ui.components.DailyLeaderboardDialog
 import com.example.ui.components.PersianTileBackdrop
 import com.example.ui.components.TiredEnergyDialog
 import com.example.ui.localization.tr
+import com.example.ui.localization.trTone
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AchievementsScreen
 import com.example.ui.screens.CheatSheetScreen
@@ -129,18 +131,19 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 enum class MainTab(
     val route: String,
     val titleFa: String,
+    val titleSlangFa: String,
     val titleEn: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
 ) {
-    HOME("home", "بازی", "Play", Icons.Rounded.Home, Icons.Outlined.Home),
-    CHEAT_SHEET("cheat_sheet", "تقلب", "Cheat", Icons.Rounded.AutoStories, Icons.Outlined.AutoStories),
-    PROFILE("profile", "پروفایل", "Profile", Icons.Rounded.Person, Icons.Outlined.Person),
-    GUIDE("guide", "راهنما", "Guide", Icons.AutoMirrored.Rounded.MenuBook, Icons.AutoMirrored.Outlined.MenuBook),
-    SETTINGS("settings", "تنظیمات", "Settings", Icons.Rounded.Settings, Icons.Outlined.Settings),
-    ABOUT("about", "درباره", "About", Icons.Rounded.Info, Icons.Outlined.Info);
+    HOME("home", "بازی", "بزن بریم", "Play", Icons.Rounded.Home, Icons.Outlined.Home),
+    CHEAT_SHEET("cheat_sheet", "تقلب", "تقلب‌چیت", "Cheat", Icons.Rounded.AutoStories, Icons.Outlined.AutoStories),
+    PROFILE("profile", "پروفایل", "خودم", "Profile", Icons.Rounded.Person, Icons.Outlined.Person),
+    GUIDE("guide", "راهنما", "نقل‌وقانون", "Guide", Icons.AutoMirrored.Rounded.MenuBook, Icons.AutoMirrored.Outlined.MenuBook),
+    SETTINGS("settings", "تنظیمات", "پیچ‌ومهره", "Settings", Icons.Rounded.Settings, Icons.Outlined.Settings),
+    ABOUT("about", "درباره", "پشت‌صحنه", "About", Icons.Rounded.Info, Icons.Outlined.Info);
 
-    fun localizedTitle(language: AppLanguage): String = tr(language, titleFa, titleEn)
+    fun localizedTitle(language: AppLanguage): String = trTone(language, titleFa, titleSlangFa, titleEn)
 }
 
 @Composable
@@ -184,6 +187,7 @@ fun EsmFamilApp(
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
                     viewModel.soundManager.setAppForeground(true)
+                    viewModel.refreshEnergyOnResume()
                 }
                 Lifecycle.Event.ON_PAUSE -> viewModel.soundManager.setAppForeground(false)
                 else -> Unit
@@ -205,9 +209,18 @@ fun EsmFamilApp(
         }
     }
 
+    val personaProfile = remember(stats.playerName, stats.gender, stats.effectiveAgeYears) {
+        PersonaProfile(
+            playerName = stats.playerName,
+            gender = stats.gender,
+            ageYears = stats.effectiveAgeYears,
+        )
+    }
+
     EsmFamilTheme(
         themeMode = settings.themeMode,
         language = settings.language,
+        persona = personaProfile,
         fontPreset = settings.fontPreset,
         customFontPath = settings.customFontPath,
         fontScalePreset = settings.fontScalePreset,
@@ -216,6 +229,7 @@ fun EsmFamilApp(
         reduceAnimations = settings.reduceAnimations,
         hapticsEnabled = settings.hapticsEnabled,
         aiAutoReadAloud = settings.aiAutoReadAloud,
+        aiProvider = settings.aiProvider,
     ) {
         val currentStage = when {
             activeRound != null -> AppScreenStage.GAMEPLAY
@@ -365,12 +379,10 @@ fun EsmFamilApp(
 
         if (showTiredEnergyDialog) {
             TiredEnergyDialog(
+                energyState = energyState,
                 playerName = stats.playerName,
                 playerGender = stats.gender,
-                onRestAndCloseApp = {
-                    viewModel.dismissTiredEnergyDialog()
-                    activity?.finishAffinity()
-                },
+                onDrinkCoffee = viewModel::drinkCoffeeForEnergy,
                 onDrinkEnergyRefill = viewModel::refillEnergyWithDrink,
                 onDismiss = viewModel::dismissTiredEnergyDialog,
             )
@@ -708,9 +720,12 @@ private fun MainHubScaffold(
                                     onAskGeminiSettings = viewModel::askGeminiSettingsAdvisor,
                                     onClearGeminiSettings = viewModel::clearGeminiSettingsAdvisor,
                                     onSetAiEnabled = viewModel::setAiEnabled,
+                                    onSetAiProvider = viewModel::setAiProvider,
                                     onSetAiModelPreset = viewModel::setAiModelPreset,
+                                    onSetOpenAiModelPreset = viewModel::setOpenAiModelPreset,
                                     onSetAiThinkingPreset = viewModel::setAiThinkingPreset,
                                     onSetAiResponseStyle = viewModel::setAiResponseStyle,
+                                    onSetAiSpeechTone = viewModel::setAiSpeechTone,
                                     onSetAiCreativity = viewModel::setAiCreativity,
                                     onSetAiAutoReadAloud = viewModel::setAiAutoReadAloud,
                                     onResetAiSettingsDefaults = viewModel::resetAiSettingsDefaults,

@@ -53,6 +53,7 @@ import com.example.ui.localization.formatDuration
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
+import com.example.ui.localization.trTone
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.EmeraldPlayLip
 import com.example.ui.theme.EmeraldPlayTop
@@ -102,15 +103,16 @@ fun DailyChallengeHomeCard(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = tr("چالش روزانه اسم فامیل", "Daily Challenge"),
+                        text = trTone("چالش روزانه اسم فامیل", "چالشِ داغِ امروز 🔥", "Daily Challenge"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
                     )
                 }
                 Text(
-                    text = tr(
+                    text = trTone(
                         "حرف یکتای امروز و ۵ بخش ویژه (${spec.dateKey})",
+                        "حرفِ شانسِ امروز و ۵ خونه ویژه (${spec.dateKey})",
                         "Today's unique letter & 5 categories (${spec.dateKey})",
                     ),
                     style = MaterialTheme.typography.bodySmall,
@@ -234,9 +236,9 @@ fun DailyChallengeHomeCard(
         ) {
             Game3DButton(
                 text = if (submission != null) {
-                    tr("بهبود رکورد امروز", "Play Daily Again")
+                    trTone("بهبود رکورد امروز", "بیا رکوردمونو بشکنیم! 💪", "Play Daily Again")
                 } else {
-                    tr("شروع چالش روزانه", "Play Daily")
+                    trTone("شروع چالش روزانه", "بریم تو دلِ چالش! 🚀", "Play Daily")
                 },
                 onClick = onStartDailyChallenge,
                 icon = Icons.Rounded.PlayArrow,
@@ -473,8 +475,9 @@ fun DailyLeaderboardDialog(
                     }
                 } else if (dailyState.leaderboard.isEmpty()) {
                     Text(
-                        text = tr(
+                        text = trTone(
                             "هنوز شرکت‌کننده‌ای برای چالش امروز ثبت نشده است. اولین نفر باشید!",
+                            "هنوز کسی پاشو نذاشته تو میدونِ امروز! اولین شاگرد اول خودت باش 😎",
                             "No entries recorded for today's challenge yet. Be the first!",
                         ),
                         style = MaterialTheme.typography.bodyMedium,

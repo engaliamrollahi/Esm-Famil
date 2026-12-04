@@ -97,6 +97,8 @@ import com.example.model.HonorBadge
 import com.example.model.JalaliDate
 import com.example.model.LevelProgression
 import com.example.model.PersianCalendarHelper
+import com.example.model.PersianHumorAndPersonaEngine
+import com.example.model.PersonaProfile
 import com.example.model.PlayerAvatar
 import com.example.model.PlayerGender
 import com.example.ui.components.PlayerAvatarBadge
@@ -110,6 +112,7 @@ import com.example.ui.localization.localizedTitle
 import com.example.ui.localization.requirement
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
+import com.example.ui.localization.trTone
 import com.example.ui.theme.CarvedWoodInk
 import com.example.ui.theme.LapisBlue
 import com.example.ui.theme.PersianTeal
@@ -1333,6 +1336,59 @@ private fun PersonalDemographicsCard(
                 }
             }
 
+            val previewAgeInt = remember(parsedJalali, convertedFromGregorian, ageInput, todayJalali) {
+                when {
+                    parsedJalali != null -> PersianCalendarHelper.calculateAgeYears(parsedJalali, todayJalali)
+                    convertedFromGregorian != null -> PersianCalendarHelper.calculateAgeYears(convertedFromGregorian, todayJalali)
+                    else -> ageInput.toIntOrNull()?.takeIf { it in 1..120 }
+                }
+            }
+            val livePersona = remember(stats.playerName, selectedGender, previewAgeInt) {
+                PersonaProfile(
+                    playerName = stats.playerName,
+                    gender = selectedGender,
+                    ageYears = previewAgeInt,
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (livePersona.hasDemographics) {
+                    ScoreTenGreen.copy(alpha = 0.11f)
+                } else {
+                    LapisBlue.copy(alpha = 0.08f)
+                },
+                border = BorderStroke(
+                    1.dp,
+                    if (livePersona.hasDemographics) {
+                        ScoreTenGreen.copy(alpha = 0.35f)
+                    } else {
+                        LapisBlue.copy(alpha = 0.25f)
+                    },
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_persona_dialogue_banner"),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                ) {
+                    Icon(
+                        imageVector = if (livePersona.hasDemographics) Icons.Rounded.AutoAwesome else Icons.Rounded.PrivacyTip,
+                        contentDescription = null,
+                        tint = if (livePersona.hasDemographics) ScoreTenGreen else LapisBlue,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = PersianHumorAndPersonaEngine.personaBadgeSummary(livePersona, lang),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = LapisBlue.copy(alpha = 0.08f),
@@ -1351,8 +1407,9 @@ private fun PersonalDemographicsCard(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = tr(
+                        text = trTone(
                             "حریم خصوصی: جنسیت و سن فقط در لحن دیالوگ‌ها و خوشامدگویی برنامه اثر دارند و هیچ تأثیری روی گیم‌پلی یا امتیازدهی ندارند.",
+                            "حریم خصوصی: سن و جنسیت فقط باعث میشه دیالوگای برنامه باحال‌تر و خودمونی‌تر شن؛ رو امتیاز و بازی هیچ اثری نداره!",
                             "Privacy: Gender & age only personalize in-app dialogues & greetings—zero effect on gameplay or scoring.",
                         ),
                         style = MaterialTheme.typography.labelSmall,

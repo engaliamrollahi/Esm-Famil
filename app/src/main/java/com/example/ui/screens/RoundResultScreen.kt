@@ -79,6 +79,7 @@ import com.example.model.DailyChallengeUiState
 import com.example.model.GameMode
 import com.example.model.GameVariant
 import com.example.model.MatchSummary
+import com.example.model.PersianHumorAndPersonaEngine
 import com.example.model.PlayerAvatar
 import com.example.model.RoundResult
 import com.example.ui.components.ConfettiCelebrationOverlay
@@ -94,12 +95,14 @@ import com.example.ui.components.badgeIcon
 import com.example.ui.components.bouncyPressScale
 import com.example.ui.components.categoryIcon
 import com.example.ui.localization.currentAppLanguage
+import com.example.ui.localization.currentPersonaProfile
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.localizedOpponentName
 import com.example.ui.localization.localizedPlayerName
 import com.example.ui.localization.localizedTitle
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
+import com.example.ui.localization.trTone
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.EmeraldPlayLip
 import com.example.ui.theme.EmeraldPlayTop
@@ -344,8 +347,9 @@ fun RoundResultScreen(
                             }
                         } else {
                             Game3DButton(
-                                text = tr(
+                                text = trTone(
                                     "شروع دور بعدی (${formatNum(roundResult.roundNumber + 1)} از ${formatNum(totalRounds)})",
+                                    "بزن بریم دور بعدی! (${formatNum(roundResult.roundNumber + 1)} از ${formatNum(totalRounds)}) 🔥",
                                     "Start Next Round (${formatNum(roundResult.roundNumber + 1)} of ${formatNum(totalRounds)})",
                                 ),
                                 onClick = onNextRound,
@@ -381,14 +385,14 @@ fun RoundResultScreen(
                             ) {
                                 Icon(Icons.Rounded.Home, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(tr("صفحه اصلی", "Home"), fontWeight = FontWeight.Bold)
+                                Text(trTone("صفحه اصلی", "برگشت به خونه", "Home"), fontWeight = FontWeight.Bold)
                             }
                             if (roundResult.gameMode == GameMode.AI || roundResult.isHost) {
                                 Game3DButton(
                                     text = if (roundResult.gameMode == GameMode.ONLINE) {
-                                        tr("بازگشت به لابی اتاق", "Back to Room Lobby")
+                                        trTone("بازگشت به لابی اتاق", "برگردیم تو لابی! 🛋️", "Back to Room Lobby")
                                     } else {
-                                        tr("بازی دوباره", "Play Again")
+                                        trTone("بازی دوباره", "یه دست دیگه بزنیم! 🔁", "Play Again")
                                     },
                                     onClick = onPlayAgain,
                                     icon = Icons.Rounded.Replay,
@@ -1136,6 +1140,7 @@ private fun AnimatedMatchSummaryCard(
     localPlayerId: String,
     lang: com.example.model.AppLanguage,
 ) {
+    val persona = currentPersonaProfile()
     val sortedStandings = remember(matchSummary.standings) {
         matchSummary.standings.sortedByDescending { it.totalScore }
     }
@@ -1314,12 +1319,13 @@ private fun AnimatedMatchSummaryCard(
                     }
                 }
                 Text(
-                    text = when {
-                        playerWon -> tr("تبریک! شما پادشاه این مسابقه شدید", "Victory! You Claimed the Crown")
-                        isTie -> tr("مسابقه با نتیجه مساوی به پایان رسید!", "Match Ended in a Draw!")
-                        hasMultiStandings -> tr("$winnerName قهرمان این مسابقه شد!", "$winnerName Won This Match!")
-                        else -> tr("$summaryOpponent این دست را برد!", "$summaryOpponent Won This Match!")
-                    },
+                    text = PersianHumorAndPersonaEngine.matchOutcomeHeadline(
+                        persona = persona,
+                        language = lang,
+                        playerWon = playerWon,
+                        isTie = isTie,
+                        opponentOrWinnerName = if (hasMultiStandings) winnerName else summaryOpponent,
+                    ),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center,
@@ -1327,7 +1333,7 @@ private fun AnimatedMatchSummaryCard(
                 )
                 if (!playerWon && !isTie) {
                     Text(
-                        text = tr("دفعه بعد با سرعت بیشتر جبران کنید!", "Stay sharp — bounce back stronger next round!"),
+                        text = PersianHumorAndPersonaEngine.matchLossSubtext(persona, lang),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,

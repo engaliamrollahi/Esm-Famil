@@ -20,7 +20,10 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GppBad
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Speed
@@ -46,20 +49,28 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ai.OpenAiChatRepository
 import com.example.model.AiModelPreset
+import com.example.model.AiProvider
 import com.example.model.AiResponseStyle
+import com.example.model.AiSpeechTone
 import com.example.model.AiThinkingPreset
 import com.example.model.AppLanguage
 import com.example.model.GameSettings
+import com.example.model.OpenAiModelPreset
 import com.example.network.VpnStatusInfo
 import com.example.ui.localization.formatDigits
+import com.example.ui.localization.sample
+import com.example.ui.localization.shortBrand
 import com.example.ui.localization.subtitle
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
+import com.example.ui.localization.trTone
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.LapisBlue
 import com.example.ui.theme.PersianTeal
 import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.ScoreFiveAmber
 import com.example.ui.theme.ScoreZeroRed
 
 @Composable
@@ -123,12 +134,12 @@ fun AiVpnStatusBanner(
                             tr(
                                 language,
                                 "در منطقه شما به درستی کار نمیکند؛ از ابزارهای تحریم‌شکن (VPN) استفاده نمایید.",
-                                "Gemini AI may not work properly in your region; please enable a VPN / bypass tool.",
+                                "AI services (Gemini & ChatGPT) may not work properly in your region; please enable a VPN / bypass tool.",
                             )
                         },
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = if (vpnStatus.isConnected) FontWeight.Normal else FontWeight.SemiBold,
-                        color = if (vpnStatus.isConnected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 if (vpnStatus.isConnected) {
@@ -187,9 +198,12 @@ fun AiCustomizationCard(
     onToggle: () -> Unit,
     onRefreshVpn: () -> Unit,
     onSetAiEnabled: (Boolean) -> Unit,
+    onSetAiProvider: (AiProvider) -> Unit = {},
     onSetAiModelPreset: (AiModelPreset) -> Unit,
+    onSetOpenAiModelPreset: (OpenAiModelPreset) -> Unit = {},
     onSetAiThinkingPreset: (AiThinkingPreset) -> Unit,
     onSetAiResponseStyle: (AiResponseStyle) -> Unit,
+    onSetAiSpeechTone: (AiSpeechTone) -> Unit = {},
     onSetAiCreativity: (Float) -> Unit,
     onSetAiAutoReadAloud: (Boolean) -> Unit,
     onResetAiDefaults: () -> Unit,
@@ -199,17 +213,32 @@ fun AiCustomizationCard(
     } else {
         tr(language, "VPN خاموش!", "VPN Off!")
     }
+    val activeModelTitle = if (settings.aiProvider == AiProvider.CHATGPT) {
+        settings.openAiModelPreset.title(language)
+    } else {
+        settings.aiModelPreset.title(language)
+    }
+    val brandLabel = settings.aiProvider.shortBrand(language)
     val summary = if (settings.aiEnabled) {
-        "${settings.aiModelPreset.title(language)} • ${settings.aiThinkingPreset.title(language)} • $vpnLabel"
+        "$brandLabel • $activeModelTitle • ${settings.aiSpeechTone.title(language)} • $vpnLabel"
     } else {
         tr(language, "غیرفعال • $vpnLabel", "Disabled • $vpnLabel")
     }
+    val isChatGpt = settings.aiProvider == AiProvider.CHATGPT
+    val openAiKeyConfigured = OpenAiChatRepository.isApiKeyConfigured()
+    val temperatureSupported = !isChatGpt || settings.openAiModelPreset.supportsTemperature
 
     SettingsAccordionCard(
-        title = tr(language, "هوش مصنوعی Gemini و تحریم‌شکن", "Gemini AI Studio & VPN"),
+        title = tr(language, "هوش مصنوعی (Gemini / ChatGPT) و VPN", "AI Studio (Gemini & ChatGPT)"),
         summary = summary,
         icon = Icons.Rounded.AutoAwesome,
-        accentColor = if (vpnStatus.isConnected) LapisBlue else ScoreZeroRed,
+        accentColor = if (!vpnStatus.isConnected) {
+            ScoreZeroRed
+        } else if (isChatGpt) {
+            EmeraldPlay
+        } else {
+            LapisBlue
+        },
         expanded = expanded,
         onToggle = onToggle,
         toggleTestTag = "settings_ai_toggle",
@@ -231,7 +260,125 @@ fun AiCustomizationCard(
             onRefresh = onRefreshVpn,
         )
 
-        // Model Selector
+        // AI Provider Switcher (Gemini vs ChatGPT)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Hub,
+                    contentDescription = null,
+                    tint = PersianTeal,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = tr(language, "انتخاب موتور هوش مصنوعی (AI Provider):", "Select AI Provider:"),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                AiProvider.entries.forEach { provider ->
+                    val selected = settings.aiProvider == provider
+                    val accent = if (provider == AiProvider.CHATGPT) EmeraldPlay else LapisBlue
+                    val border = if (selected) accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                    Surface(
+                        onClick = { onSetAiProvider(provider) },
+                        enabled = settings.aiEnabled,
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (selected) {
+                            accent.copy(alpha = 0.12f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                        },
+                        border = BorderStroke(if (selected) 1.6.dp else 1.dp, border),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_ai_provider_${provider.id}"),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = provider.title(language),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    color = if (selected) accent else MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = provider.subtitle(language),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // OpenAI Key status banner (read-only status, configured via AI Studio Secrets)
+        if (isChatGpt) {
+            val keyColor = if (openAiKeyConfigured) EmeraldPlay else ScoreFiveAmber
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = keyColor.copy(alpha = 0.10f),
+                border = BorderStroke(1.dp, keyColor.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_openai_key_status"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Key,
+                        contentDescription = null,
+                        tint = keyColor,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = if (openAiKeyConfigured) {
+                            tr(
+                                language,
+                                "کلید OPENAI_API_KEY از بخش Secrets متصل و آماده است ✓",
+                                "OPENAI_API_KEY secret is configured and ready ✓",
+                            )
+                        } else {
+                            tr(
+                                language,
+                                "برای فعال‌سازی ChatGPT، کلید OPENAI_API_KEY را در بخش Secrets پنل AI Studio ثبت کنید.",
+                                "To use ChatGPT, set OPENAI_API_KEY in the AI Studio Secrets panel.",
+                            )
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+
+        // Model Selector (Contextual to active AI Provider)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -244,75 +391,150 @@ fun AiCustomizationCard(
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
-                    text = tr(language, "انتخاب مدل هوش مصنوعی Gemini:", "Select Gemini Model:"),
+                    text = if (isChatGpt) {
+                        tr(language, "انتخاب مدل ChatGPT (OpenAI):", "Select ChatGPT Model:")
+                    } else {
+                        tr(language, "انتخاب مدل هوش مصنوعی Gemini:", "Select Gemini Model:")
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                AiModelPreset.entries.forEach { preset ->
-                    val selected = settings.aiModelPreset == preset
-                    val border = if (selected) LapisBlue else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                    Surface(
-                        onClick = { onSetAiModelPreset(preset) },
-                        enabled = settings.aiEnabled,
-                        shape = MaterialTheme.shapes.medium,
-                        color = if (selected) {
-                            LapisBlue.copy(alpha = 0.12f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                        },
-                        border = BorderStroke(if (selected) 1.6.dp else 1.dp, border),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .minimumInteractiveComponentSize()
-                            .testTag("settings_ai_model_${preset.id}"),
-                    ) {
-                        Row(
+            if (isChatGpt) {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    OpenAiModelPreset.entries.forEach { preset ->
+                        val selected = settings.openAiModelPreset == preset
+                        val border = if (selected) EmeraldPlay else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                        Surface(
+                            onClick = { onSetOpenAiModelPreset(preset) },
+                            enabled = settings.aiEnabled,
+                            shape = MaterialTheme.shapes.medium,
+                            color = if (selected) {
+                                EmeraldPlay.copy(alpha = 0.12f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                            },
+                            border = BorderStroke(if (selected) 1.6.dp else 1.dp, border),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                .minimumInteractiveComponentSize()
+                                .testTag("settings_openai_model_${preset.id}"),
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        text = preset.title(language),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                        color = if (selected) LapisBlue else MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = MaterialTheme.colorScheme.surface,
-                                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
                                         Text(
-                                            text = preset.modelName,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            text = preset.title(language),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                            color = if (selected) EmeraldPlay else MaterialTheme.colorScheme.onSurface,
                                         )
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                                        ) {
+                                            Text(
+                                                text = preset.modelName,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            )
+                                        }
                                     }
+                                    Text(
+                                        text = preset.subtitle(language),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
-                                Text(
-                                    text = preset.subtitle(language),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = EmeraldPlay,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
                             }
-                            if (selected) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = null,
-                                    tint = LapisBlue,
-                                    modifier = Modifier.size(20.dp),
-                                )
+                        }
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    AiModelPreset.entries.forEach { preset ->
+                        val selected = settings.aiModelPreset == preset
+                        val border = if (selected) LapisBlue else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                        Surface(
+                            onClick = { onSetAiModelPreset(preset) },
+                            enabled = settings.aiEnabled,
+                            shape = MaterialTheme.shapes.medium,
+                            color = if (selected) {
+                                LapisBlue.copy(alpha = 0.12f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                            },
+                            border = BorderStroke(if (selected) 1.6.dp else 1.dp, border),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("settings_ai_model_${preset.id}"),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            text = preset.title(language),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                            color = if (selected) LapisBlue else MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                                        ) {
+                                            Text(
+                                                text = preset.modelName,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = preset.subtitle(language),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = LapisBlue,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -333,7 +555,7 @@ fun AiCustomizationCard(
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
-                    text = tr(language, "سرعت و عمق پردازش (Thinking):", "Thinking Speed & Depth:"),
+                    text = tr(language, "سرعت و عمق پردازش (Thinking / Reasoning):", "Thinking Speed & Depth:"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -372,10 +594,15 @@ fun AiCustomizationCard(
             )
         }
 
-        // Response Style
+        // Response Length / Structure
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                text = tr(language, "سبک و لحن پاسخ‌های Gemini:", "AI Response Style & Length:"),
+                text = trTone(
+                    language,
+                    "طول و ساختار پاسخ‌های $brandLabel:",
+                    "قد و قواره پاسخ‌های $brandLabel:",
+                    "$brandLabel Response Length & Detail:",
+                ),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -390,12 +617,125 @@ fun AiCustomizationCard(
                         selected = selected,
                         enabled = settings.aiEnabled,
                         onClick = { onSetAiResponseStyle(style) },
-                        label = { Text(style.title(language)) },
+                        label = {
+                            Text(
+                                text = style.title(language),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = RoyalGold.copy(alpha = 0.22f),
                             selectedLabelColor = MaterialTheme.colorScheme.onSurface,
                         ),
                         modifier = Modifier.testTag("settings_ai_style_${style.id}"),
+                    )
+                }
+            }
+        }
+
+        // Speech Tone (لحن صحبت هوش مصنوعی)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.RecordVoiceOver,
+                    contentDescription = null,
+                    tint = LapisBlue,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = trTone(
+                        language,
+                        "تنظیمات لحن صحبت $brandLabel:",
+                        "لحن حرف زدنِ $brandLabel (چطوری باهات بچته؟):",
+                        "$brandLabel Speech Tone & Persona:",
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                AiSpeechTone.entries.forEach { tone ->
+                    val selected = settings.aiSpeechTone == tone
+                    val chipAccent = when (tone) {
+                        AiSpeechTone.FORMAL -> LapisBlue
+                        AiSpeechTone.CREATIVE -> PersianTeal
+                        AiSpeechTone.EDUCATIONAL -> EmeraldPlay
+                        AiSpeechTone.FUNNY -> RoyalGold
+                        AiSpeechTone.LITTLE_GIRL -> ScoreFiveAmber
+                        AiSpeechTone.LATI -> ScoreZeroRed
+                        AiSpeechTone.GEN_Z_80S -> MaterialTheme.colorScheme.tertiary
+                    }
+                    FilterChip(
+                        selected = selected,
+                        enabled = settings.aiEnabled,
+                        onClick = { onSetAiSpeechTone(tone) },
+                        label = {
+                            Text(
+                                text = tone.title(language),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        },
+                        leadingIcon = if (selected) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp),
+                                    tint = chipAccent,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = chipAccent.copy(alpha = 0.16f),
+                            selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        modifier = Modifier.testTag("settings_ai_tone_${tone.id}"),
+                    )
+                }
+            }
+            val activeTone = settings.aiSpeechTone
+            val previewAccent = when (activeTone) {
+                AiSpeechTone.FORMAL -> LapisBlue
+                AiSpeechTone.CREATIVE -> PersianTeal
+                AiSpeechTone.EDUCATIONAL -> EmeraldPlay
+                AiSpeechTone.FUNNY -> RoyalGold
+                AiSpeechTone.LITTLE_GIRL -> ScoreFiveAmber
+                AiSpeechTone.LATI -> ScoreZeroRed
+                AiSpeechTone.GEN_Z_80S -> MaterialTheme.colorScheme.tertiary
+            }
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = previewAccent.copy(alpha = 0.08f),
+                border = BorderStroke(1.dp, previewAccent.copy(alpha = 0.30f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_ai_tone_preview_card"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = activeTone.subtitle(language),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = previewAccent,
+                    )
+                    Text(
+                        text = "${tr(language, "نمونه لحن:", "Sample voice:")} «${activeTone.sample(language)}»",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
@@ -415,16 +755,16 @@ fun AiCustomizationCard(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = formattedTemp,
+                    text = if (temperatureSupported) formattedTemp else tr(language, "خودکار", "Auto"),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.ExtraBold,
-                    color = LapisBlue,
+                    color = if (temperatureSupported) LapisBlue else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Slider(
                 value = settings.aiCreativity,
                 onValueChange = onSetAiCreativity,
-                enabled = settings.aiEnabled,
+                enabled = settings.aiEnabled && temperatureSupported,
                 valueRange = 0.2f..1.2f,
                 steps = 9,
                 colors = SliderDefaults.colors(
@@ -433,17 +773,29 @@ fun AiCustomizationCard(
                 ),
                 modifier = Modifier.testTag("settings_ai_creativity_slider"),
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
+            if (temperatureSupported) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = tr(language, "دقیق و محافظه‌کار", "Focused & Exact"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = tr(language, "خلاق و متنوع", "Creative & Diverse"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
                 Text(
-                    text = tr(language, "دقیق و محافظه‌کار", "Focused & Exact"),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = tr(language, "خلاق و متنوع", "Creative & Diverse"),
+                    text = tr(
+                        language,
+                        "مدل استدلالی o4-mini درجه خلاقیت ثابت دارد و به جای آن از تنظیم «سرعت و عمق پردازش» استفاده می‌کند.",
+                        "o4-mini uses fixed temperature and applies the Thinking Speed & Depth preset instead.",
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -471,7 +823,7 @@ fun AiCustomizationCard(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = tr(language, "روخوانی خودکار پاسخ‌های Gemini", "Auto Read-Aloud AI Replies"),
+                        text = tr(language, "روخوانی خودکار پاسخ‌های $brandLabel", "Auto Read-Aloud $brandLabel Replies"),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                     )

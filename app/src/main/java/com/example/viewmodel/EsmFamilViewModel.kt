@@ -7,10 +7,10 @@ import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.ai.GeminiAiRepository
 import com.example.ai.GeminiJudgeUiState
 import com.example.ai.GeminiTextAssistUiState
 import com.example.ai.GeminiWordFinderUiState
+import com.example.ai.UnifiedAiRepository
 import com.example.audio.SoundManager
 import com.example.data.CustomFontManager
 import com.example.data.DailyChallengeEngine
@@ -27,8 +27,11 @@ import com.example.model.AchievementTrackerState
 import com.example.model.AchievementsCatalog
 import com.example.model.ActiveRoundState
 import com.example.model.AiModelPreset
+import com.example.model.AiProvider
 import com.example.model.AiResponseStyle
+import com.example.model.AiSpeechTone
 import com.example.model.AiThinkingPreset
+import com.example.model.OpenAiModelPreset
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
 import com.example.model.AppFontPreset
@@ -61,7 +64,9 @@ import com.example.model.OnlineLobbyState
 import com.example.model.OnlineRoomStatus
 import com.example.model.PERSIAN_ALPHABET
 import com.example.model.POPULAR_LETTERS
+import com.example.model.PersianHumorAndPersonaEngine
 import com.example.model.PersianTextHelper
+import com.example.model.PersonaProfile
 import com.example.model.PlayerAnalyticsState
 import com.example.model.PlayerAvatar
 import com.example.model.PlayerGender
@@ -80,6 +85,7 @@ import com.example.online.OnlinePlayerEntryDoc
 import com.example.online.OnlineRoomDoc
 import com.example.online.OnlineRoomRepository
 import com.example.ui.localization.tr
+import com.example.ui.localization.trTone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -105,7 +111,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     private val authHelper: FirebaseAuthHelper by lazy { FirebaseAuthHelper(getApplication()) }
     private val onlineRepository: OnlineRoomRepository by lazy { OnlineRoomRepository(getApplication()) }
     private val dailyRepository: DailyChallengeRepository by lazy { DailyChallengeRepository(getApplication()) }
-    private val geminiRepository by lazy { GeminiAiRepository() }
+    private val geminiRepository by lazy { UnifiedAiRepository() }
 
     val settings: StateFlow<GameSettings> = repository.settingsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, GameSettings())
@@ -336,6 +342,19 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 refreshDailyLeaderboard(showLoading = false)
             }
         }
+        viewModelScope.launch {
+            repository.tickEnergyRecoveryIfDue()
+            while (true) {
+                delay(1_000L)
+                val current = energyState.value
+                val nowMs = System.currentTimeMillis()
+                val due = (current.currentEnergy < current.maxEnergy && current.nextRecoveryAtMs in 1L..nowMs) ||
+                    (current.lastResetDateKey.isNotEmpty() && current.lastResetDateKey != EconomyAndEnergyEngine.localTodayDateKey(nowMs))
+                if (due) {
+                    repository.tickEnergyRecoveryIfDue()
+                }
+            }
+        }
     }
 
     private suspend fun restoreFirebaseGoogleSession(savedStats: AppStats = stats.value) {
@@ -429,11 +448,23 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     refreshDailyLeaderboard(showLoading = false)
                     localSyncManager.refreshLocalProfileInRoster()
                     syncOnlineRoomEntryIfJoined()
-                    _syncNotice.value = tr(
-                        settings.value.language,
-                        "ورود با حساب گوگل و همگام‌سازی پیشرفت انجام شد.",
-                        "Signed in with Google and synced progress.",
-                    )
+                    val lang = settings.value.language
+                    val voc = PersianHumorAndPersonaEngine.vocative(currentPersona(), lang)
+                    _syncNotice.value = if (voc != null) {
+                        trTone(
+                            lang,
+                            "$voc، ورود با حساب گوگل و همگام‌سازی پیشرفت انجام شد.",
+                            "ایول $voc! گوگلت وصل شد و کلِ پیشرفتت سیو شد! 🎉",
+                            "$voc, signed in with Google and synced progress.",
+                        )
+                    } else {
+                        trTone(
+                            lang,
+                            "ورود با حساب گوگل و همگام‌سازی پیشرفت انجام شد.",
+                            "وصل شد به گوگل و همه‌چی سیو شد! 🎉",
+                            "Signed in with Google and synced progress.",
+                        )
+                    }
                 }
                 is GoogleSignInOutcome.Cancelled -> {
                     _onlineLobbyState.update { it.copy(isAuthenticating = false) }
@@ -479,9 +510,10 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             }
             localSyncManager.refreshLocalProfileInRoster()
             syncOnlineRoomEntryIfJoined()
-            _syncNotice.value = tr(
+            _syncNotice.value = trTone(
                 settings.value.language,
                 "نام، عکس و مشخصات حساب گوگل روی پروفایل اعمال شد.",
+                "تیپ و اسم گوگلت نشست رو پروفایل! 😎",
                 "Google profile details applied.",
             )
         }
@@ -502,9 +534,10 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             if (_activeRound.value?.gameMode == GameMode.ONLINE || _currentRoundResult.value?.gameMode == GameMode.ONLINE) {
                 abandonActiveGame()
             }
-            _syncNotice.value = tr(
+            _syncNotice.value = trTone(
                 settings.value.language,
                 "از حساب گوگل خارج شدید.",
+                "از گوگل اومدی بیرون؛ فعلاً مهمونِ مایی! 👋",
                 "Signed out of Google.",
             )
         }
@@ -1284,12 +1317,21 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun toggleAppLanguage() {
-        val next = if (settings.value.language == AppLanguage.PERSIAN) {
-            AppLanguage.ENGLISH
-        } else {
-            AppLanguage.PERSIAN
+        val next = when (settings.value.language) {
+            AppLanguage.PERSIAN -> AppLanguage.PERSIAN_SLANG
+            AppLanguage.PERSIAN_SLANG -> AppLanguage.ENGLISH
+            AppLanguage.ENGLISH -> AppLanguage.PERSIAN
         }
         setAppLanguage(next)
+    }
+
+    private fun currentPersona(): PersonaProfile {
+        val s = stats.value
+        return PersonaProfile(
+            playerName = s.playerName,
+            gender = s.gender,
+            ageYears = s.effectiveAgeYears,
+        )
     }
 
     fun toggleLetterSelection(letter: String) {
@@ -1521,10 +1563,24 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setAiProvider(provider: AiProvider) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(aiProvider = provider) }
+        }
+    }
+
     fun setAiModelPreset(preset: AiModelPreset) {
         soundManager.playTap()
         viewModelScope.launch {
             repository.updateSettings { it.copy(aiModelPreset = preset) }
+        }
+    }
+
+    fun setOpenAiModelPreset(preset: OpenAiModelPreset) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(openAiModelPreset = preset) }
         }
     }
 
@@ -1539,6 +1595,13 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         soundManager.playTap()
         viewModelScope.launch {
             repository.updateSettings { it.copy(aiResponseStyle = style) }
+        }
+    }
+
+    fun setAiSpeechTone(tone: AiSpeechTone) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(aiSpeechTone = tone) }
         }
     }
 
@@ -1563,17 +1626,21 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             repository.updateSettings { current ->
                 current.copy(
                     aiEnabled = true,
+                    aiProvider = AiProvider.GEMINI,
                     aiModelPreset = AiModelPreset.HYDROGEN_4,
+                    openAiModelPreset = OpenAiModelPreset.GPT_4O_MINI,
                     aiThinkingPreset = AiThinkingPreset.FAST,
                     aiResponseStyle = AiResponseStyle.BALANCED,
+                    aiSpeechTone = AiSpeechTone.FORMAL,
                     aiCreativity = 0.7f,
                     aiAutoReadAloud = false,
                 )
             }
-            _syncNotice.value = tr(
+            _syncNotice.value = trTone(
                 lang,
                 "تنظیمات هوش مصنوعی به حالت پیش‌فرض بازگشت.",
-                "Gemini AI settings restored to defaults.",
+                "تنظیمات هوش مصنوعی برگشت به حالت فابریک کارخونه! 🤖✨",
+                "AI Studio settings restored to defaults.",
             )
         }
     }
@@ -1592,7 +1659,9 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 GameSettings(
                     language = current.language,
                     aiEnabled = current.aiEnabled,
+                    aiProvider = current.aiProvider,
                     aiModelPreset = current.aiModelPreset,
+                    openAiModelPreset = current.openAiModelPreset,
                     aiThinkingPreset = current.aiThinkingPreset,
                     aiResponseStyle = current.aiResponseStyle,
                     aiCreativity = current.aiCreativity,
@@ -1656,11 +1725,27 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 birthDateJalali = birthDateJalali,
                 ageYears = ageYears,
             )
-            _syncNotice.value = tr(
-                lang,
-                "مشخصات جنسیت و تاریخ تولد شمسی در پروفایل ذخیره شد.",
-                "Gender, Solar Hijri birth date & age saved to profile.",
+            val updatedPersona = PersonaProfile(
+                playerName = stats.value.playerName,
+                gender = gender,
+                ageYears = ageYears,
             )
+            val voc = PersianHumorAndPersonaEngine.vocative(updatedPersona, lang)
+            _syncNotice.value = if (voc != null) {
+                trTone(
+                    lang,
+                    "مشخصات شما ثبت شد! از الان دیالوگ‌ها مخصوص «$voc» تنظیم شدند.",
+                    "حله $voc! از الان به بعد با لحن مخصوص خودت کل‌کل می‌کنیم! 😄",
+                    "Saved! Dialogues are now tuned for \"$voc\".",
+                )
+            } else {
+                trTone(
+                    lang,
+                    "مشخصات جنسیت و تاریخ تولد شمسی پاک یا بدون تغییر ذخیره شد.",
+                    "اوکی، سن و جنسیت خالیه؛ دیالوگا همون مدلی معمولی میمونن!",
+                    "Saved without age/gender; dialogues stay unchanged.",
+                )
+            }
         }
     }
 
@@ -1700,25 +1785,28 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             val online = _onlineLobbyState.value
             val room = lastObservedOnlineRoom
             if (!online.isSignedIn || room == null) {
-                _syncNotice.value = tr(
+                _syncNotice.value = trTone(
                     settings.value.language,
                     "ابتدا وارد حساب گوگل شوید و یک اتاق بسازید یا با کد اتاق بپیوندید.",
+                    "اول با گوگل بیا تو، یه اتاق بساز یا کد اتاق رفیقتو بزن!",
                     "Sign in with Google and create or join an online room first.",
                 )
                 return
             }
             if (online.role != LocalRole.HOST) {
-                _syncNotice.value = tr(
+                _syncNotice.value = trTone(
                     settings.value.language,
                     "فقط میزبان می‌تواند بازی آنلاین را شروع کند.",
+                    "صبر کن صاحب‌خونه (میزبان) دکمه شروع رو بزنه!",
                     "Only the host can start the online match.",
                 )
                 return
             }
             if (room.memberUids.size < 2) {
-                _syncNotice.value = tr(
+                _syncNotice.value = trTone(
                     settings.value.language,
                     "حداقل ۲ بازیکن باید در اتاق آنلاین حضور داشته باشند.",
+                    "تنهایی که کیف نمیده! حداقل ۲ نفر باید تو اتاق باشن.",
                     "At least 2 players are needed in the online room.",
                 )
                 return
@@ -1904,23 +1992,52 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
 
     fun openTiredEnergyDialog() {
         soundManager.playTap()
+        viewModelScope.launch {
+            repository.tickEnergyRecoveryIfDue()
+        }
         _showTiredEnergyDialog.value = true
+    }
+
+    fun refreshEnergyOnResume() {
+        viewModelScope.launch {
+            repository.tickEnergyRecoveryIfDue()
+        }
     }
 
     fun dismissTiredEnergyDialog() {
         _showTiredEnergyDialog.value = false
     }
 
+    fun drinkCoffeeForEnergy() {
+        soundManager.playTap()
+        _showTiredEnergyDialog.value = false
+        val lang = settings.value.language
+        val voc = PersianHumorAndPersonaEngine.vocative(currentPersona(), lang)
+        viewModelScope.launch {
+            val updated = repository.drinkCoffeeForOneEnergy()
+            val prefix = if (voc != null) "$voc، " else ""
+            _syncNotice.value = trTone(
+                lang,
+                "${prefix}قهوه خوردم! ۱ انرژی اضافه شد (${updated.currentEnergy}/${updated.maxEnergy}).",
+                "${prefix}نوش جونت! یه قلپ قهوه رفت تو رگ و ۱ انرژی برگشت (${updated.currentEnergy}/${updated.maxEnergy}) ☕😄",
+                "${prefix}Coffee consumed! +1 energy restored (${updated.currentEnergy}/${updated.maxEnergy}).",
+            )
+        }
+    }
+
     fun refillEnergyWithDrink() {
         soundManager.playVictoryChime()
         _showTiredEnergyDialog.value = false
         val lang = settings.value.language
+        val voc = PersianHumorAndPersonaEngine.vocative(currentPersona(), lang)
         viewModelScope.launch {
-            repository.refillDailyEnergy()
-            _syncNotice.value = tr(
+            val boosted = repository.drinkEnergyDrinkForBoost()
+            val prefix = if (voc != null) "$voc، " else ""
+            _syncNotice.value = trTone(
                 lang,
-                "نوار انرژی با نوشابه انرژی‌زا کامل پر شد (۱۰/۱۰)!",
-                "Energy bar fully refilled with an Energy Drink (10/10)!",
+                "${prefix}نوشابه انرژی‌زا خورده شد! ${boosted.currentEnergy} انرژی فعال شد (نوار نارنجی تا رسیدن به ۱۰).",
+                "${prefix}دوپینگ انرژی‌زا زدی! ${boosted.currentEnergy} تا انرژی پر شد و نوارش تا ۱۰ نارنجی و آتشین شد! ⚡🧡😂",
+                "${prefix}Energy Drink consumed! ${boosted.currentEnergy} energy active (orange bar until 10).",
             )
         }
     }
@@ -3076,19 +3193,23 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         if (newlyUnlocked.isEmpty()) return
         soundManager.playAchievementUnlock()
         val lang = settings.value.language
+        val voc = PersianHumorAndPersonaEngine.vocative(currentPersona(), lang)
+        val prefix = if (voc != null) "$voc، " else ""
         val firstTitle = tr(lang, newlyUnlocked.first().titleFa, newlyUnlocked.first().titleEn)
         val totalAchCoins = newlyUnlocked.sumOf { it.coinReward }
         _syncNotice.value = if (newlyUnlocked.size == 1) {
-            tr(
+            trTone(
                 lang,
-                "اچیومنت جدید باز شد: $firstTitle (+$totalAchCoins سکه)",
-                "Achievement Unlocked: $firstTitle (+$totalAchCoins coins)",
+                "${prefix}اچیومنت جدید باز شد: $firstTitle (+$totalAchCoins سکه)",
+                "${prefix}ایول! این اچیومنتو قاپیدی: $firstTitle (+$totalAchCoins سکه طلا) 🏆😂",
+                "${prefix}Achievement Unlocked: $firstTitle (+$totalAchCoins coins)",
             )
         } else {
-            tr(
+            trTone(
                 lang,
-                "${newlyUnlocked.size} اچیومنت جدید باز شد (+$totalAchCoins سکه)",
-                "${newlyUnlocked.size} Achievements Unlocked (+$totalAchCoins coins)",
+                "${prefix}${newlyUnlocked.size} اچیومنت جدید باز شد (+$totalAchCoins سکه)",
+                "${prefix}باریکلا! ${newlyUnlocked.size} تا اچیومنت جدیدو با هم درو کردی (+$totalAchCoins سکه) 🏆🔥",
+                "${prefix}${newlyUnlocked.size} Achievements Unlocked (+$totalAchCoins coins)",
             )
         }
     }
@@ -3144,12 +3265,14 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         geminiWordJob?.cancel()
         val currentSettings = settings.value
         val lang = currentSettings.language
+        val brandFa = currentSettings.aiProvider.shortFa
+        val brandEn = currentSettings.aiProvider.shortEn
         if (!currentSettings.aiEnabled) {
             _geminiWordFinderState.value = GeminiWordFinderUiState.Error(
                 tr(
                     lang,
                     "هوش مصنوعی در تنظیمات خاموش است. از «تنظیمات ← هوش مصنوعی» آن را روشن کنید.",
-                    "Gemini AI is disabled in Settings. Enable it under Settings → Gemini AI.",
+                    "$brandEn AI is disabled in Settings. Enable it under Settings → AI Studio.",
                 )
             )
             return
@@ -3169,8 +3292,8 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     GeminiWordFinderUiState.Error(
                         err.localizedMessage ?: tr(
                             lang,
-                            "خطا در دریافت پیشنهاد از Gemini.",
-                            "Failed to fetch Gemini word suggestions.",
+                            "خطا در دریافت پیشنهاد از $brandFa.",
+                            "Failed to fetch $brandEn word suggestions.",
                         )
                     )
                 },
@@ -3187,12 +3310,14 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         geminiWordJob?.cancel()
         val currentSettings = settings.value
         val lang = currentSettings.language
+        val brandFa = currentSettings.aiProvider.shortFa
+        val brandEn = currentSettings.aiProvider.shortEn
         if (!currentSettings.aiEnabled) {
             _geminiWordFinderState.value = GeminiWordFinderUiState.Error(
                 tr(
                     lang,
                     "هوش مصنوعی در تنظیمات خاموش است. از «تنظیمات ← هوش مصنوعی» آن را روشن کنید.",
-                    "Gemini AI is disabled in Settings. Enable it under Settings → Gemini AI.",
+                    "$brandEn AI is disabled in Settings. Enable it under Settings → AI Studio.",
                 )
             )
             return
@@ -3213,8 +3338,8 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 _geminiWordFinderState.value = GeminiWordFinderUiState.Error(
                     tr(
                         lang,
-                        "زمان ارتباط با Gemini تمام شد. وضعیت VPN را بررسی کرده و دوباره تلاش کنید.",
-                        "Gemini request timed out. Check your VPN or connection and try again.",
+                        "زمان ارتباط با $brandFa تمام شد. وضعیت VPN را بررسی کرده و دوباره تلاش کنید.",
+                        "$brandEn request timed out. Check your VPN or connection and try again.",
                     )
                 )
             } catch (e: CancellationException) {
@@ -3223,8 +3348,8 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 _geminiWordFinderState.value = GeminiWordFinderUiState.Error(
                     e.localizedMessage ?: tr(
                         lang,
-                        "خطا در دریافت راهنمای Gemini.",
-                        "Failed to stream Gemini letter tips.",
+                        "خطا در دریافت راهنمای $brandFa.",
+                        "Failed to stream $brandEn letter tips.",
                     )
                 )
             }
@@ -3242,12 +3367,14 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         geminiJudgeJob?.cancel()
         val currentSettings = settings.value
         val lang = currentSettings.language
+        val brandFa = currentSettings.aiProvider.shortFa
+        val brandEn = currentSettings.aiProvider.shortEn
         if (!currentSettings.aiEnabled) {
             _geminiJudgeState.value = GeminiJudgeUiState.Error(
                 tr(
                     lang,
                     "هوش مصنوعی در تنظیمات خاموش است. از «تنظیمات ← هوش مصنوعی» آن را روشن کنید.",
-                    "Gemini AI is disabled in Settings. Enable it under Settings → Gemini AI.",
+                    "$brandEn AI is disabled in Settings. Enable it under Settings → AI Studio.",
                 )
             )
             return
@@ -3269,8 +3396,8 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     GeminiJudgeUiState.Error(
                         err.localizedMessage ?: tr(
                             lang,
-                            "خطا در داوری هوشمند با Gemini.",
-                            "Gemini round judging failed.",
+                            "خطا در داوری هوشمند با $brandFa.",
+                            "$brandEn round judging failed.",
                         )
                     )
                 },
@@ -3572,12 +3699,14 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         previousJob?.cancel()
         val currentSettings = settings.value
         val lang = currentSettings.language
+        val brandFa = currentSettings.aiProvider.shortFa
+        val brandEn = currentSettings.aiProvider.shortEn
         if (!currentSettings.aiEnabled) {
             stateFlow.value = GeminiTextAssistUiState.Error(
                 tr(
                     lang,
                     "هوش مصنوعی در تنظیمات خاموش است. از بخش «تنظیمات ← هوش مصنوعی» آن را روشن کنید.",
-                    "Gemini AI is turned off in Settings. Enable it under Settings → Gemini AI.",
+                    "$brandEn AI is turned off in Settings. Enable it under Settings → AI Studio.",
                 )
             )
             return
@@ -3594,15 +3723,15 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     stateFlow.value = GeminiTextAssistUiState.Success(latestText)
                 } else {
                     stateFlow.value = GeminiTextAssistUiState.Error(
-                        tr(lang, "پاسخی از Gemini دریافت نشد.", "No response returned by Gemini.")
+                        tr(lang, "پاسخی از $brandFa دریافت نشد.", "No response returned by $brandEn.")
                     )
                 }
             } catch (e: TimeoutCancellationException) {
                 stateFlow.value = GeminiTextAssistUiState.Error(
                     tr(
                         lang,
-                        "زمان ارتباط با Gemini تمام شد. وضعیت VPN را بررسی کرده و دوباره تلاش کنید.",
-                        "Gemini request timed out. Check your VPN or connection and try again.",
+                        "زمان ارتباط با $brandFa تمام شد. وضعیت VPN را بررسی کرده و دوباره تلاش کنید.",
+                        "$brandEn request timed out. Check your VPN or connection and try again.",
                     )
                 )
             } catch (e: CancellationException) {
@@ -3611,8 +3740,8 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 stateFlow.value = GeminiTextAssistUiState.Error(
                     e.localizedMessage ?: tr(
                         lang,
-                        "خطا در برقراری ارتباط با Gemini.",
-                        "Failed to reach Gemini.",
+                        "خطا در برقراری ارتباط با $brandFa.",
+                        "Failed to reach $brandEn.",
                     )
                 )
             }

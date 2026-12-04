@@ -258,7 +258,8 @@ class DailyChallengeAndCacheTest {
             }
         }
 
-        composeRule.onNodeWithTag("offline_cache_status_pill").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("hud_coins_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("hud_coffee_energy_pill").assertIsDisplayed()
         composeRule.onNodeWithTag("daily_challenge_card").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("daily_challenge_categories").assertIsDisplayed()
         composeRule.onNodeWithTag("daily_global_rank_badge").assertIsDisplayed()

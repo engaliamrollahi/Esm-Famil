@@ -37,25 +37,28 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.LocalCafe
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -71,12 +74,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.VariantTextHelper
@@ -85,13 +90,18 @@ import com.example.model.EconomyAndEnergyEngine
 import com.example.model.EnergyState
 import com.example.model.GameVariant
 import com.example.model.PERSIAN_ALPHABET
+import com.example.model.PersianHumorAndPersonaEngine
+import com.example.model.PersonaProfile
 import com.example.model.PlayerAvatar
 import com.example.model.PlayerGender
 import com.example.ui.localization.badge
+import com.example.ui.localization.currentAppLanguage
+import com.example.ui.localization.currentPersonaProfile
 import com.example.ui.localization.formatClockText
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
+import com.example.ui.localization.trTone
 import com.example.ui.theme.CarvedWoodInk
 import com.example.ui.theme.CarvedWoodLip
 import com.example.ui.theme.CarvedWoodMid
@@ -359,23 +369,33 @@ fun Game3DSurfaceCard(
 }
 
 /**
- * Royal top currency / crown level / streak HUD bar.
+ * Clean top HUD bar: Coins on the right, Coffee Energy bar on the left.
  */
 @Composable
 fun RoyalHudTopBar(
-    level: Int,
-    careerScore: Int,
-    winStreak: Int,
-    onOpenProfile: () -> Unit,
+    level: Int = 1,
+    careerScore: Int = 0,
+    winStreak: Int = 0,
+    onOpenProfile: () -> Unit = {},
     onOpenAchievements: () -> Unit,
     coins: Int = 0,
     energyRemaining: Int = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
     energyMax: Int = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+    energyState: EnergyState? = null,
     onEnergyClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val effectiveEnergy = energyState ?: EnergyState(
+        currentEnergy = energyRemaining,
+        maxEnergy = energyMax,
+    )
+    val safeMax = effectiveEnergy.maxEnergy.coerceAtLeast(1)
+    val safeEnergy = effectiveEnergy.clampedEnergy
+    val isOrangeBoost = effectiveEnergy.isOrangeBoosted
+    val exhausted = safeEnergy <= 0
+
     val crownScaleAnim = remember { Animatable(1f) }
-    LaunchedEffect(level, winStreak, coins, energyRemaining) {
+    LaunchedEffect(coins, safeEnergy) {
         crownScaleAnim.snapTo(0.92f)
         crownScaleAnim.animateTo(
             targetValue = 1.08f,
@@ -390,95 +410,137 @@ fun RoyalHudTopBar(
         )
     }
 
-    val safeMax = energyMax.coerceAtLeast(1)
-    val safeEnergy = energyRemaining.coerceIn(0, safeMax)
-    val coffeeAccent = if (safeEnergy <= 0) ScoreZeroRed else Color(0xFF8D5524)
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            HudResourcePill(
-                icon = Icons.Rounded.WorkspacePremium,
-                iconTint = RoyalGold,
-                iconScaleProvider = { crownScaleAnim.value },
-                label = tr("سطح ${formatNum(level)}", "Lv.${formatNum(level)}"),
-                containerColor = RoyalNavy,
-                contentColor = Color.White,
-                borderColor = RoyalGold.copy(alpha = 0.7f),
-                onClick = onOpenProfile,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("hud_level_pill"),
-            )
-            HudResourcePill(
-                icon = Icons.Rounded.MonetizationOn,
-                iconTint = RoyalGoldTop,
-                iconScaleProvider = { crownScaleAnim.value },
-                label = tr("${formatNum(coins)} سکه", "${formatNum(coins)}"),
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                borderColor = RoyalGold.copy(alpha = 0.7f),
-                onClick = onOpenAchievements,
-                modifier = Modifier
-                    .weight(1.1f)
-                    .testTag("hud_coins_pill"),
-            )
-            HudResourcePill(
-                icon = Icons.Rounded.LocalCafe,
-                iconTint = coffeeAccent,
-                iconScaleProvider = { 1f },
-                label = "${formatNum(safeEnergy)}/${formatNum(safeMax)}",
-                containerColor = if (safeEnergy <= 0) {
-                    ScoreZeroRed.copy(alpha = 0.12f)
-                } else {
-                    MaterialTheme.colorScheme.surface
-                },
-                contentColor = if (safeEnergy <= 0) ScoreZeroRed else MaterialTheme.colorScheme.onSurface,
-                borderColor = coffeeAccent.copy(alpha = 0.65f),
-                onClick = onEnergyClick,
-                modifier = Modifier
-                    .weight(0.9f)
-                    .testTag("hud_coffee_energy_pill"),
-            )
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(effectiveEnergy.nextRecoveryAtMs, safeEnergy, safeMax) {
+        if (safeEnergy < safeMax && effectiveEnergy.nextRecoveryAtMs > 0L) {
+            while (true) {
+                nowMs = System.currentTimeMillis()
+                delay(1_000L)
+            }
         }
+    }
+    val remainingMs = if (safeEnergy < safeMax) effectiveEnergy.remainingRecoveryMs(nowMs) else 0L
+    val remainingSeconds = ((remainingMs + 999L) / 1000L).toInt().coerceAtLeast(0)
+    val showTimer = safeEnergy < safeMax && remainingSeconds > 0
+    val lang = currentAppLanguage()
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    val coffeeBrown = Color(0xFF6F4E37)
+    val energyOrange = Color(0xFFF57C00)
+    val coffeeAccent = when {
+        isOrangeBoost -> energyOrange
+        exhausted -> ScoreZeroRed
+        safeEnergy <= 3 -> TerracottaRose
+        else -> coffeeBrown
+    }
+    val energyInteraction = remember { MutableInteractionSource() }
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
+    val coinsSlot: @Composable () -> Unit = {
+        HudResourcePill(
+            icon = Icons.Rounded.MonetizationOn,
+            iconTint = RoyalGoldTop,
+            iconScaleProvider = { crownScaleAnim.value },
+            label = tr("${formatNum(coins)} سکه", "${formatNum(coins)} Coins"),
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            borderColor = RoyalGold.copy(alpha = 0.72f),
+            onClick = onOpenAchievements,
+            modifier = Modifier.testTag("hud_coins_pill"),
+        )
+    }
+
+    val energyBarSlot: @Composable () -> Unit = {
+        Surface(
+            onClick = onEnergyClick,
+            interactionSource = energyInteraction,
+            shape = RoundedCornerShape(999.dp),
+            color = when {
+                isOrangeBoost -> energyOrange.copy(alpha = 0.12f)
+                exhausted -> ScoreZeroRed.copy(alpha = 0.12f)
+                else -> MaterialTheme.colorScheme.surface
+            },
+            border = BorderStroke(1.3.dp, coffeeAccent.copy(alpha = 0.74f)),
+            shadowElevation = 2.dp,
+            modifier = Modifier
+                .height(40.dp)
+                .minimumInteractiveComponentSize()
+                .bouncyPressScale(energyInteraction, pressedScale = 0.94f)
+                .testTag("hud_coffee_energy_pill"),
         ) {
-            HudResourcePill(
-                icon = Icons.Rounded.Star,
-                iconTint = RoyalGoldTop,
-                iconScaleProvider = { 1f },
-                label = tr("${formatNum(careerScore)} امتیاز کلی", "${formatNum(careerScore)} pts"),
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                borderColor = RoyalGold.copy(alpha = 0.55f),
-                onClick = onOpenAchievements,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("hud_career_pill"),
-            )
-            HudResourcePill(
-                icon = Icons.Rounded.LocalFireDepartment,
-                iconTint = if (winStreak > 0) TerracottaRose else MaterialTheme.colorScheme.onSurfaceVariant,
-                iconScaleProvider = { if (winStreak > 0) crownScaleAnim.value else 1f },
-                label = tr("${formatNum(winStreak)} برد پیاپی", "${formatNum(winStreak)} streak"),
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                borderColor = TerracottaRose.copy(alpha = if (winStreak > 0) 0.55f else 0.3f),
-                onClick = onOpenProfile,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("hud_streak_pill"),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.LocalCafe,
+                    contentDescription = tr("انرژی قهوه", "Coffee Energy"),
+                    tint = coffeeAccent,
+                    modifier = Modifier.size(17.dp),
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .width(if (showTimer) 54.dp else 70.dp)
+                        .testTag("coffee_energy_segments_row"),
+                ) {
+                    for (idx in 0 until safeMax) {
+                        val active = idx < safeEnergy
+                        val segColor = when {
+                            !active -> MaterialTheme.colorScheme.surfaceVariant
+                            isOrangeBoost -> energyOrange
+                            safeEnergy <= 2 -> TerracottaRose
+                            safeEnergy <= 5 -> RoyalGold
+                            else -> EmeraldPlay
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(segColor),
+                        )
+                    }
+                }
+                Text(
+                    text = "${formatNum(safeEnergy)}/${formatNum(safeMax)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = when {
+                        isOrangeBoost -> energyOrange
+                        exhausted -> ScoreZeroRed
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 1,
+                )
+                if (showTimer) {
+                    Text(
+                        text = formatClockText(remainingSeconds, lang),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = coffeeAccent,
+                        maxLines = 1,
+                        modifier = Modifier.testTag("hud_energy_countdown_text"),
+                    )
+                }
+            }
+        }
+    }
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (isRtl) {
+            // RTL: First = Physical Right (Coins), Second = Physical Left (Energy Bar)
+            coinsSlot()
+            energyBarSlot()
+        } else {
+            // LTR: First = Physical Left (Energy Bar), Second = Physical Right (Coins)
+            energyBarSlot()
+            coinsSlot()
         }
     }
 }
@@ -504,13 +566,14 @@ private fun HudResourcePill(
         border = BorderStroke(1.3.dp, borderColor),
         shadowElevation = 2.dp,
         modifier = modifier
-            .height(38.dp)
+            .height(40.dp)
+            .minimumInteractiveComponentSize()
             .bouncyPressScale(interaction, pressedScale = 0.93f),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
         ) {
             Icon(
                 imageVector = icon,
@@ -1056,8 +1119,11 @@ fun DailyCoffeeEnergyBarCard(
     val max = energyState.maxEnergy.coerceAtLeast(1)
     val current = energyState.clampedEnergy
     val exhausted = current <= 0
+    val isOrangeBoost = energyState.isOrangeBoosted
     val coffeeBrown = Color(0xFF6F4E37)
+    val energyOrange = Color(0xFFF57C00)
     val accentColor = when {
+        isOrangeBoost -> energyOrange
         exhausted -> ScoreZeroRed
         current <= 3 -> TerracottaRose
         else -> coffeeBrown
@@ -1095,7 +1161,7 @@ fun DailyCoffeeEnergyBarCard(
                 }
                 Column {
                     Text(
-                        text = tr("انرژی روزانه بازی (فنجان قهوه)", "Daily Coffee Energy"),
+                        text = tr("انرژی بازی (فنجان قهوه)", "Game Coffee Energy"),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -1103,13 +1169,13 @@ fun DailyCoffeeEnergyBarCard(
                     Text(
                         text = if (exhausted) {
                             tr(
-                                "انرژی امروز تمام شده — استراحت یا نوشابه انرژی‌زا!",
-                                "Out of energy today — Rest or grab an Energy Drink!",
+                                "انرژی تمام شده — قهوه، نوشابه انرژی‌زا یا خروج",
+                                "Out of energy — Coffee (+1), Energy Drink (15), or Exit",
                             )
                         } else {
                             tr(
-                                "${formatNum(current)} بازی از سهمیه ${formatNum(max)} بازی امروز باقی مانده",
-                                "${formatNum(current)} of ${formatNum(max)} daily matches remaining",
+                                "${formatNum(current)} از ${formatNum(max)} انرژی فعال است",
+                                "${formatNum(current)} of ${formatNum(max)} energy active",
                             )
                         },
                         style = MaterialTheme.typography.labelSmall,
@@ -1146,6 +1212,7 @@ fun DailyCoffeeEnergyBarCard(
                 val active = idx < current
                 val segColor = when {
                     !active -> MaterialTheme.colorScheme.surfaceVariant
+                    isOrangeBoost -> energyOrange
                     current <= 2 -> TerracottaRose
                     current <= 5 -> RoyalGold
                     else -> EmeraldPlay
@@ -1164,24 +1231,58 @@ fun DailyCoffeeEnergyBarCard(
 
 @Composable
 fun TiredEnergyDialog(
+    energyState: EnergyState = EnergyState(currentEnergy = 0),
     playerName: String = "",
     playerGender: PlayerGender = PlayerGender.UNSPECIFIED,
-    onRestAndCloseApp: () -> Unit,
+    onDrinkCoffee: () -> Unit = {},
     onDrinkEnergyRefill: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val cleanName = playerName.trim().takeIf {
-        it.isNotBlank() && it != "بازیکن" && !it.equals("Player", ignoreCase = true)
+    val lang = currentAppLanguage()
+    val themePersona = currentPersonaProfile()
+    val persona = remember(themePersona, playerName, playerGender) {
+        if (themePersona.hasDemographics) {
+            themePersona
+        } else {
+            PersonaProfile(
+                playerName = playerName,
+                gender = playerGender,
+                ageYears = themePersona.ageYears,
+            )
+        }
     }
-    val addressedTitleFa = when (playerGender) {
-        PlayerGender.MALE -> if (cleanName != null) "جناب $cleanName عزیز، خیلی خسته شدی یکم استراحت کن" else "آقا، خیلی خسته شدی یکم استراحت کن"
-        PlayerGender.FEMALE -> if (cleanName != null) "بانو $cleanName عزیز، خیلی خسته شدی یکم استراحت کن" else "بانوی گرامی، خیلی خسته شدی یکم استراحت کن"
-        PlayerGender.UNSPECIFIED -> if (cleanName != null) "$cleanName عزیز، خیلی خسته شدی یکم استراحت کن" else "خیلی خسته شدی یکم استراحت کن"
+    val maxEnergy = energyState.maxEnergy.coerceAtLeast(1)
+    val safeEnergy = energyState.clampedEnergy
+    val isFull = safeEnergy >= maxEnergy
+    val isExhausted = safeEnergy <= 0
+    val isOrangeBoost = energyState.isOrangeBoosted
+
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(energyState.nextRecoveryAtMs, safeEnergy, maxEnergy) {
+        if (safeEnergy < maxEnergy && energyState.nextRecoveryAtMs > 0L) {
+            while (true) {
+                nowMs = System.currentTimeMillis()
+                delay(1_000L)
+            }
+        }
     }
-    val addressedTitleEn = when (playerGender) {
-        PlayerGender.MALE -> if (cleanName != null) "Mr. $cleanName, you're exhausted! Take a rest" else "Sir, you're exhausted! Take a little rest"
-        PlayerGender.FEMALE -> if (cleanName != null) "Ms. $cleanName, you're exhausted! Take a rest" else "Ma'am, you're exhausted! Take a little rest"
-        PlayerGender.UNSPECIFIED -> if (cleanName != null) "$cleanName, you're exhausted! Take a little rest" else "You're exhausted! Take a little rest"
+    val remainingMs = if (safeEnergy < maxEnergy) energyState.remainingRecoveryMs(nowMs) else 0L
+    val remainingSeconds = ((remainingMs + 999L) / 1000L).toInt().coerceAtLeast(0)
+    val nextIntervalMinutes = EconomyAndEnergyEngine.recoveryDurationMinutesForEnergy(safeEnergy)
+
+    val coffeeBrown = Color(0xFF6F4E37)
+    val energyOrange = Color(0xFFF57C00)
+
+    val iconTint = when {
+        isOrangeBoost -> energyOrange
+        isFull -> EmeraldPlay
+        isExhausted -> ScoreZeroRed
+        else -> coffeeBrown
+    }
+    val iconVector = when {
+        isFull && !isOrangeBoost -> Icons.Rounded.CheckCircle
+        isOrangeBoost -> Icons.Rounded.Bolt
+        else -> Icons.Rounded.LocalCafe
     }
 
     AlertDialog(
@@ -1189,22 +1290,27 @@ fun TiredEnergyDialog(
         icon = {
             Surface(
                 shape = CircleShape,
-                color = Color(0xFF6F4E37).copy(alpha = 0.16f),
+                color = iconTint.copy(alpha = 0.16f),
                 modifier = Modifier.size(62.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Rounded.LocalCafe,
-                        contentDescription = tr("انرژی تمام شد", "Energy depleted"),
-                        tint = Color(0xFF6F4E37),
+                        imageVector = iconVector,
+                        contentDescription = tr("وضعیت انرژی", "Energy Status"),
+                        tint = iconTint,
                         modifier = Modifier.size(34.dp),
                     )
                 }
             }
         },
         title = {
+            val titleText = when {
+                isFull -> PersianHumorAndPersonaEngine.energyFullTitle(persona, lang)
+                isExhausted -> PersianHumorAndPersonaEngine.energyExhaustedTitle(persona, lang)
+                else -> PersianHumorAndPersonaEngine.energyLowTitle(persona, lang, safeEnergy, maxEnergy)
+            }
             Text(
-                text = tr(addressedTitleFa, addressedTitleEn),
+                text = titleText,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
@@ -1217,68 +1323,268 @@ fun TiredEnergyDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    text = tr(
-                        "امروز تمام ۱۰ انرژی بازی خودت را مصرف کردی! می‌توانی برای استراحت از برنامه خارج شوی یا با نوشابه انرژی‌زا دوباره هر ۱۰ نوار انرژی را پر کنی.",
-                        "You've played all 10 energy games for today! Take a break and exit, or recharge all 10 energy bars with an Energy Drink.",
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Button(
-                        onClick = onDrinkEnergyRefill,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF2E7D32),
-                            contentColor = Color.White,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .minimumInteractiveComponentSize()
-                            .testTag("energy_drink_refill_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Bolt,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
+                when {
+                    // Condition 1: Full (10/10) or Orange Boosted (11..15/10)
+                    isFull -> {
                         Text(
-                            text = tr("نوشابه انرژی زا خوردم", "I Drank an Energy Drink"),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold,
+                            text = PersianHumorAndPersonaEngine.energyFullBody(
+                                persona = persona,
+                                language = lang,
+                                current = safeEnergy,
+                                max = maxEnergy,
+                                isOrangeBoost = isOrangeBoost,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        Button(
+                            onClick = onDismiss,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isOrangeBoost) energyOrange else EmeraldPlay,
+                                contentColor = Color.White,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("energy_dialog_exit_button"),
+                        ) {
+                            Text(
+                                text = trTone("باشه", "حله بریم!", "OK"),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
                     }
 
-                    Button(
-                        onClick = onRestAndCloseApp,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFC62828),
-                            contentColor = Color.White,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .minimumInteractiveComponentSize()
-                            .testTag("energy_rest_close_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.LocalCafe,
-                            contentDescription = null,
-                            modifier = Modifier.size(19.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
+                    // Condition 2: Less than 10 (1..9) -> 2 buttons: قهوه خوردم (+1) & خروج
+                    !isExhausted -> {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = coffeeBrown.copy(alpha = 0.09f),
+                            border = BorderStroke(1.dp, coffeeBrown.copy(alpha = 0.28f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(12.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Timer,
+                                        contentDescription = null,
+                                        tint = coffeeBrown,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = if (remainingSeconds > 0) {
+                                            trTone(
+                                                "بازیابی +۱ انرژی بعدی تا ${formatClockText(remainingSeconds, lang)}",
+                                                "قلپِ بعدی تا ${formatClockText(remainingSeconds, lang)} دیگه حاضره ⏳",
+                                                "Next +1 energy in ${formatClockText(remainingSeconds, lang)}",
+                                            )
+                                        } else {
+                                            trTone(
+                                                "تایمر بازیابی افزایشی: ${formatNum(nextIntervalMinutes)} دقیقه",
+                                                "تایمر پر شدن: ${formatNum(nextIntervalMinutes)} دقیقه",
+                                                "Progressive recovery: ${nextIntervalMinutes} min",
+                                            )
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = coffeeBrown,
+                                    )
+                                }
+                                Text(
+                                    text = trTone(
+                                        "زمان بازیابی افزایشی از ۱، ۳، ۵ تا ۱۹ دقیقه است. با «قهوه خوردم» فوراً ۱ انرژی اضافه می‌شود.",
+                                        "تایمر یواش‌یواش از ۱، ۳، ۵ تا ۱۹ دقیقه پر میشه؛ ولی یه قهوه بزنی همون لحظه +۱ میاد روش! ☕",
+                                        "Recovery scales 1, 3, 5... min up to 10 energy. Drinking Coffee adds +1 energy right away.",
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    textAlign = TextAlign.Center,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Button(
+                                onClick = onDrinkCoffee,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = coffeeBrown,
+                                    contentColor = Color.White,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("energy_coffee_plus_one_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.LocalCafe,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = trTone("قهوه خوردم (+۱ انرژی)", "قهوه رو زدم تو رگ! (+۱ انرژی) ☕", "I Drank Coffee (+1 Energy)"),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = onDismiss,
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("energy_dialog_exit_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ExitToApp,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = trTone("خروج", "فعلاً بی‌خیال", "Exit"),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+
+                    // Condition 3: Exhausted (0/10) -> 3 buttons: انرژی زا خوردم (15), قهوه خوردم (+1), خروج
+                    else -> {
                         Text(
-                            text = tr("بریم استراحت", "Let's Rest"),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold,
+                            text = PersianHumorAndPersonaEngine.energyExhaustedBody(persona, lang),
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+
+                        if (remainingSeconds > 0) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = ScoreZeroRed.copy(alpha = 0.08f),
+                                border = BorderStroke(1.dp, ScoreZeroRed.copy(alpha = 0.28f)),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Timer,
+                                        contentDescription = null,
+                                        tint = ScoreZeroRed,
+                                        modifier = Modifier.size(17.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = trTone(
+                                            "بازیابی +۱ انرژی بعدی تا ${formatClockText(remainingSeconds, lang)}",
+                                            "رسیدن +۱ انرژی بعدی: ${formatClockText(remainingSeconds, lang)} دیگه ⏳",
+                                            "Next +1 energy in ${formatClockText(remainingSeconds, lang)}",
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ScoreZeroRed,
+                                    )
+                                }
+                            }
+                        }
+
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Button(
+                                onClick = onDrinkEnergyRefill,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = energyOrange,
+                                    contentColor = Color.White,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("energy_drink_refill_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Bolt,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = trTone("انرژی زا خوردم (۱۵ انرژی)", "بمب انرژی‌زا زدم! (۱۵ انرژی) ⚡", "I Drank Energy Drink (15)"),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+
+                            Button(
+                                onClick = onDrinkCoffee,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = coffeeBrown,
+                                    contentColor = Color.White,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("energy_coffee_plus_one_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.LocalCafe,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = trTone("قهوه خوردم (+۱ انرژی)", "یه شات اسپرسو زدم (+۱) ☕", "I Drank Coffee (+1)"),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = onDismiss,
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.2.dp, ScoreZeroRed.copy(alpha = 0.65f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = ScoreZeroRed),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("energy_dialog_exit_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ExitToApp,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = trTone("خروج", "فعلاً خوابم میاد", "Exit"),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                        }
                     }
                 }
             }

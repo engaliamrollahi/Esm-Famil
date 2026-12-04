@@ -4,7 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.example.model.AiModelPreset
+import com.example.model.AiProvider
 import com.example.model.AiResponseStyle
+import com.example.model.AiSpeechTone
 import com.example.model.AiThinkingPreset
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
@@ -20,11 +22,16 @@ import com.example.model.LetterPickMode
 import com.example.model.LocalTransportType
 import com.example.model.MusicGenre
 import com.example.model.MusicTrack
+import com.example.model.OpenAiModelPreset
+import com.example.model.PersianHumorAndPersonaEngine
 import com.example.model.PersianTextHelper
+import com.example.model.PersonaProfile
 import com.example.model.PlayerAvatar
 import com.example.model.PlayerLevelInfo
 import com.example.model.SoundEffectPack
 import com.example.model.ThemeMode
+import com.example.ui.theme.LocalAiProvider
+import com.example.ui.theme.LocalPersonaProfile
 
 val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.PERSIAN }
 
@@ -34,19 +41,54 @@ fun currentAppLanguage(): AppLanguage = LocalAppLanguage.current
 
 @Composable
 @ReadOnlyComposable
+fun currentPersonaProfile(): PersonaProfile = LocalPersonaProfile.current
+
+@Composable
+@ReadOnlyComposable
 fun tr(fa: String, en: String): String {
-    return if (LocalAppLanguage.current == AppLanguage.ENGLISH) en else fa
+    return tr(LocalAppLanguage.current, fa, en)
 }
 
 fun tr(language: AppLanguage, fa: String, en: String): String {
-    return if (language == AppLanguage.ENGLISH) en else fa
+    return when (language) {
+        AppLanguage.ENGLISH -> en
+        AppLanguage.PERSIAN -> fa
+        AppLanguage.PERSIAN_SLANG -> PersianHumorAndPersonaEngine.colloquializePersian(fa)
+    }
+}
+
+@Composable
+@ReadOnlyComposable
+fun trTone(
+    fa: String,
+    slangFa: String,
+    en: String,
+): String {
+    return when (LocalAppLanguage.current) {
+        AppLanguage.ENGLISH -> en
+        AppLanguage.PERSIAN -> fa
+        AppLanguage.PERSIAN_SLANG -> slangFa
+    }
+}
+
+fun trTone(
+    language: AppLanguage,
+    fa: String,
+    slangFa: String,
+    en: String,
+): String {
+    return when (language) {
+        AppLanguage.ENGLISH -> en
+        AppLanguage.PERSIAN -> fa
+        AppLanguage.PERSIAN_SLANG -> slangFa
+    }
 }
 
 fun formatNumber(value: Int, language: AppLanguage): String {
-    return if (language == AppLanguage.ENGLISH) {
-        value.toString()
-    } else {
+    return if (language.isPersian) {
         PersianTextHelper.toPersianDigits(value)
+    } else {
+        value.toString()
     }
 }
 
@@ -55,15 +97,15 @@ fun formatNumber(value: Int, language: AppLanguage): String {
 fun formatNum(value: Int): String = formatNumber(value, LocalAppLanguage.current)
 
 fun formatDigits(text: String, language: AppLanguage): String {
-    return if (language == AppLanguage.ENGLISH) {
-        text
-    } else {
+    return if (language.isPersian) {
         PersianTextHelper.toPersianDigits(text)
+    } else {
+        text
     }
 }
 
 fun formatDuration(seconds: Int, language: AppLanguage): String {
-    if (language == AppLanguage.PERSIAN) {
+    if (language.isPersian) {
         return PersianTextHelper.formatDurationLabel(seconds)
     }
     if (seconds <= 0) return "No Limit"
@@ -77,7 +119,7 @@ fun formatDuration(seconds: Int, language: AppLanguage): String {
 }
 
 fun formatClockText(seconds: Int, language: AppLanguage): String {
-    if (language == AppLanguage.PERSIAN) {
+    if (language.isPersian) {
         return PersianTextHelper.formatClock(seconds)
     }
     val safe = seconds.coerceAtLeast(0)
@@ -87,7 +129,7 @@ fun formatClockText(seconds: Int, language: AppLanguage): String {
 }
 
 fun Category.title(language: AppLanguage): String {
-    if (language == AppLanguage.PERSIAN) return titleFa
+    if (language.isPersian) return titleFa
     return when (this) {
         Category.BOY_NAME -> "Boy Name"
         Category.GIRL_NAME -> "Girl Name"
@@ -113,59 +155,93 @@ fun Category.title(language: AppLanguage): String {
 }
 
 fun BotDifficulty.title(language: AppLanguage): String {
-    if (language == AppLanguage.PERSIAN) return titleFa
-    return when (this) {
-        BotDifficulty.EASY -> "Easy"
-        BotDifficulty.MEDIUM -> "Medium"
-        BotDifficulty.HARD -> "Pro"
+    return when (language) {
+        AppLanguage.PERSIAN -> titleFa
+        AppLanguage.PERSIAN_SLANG -> when (this) {
+            BotDifficulty.EASY -> "مبتدیِ خوش‌قلب"
+            BotDifficulty.MEDIUM -> "نسبتاً زرنگ"
+            BotDifficulty.HARD -> "مغز کامپیوتری 🤯"
+        }
+        AppLanguage.ENGLISH -> when (this) {
+            BotDifficulty.EASY -> "Easy"
+            BotDifficulty.MEDIUM -> "Medium"
+            BotDifficulty.HARD -> "Pro"
+        }
     }
 }
 
 fun BotDifficulty.description(language: AppLanguage): String {
-    if (language == AppLanguage.PERSIAN) return descriptionFa
-    return when (this) {
-        BotDifficulty.EASY -> "Bot fills around 60% of categories"
-        BotDifficulty.MEDIUM -> "Bot fills around 80% of categories"
-        BotDifficulty.HARD -> "Bot fills almost every category"
+    return when (language) {
+        AppLanguage.PERSIAN -> descriptionFa
+        AppLanguage.PERSIAN_SLANG -> when (this) {
+            BotDifficulty.EASY -> "حریف هی یادش می‌ره بنویسه، راحت می‌بریش!"
+            BotDifficulty.MEDIUM -> "حواسشو جمع کرده ولی باز حریف تو نمیشه!"
+            BotDifficulty.HARD -> "انگار لغت‌نامه دهخدا رو قورت داده، حواست باشه!"
+        }
+        AppLanguage.ENGLISH -> when (this) {
+            BotDifficulty.EASY -> "Bot fills around 60% of categories"
+            BotDifficulty.MEDIUM -> "Bot fills around 80% of categories"
+            BotDifficulty.HARD -> "Bot fills almost every category"
+        }
     }
 }
 
 fun LetterPickMode.title(language: AppLanguage): String {
-    if (language == AppLanguage.PERSIAN) return titleFa
-    return when (this) {
-        LetterPickMode.RANDOM_FROM_SELECTED -> "Random from Selected"
-        LetterPickMode.MANUAL_CHOICE -> "Manual Letter"
+    return when (language) {
+        AppLanguage.PERSIAN -> titleFa
+        AppLanguage.PERSIAN_SLANG -> when (this) {
+            LetterPickMode.RANDOM_FROM_SELECTED -> "شانسی از الفبا"
+            LetterPickMode.MANUAL_CHOICE -> "خودم حرف بدم"
+        }
+        AppLanguage.ENGLISH -> when (this) {
+            LetterPickMode.RANDOM_FROM_SELECTED -> "Random from Selected"
+            LetterPickMode.MANUAL_CHOICE -> "Manual Letter"
+        }
     }
 }
 
 fun ThemeMode.title(language: AppLanguage): String {
-    if (language == AppLanguage.PERSIAN) return titleFa
-    return when (this) {
-        ThemeMode.SYSTEM -> "System"
-        ThemeMode.LIGHT -> "Light"
-        ThemeMode.DARK -> "Dark"
+    return when (language) {
+        AppLanguage.PERSIAN -> titleFa
+        AppLanguage.PERSIAN_SLANG -> when (this) {
+            ThemeMode.SYSTEM -> "رو حساب گوشی"
+            ThemeMode.LIGHT -> "روزِ روشن"
+            ThemeMode.DARK -> "شبِ تاریک"
+        }
+        AppLanguage.ENGLISH -> when (this) {
+            ThemeMode.SYSTEM -> "System"
+            ThemeMode.LIGHT -> "Light"
+            ThemeMode.DARK -> "Dark"
+        }
     }
 }
 
 fun GameMode.title(language: AppLanguage): String {
-    if (language == AppLanguage.PERSIAN) return titleFa
-    return when (this) {
-        GameMode.AI -> "AI Bot"
-        GameMode.LOCAL_NETWORK -> "Local Wi-Fi/BT"
-        GameMode.ONLINE -> "Online"
+    return when (language) {
+        AppLanguage.PERSIAN -> titleFa
+        AppLanguage.PERSIAN_SLANG -> when (this) {
+            GameMode.AI -> "رباتِ کل‌کل‌باز"
+            GameMode.LOCAL_NETWORK -> "دورهمیِ رفقا"
+            GameMode.ONLINE -> "کل‌کلِ آنلاین"
+        }
+        AppLanguage.ENGLISH -> when (this) {
+            GameMode.AI -> "AI Bot"
+            GameMode.LOCAL_NETWORK -> "Local Wi-Fi/BT"
+            GameMode.ONLINE -> "Online"
+        }
     }
 }
 
 fun GameMode.shortSubtitle(language: AppLanguage): String {
     return when (this) {
-        GameMode.AI -> tr(language, "تک‌نفره", "Solo")
-        GameMode.LOCAL_NETWORK -> tr(language, "بلوتوث / وای‌فای", "BT / Wi-Fi")
-        GameMode.ONLINE -> tr(language, "اینترنتی", "Cloud")
+        GameMode.AI -> trTone(language, "تک‌نفره", "تنهایی با ربات", "Solo")
+        GameMode.LOCAL_NETWORK -> trTone(language, "بلوتوث / وای‌فای", "وای‌فای و بلوتوث", "BT / Wi-Fi")
+        GameMode.ONLINE -> trTone(language, "اینترنتی", "تو فضای ابری", "Cloud")
     }
 }
 
 fun LocalTransportType.title(language: AppLanguage): String {
-    if (language == AppLanguage.PERSIAN) return titleFa
+    if (language.isPersian) return titleFa
     return when (this) {
         LocalTransportType.WIFI -> "Local Wi-Fi"
         LocalTransportType.BLUETOOTH -> "Bluetooth"
@@ -173,7 +249,7 @@ fun LocalTransportType.title(language: AppLanguage): String {
 }
 
 fun PlayerAvatar.title(language: AppLanguage): String {
-    if (language == AppLanguage.PERSIAN) return titleFa
+    if (language.isPersian) return titleFa
     return when (this) {
         PlayerAvatar.PEN_MASTER -> "Pen Master"
         PlayerAvatar.CROWN -> "Crowned"
@@ -206,6 +282,18 @@ fun PlayerAvatar.title(language: AppLanguage): String {
 
 fun PlayerLevelInfo.localizedTitle(language: AppLanguage): String {
     if (language == AppLanguage.PERSIAN) return titleFa
+    if (language == AppLanguage.PERSIAN_SLANG) {
+        return when (level) {
+            1 -> "تازه‌نفس"
+            2 -> "زبلِ باهوش"
+            3 -> "کلمه‌باز"
+            4 -> "خودکارِ طلا"
+            5 -> "غولِ اسم‌فامیل"
+            6 -> "سلطانِ میدون"
+            7 -> "حریف‌ندار"
+            else -> "افسانهِ بی‌رقیب 👑"
+        }
+    }
     return when (level) {
         1 -> "Newcomer"
         2 -> "Quick Learner"
@@ -221,6 +309,18 @@ fun PlayerLevelInfo.localizedTitle(language: AppLanguage): String {
 fun PlayerLevelInfo.localizedNextTitle(language: AppLanguage): String? {
     if (language == AppLanguage.PERSIAN) return nextLevelTitleFa
     val nextLevel = level + 1
+    if (language == AppLanguage.PERSIAN_SLANG) {
+        return when (nextLevel) {
+            2 -> "زبلِ باهوش"
+            3 -> "کلمه‌باز"
+            4 -> "خودکارِ طلا"
+            5 -> "غولِ اسم‌فامیل"
+            6 -> "سلطانِ میدون"
+            7 -> "حریف‌ندار"
+            8 -> "افسانهِ بی‌رقیب 👑"
+            else -> null
+        }
+    }
     return when (nextLevel) {
         2 -> "Quick Learner"
         3 -> "Wordsmith"
@@ -234,7 +334,7 @@ fun PlayerLevelInfo.localizedNextTitle(language: AppLanguage): String? {
 }
 
 fun HonorBadge.title(language: AppLanguage): String {
-    if (language == AppLanguage.PERSIAN) return titleFa
+    if (language.isPersian) return titleFa
     return when (this) {
         HonorBadge.FIRST_VICTORY -> "First Victory"
         HonorBadge.RISING_STAR -> "Rising Star"
@@ -248,7 +348,7 @@ fun HonorBadge.title(language: AppLanguage): String {
 }
 
 fun HonorBadge.requirement(language: AppLanguage): String {
-    if (language == AppLanguage.PERSIAN) return requirementFa
+    if (language.isPersian) return requirementFa
     return when (this) {
         HonorBadge.FIRST_VICTORY -> "Win 1 match"
         HonorBadge.RISING_STAR -> "Win 3 matches"
@@ -270,6 +370,7 @@ fun localizedOpponentName(name: String, language: AppLanguage): String {
         language == AppLanguage.ENGLISH && name == "حریف هوشمند" -> "AI Bot"
         language == AppLanguage.ENGLISH && name == "حریف شبکه محلی" -> "Local Opponent"
         language == AppLanguage.ENGLISH && name == "میزبان" -> "Host"
+        language == AppLanguage.PERSIAN_SLANG && name == "حریف هوشمند" -> "رباتِ کل‌کل"
         else -> name
     }
 }
@@ -282,9 +383,53 @@ fun MusicTrack.description(language: AppLanguage): String = tr(language, descFa,
 fun SoundEffectPack.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
 fun SoundEffectPack.description(language: AppLanguage): String = tr(language, descFa, descEn)
 
-fun GameVariant.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
-fun GameVariant.subtitle(language: AppLanguage): String = tr(language, subtitleFa, subtitleEn)
-fun GameVariant.badge(language: AppLanguage): String = tr(language, badgeFa, badgeEn)
+fun GameVariant.title(language: AppLanguage): String {
+    return when (language) {
+        AppLanguage.PERSIAN -> titleFa
+        AppLanguage.ENGLISH -> titleEn
+        AppLanguage.PERSIAN_SLANG -> when (this) {
+            GameVariant.CLASSIC -> "معمولیِ باحال"
+            GameVariant.HYBRID -> "دوحرفیِ قاطی"
+            GameVariant.CHALLENGER -> "چلنجرِ سخت"
+            GameVariant.TURBO -> "توربو موشکی 🚀"
+            GameVariant.REVERSE -> "کله‌معلق (برعکس)"
+            GameVariant.FINGLISH -> "فینگلیشِ خودمونی"
+            GameVariant.ENGLISH -> "خارجی‌طور (EN)"
+        }
+    }
+}
+
+fun GameVariant.subtitle(language: AppLanguage): String {
+    return when (language) {
+        AppLanguage.PERSIAN -> subtitleFa
+        AppLanguage.ENGLISH -> subtitleEn
+        AppLanguage.PERSIAN_SLANG -> when (this) {
+            GameVariant.CLASSIC -> "همون اسم‌فامیلِ قدیمی خودمون با یه حرف!"
+            GameVariant.HYBRID -> "دوتا حرف همزمان! با هر کدوم تونستی بنویس"
+            GameVariant.CHALLENGER -> "هر کلمه باید جفت حروفو تو خودش داشته باشه (ا + ب ← آبتین)"
+            GameVariant.TURBO -> "فقط ۶۰ ثانیه وقت داری، بدو تا نپریده!"
+            GameVariant.REVERSE -> "برعکس بنویس حریف کف کنه! (مثلاً علی ← یلع)"
+            GameVariant.FINGLISH -> "فینگلیش تایپ کن، تهش خودش فارسیش می‌کنه!"
+            GameVariant.ENGLISH -> "حرف انگلیسی بده تا بقیه فکر کنن خارج‌نشینی!"
+        }
+    }
+}
+
+fun GameVariant.badge(language: AppLanguage): String {
+    return when (language) {
+        AppLanguage.PERSIAN -> badgeFa
+        AppLanguage.ENGLISH -> badgeEn
+        AppLanguage.PERSIAN_SLANG -> when (this) {
+            GameVariant.CLASSIC -> "اصیل"
+            GameVariant.HYBRID -> "۲ حرفی"
+            GameVariant.CHALLENGER -> "جفت حرف"
+            GameVariant.TURBO -> "۶۰ ثانیه!"
+            GameVariant.REVERSE -> "برعکس"
+            GameVariant.FINGLISH -> "فینگلیش"
+            GameVariant.ENGLISH -> "انگلیسی"
+        }
+    }
+}
 
 fun AppFontPreset.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
 fun AppFontPreset.subtitle(language: AppLanguage): String = tr(language, subtitleFa, subtitleEn)
@@ -292,8 +437,26 @@ fun FontScalePreset.title(language: AppLanguage): String = tr(language, titleFa,
 fun AppColorPalette.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
 fun AppCornerStyle.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
 
+fun AiProvider.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
+fun AiProvider.subtitle(language: AppLanguage): String = tr(language, subtitleFa, subtitleEn)
+fun AiProvider.shortBrand(language: AppLanguage): String = tr(language, shortFa, shortEn)
+
+fun OpenAiModelPreset.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
+fun OpenAiModelPreset.subtitle(language: AppLanguage): String = tr(language, subtitleFa, subtitleEn)
+
 fun AiModelPreset.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
 fun AiModelPreset.subtitle(language: AppLanguage): String = tr(language, subtitleFa, subtitleEn)
 fun AiThinkingPreset.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
 fun AiThinkingPreset.subtitle(language: AppLanguage): String = tr(language, subtitleFa, subtitleEn)
 fun AiResponseStyle.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
+fun AiSpeechTone.title(language: AppLanguage): String = trTone(language, titleFa, titleSlangFa, titleEn)
+fun AiSpeechTone.subtitle(language: AppLanguage): String = tr(language, subtitleFa, subtitleEn)
+fun AiSpeechTone.sample(language: AppLanguage): String = tr(language, sampleFa, sampleEn)
+
+@Composable
+@ReadOnlyComposable
+fun currentAiProvider(): AiProvider = LocalAiProvider.current
+
+@Composable
+@ReadOnlyComposable
+fun currentAiBrand(): String = LocalAiProvider.current.shortBrand(currentAppLanguage())
