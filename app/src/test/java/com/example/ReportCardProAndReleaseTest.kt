@@ -264,21 +264,22 @@ class ReportCardProAndReleaseTest {
     @Test
     fun `release history catalog provides localized Jalali and Gregorian dates plus next version forecast`() {
         val entries = ReleaseHistoryCatalog.entries
-        assertEquals(40, entries.size)
+        assertEquals(42, entries.size)
         assertEquals(1, entries.first().version)
-        assertEquals(40, entries.last().version)
-        assertEquals("2026-12-01", entries.first().releaseGregorianDate)
+        assertEquals(42, entries.last().version)
+        assertEquals("2026-11-22", entries.first().releaseGregorianDate)
+        assertEquals("۱۴۰۵/۰۹/۰۱", entries.first().localizedDate(AppLanguage.PERSIAN))
 
         val latest = entries.last()
-        assertEquals("2026-12-04", latest.localizedDate(AppLanguage.ENGLISH))
-        assertEquals("۱۴۰۵/۰۹/۱۳", latest.localizedDate(AppLanguage.PERSIAN))
-        assertEquals("۱۴۰۵/۰۹/۱۳", latest.localizedDate(AppLanguage.PERSIAN_SLANG))
+        assertEquals("2026-12-05", latest.localizedDate(AppLanguage.ENGLISH))
+        assertEquals("۱۴۰۵/۰۹/۱۴", latest.localizedDate(AppLanguage.PERSIAN))
+        assertEquals("۱۴۰۵/۰۹/۱۴", latest.localizedDate(AppLanguage.PERSIAN_SLANG))
 
         val cadence = ReleaseHistoryCatalog.computeCadenceStats()
-        assertEquals(40, cadence.latestVersion)
-        assertEquals(4, cadence.activeDaysCount)
-        assertTrue(cadence.avgUpdatesPerDay >= 8f)
-        assertTrue(cadence.avgHoursBetweenUpdates in 1f..4f)
+        assertEquals(42, cadence.latestVersion)
+        assertEquals(14, cadence.activeDaysCount)
+        assertTrue(cadence.avgUpdatesPerDay >= 2f)
+        assertTrue(cadence.avgHoursBetweenUpdates in 4f..12f)
         assertNotNull(cadence.estimatedNextDateFa)
         assertNotNull(cadence.estimatedNextDateEn)
         assertTrue(cadence.estimatedNextDateEn > latest.releaseGregorianDate)

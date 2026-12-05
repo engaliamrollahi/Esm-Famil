@@ -99,7 +99,28 @@ object LocalAccountAuthManager {
         if (latin.isBlank()) return ""
         val hasPlus = latin.startsWith("+")
         val digitsOnly = latin.filter { it.isDigit() }
-        return if (hasPlus) "+$digitsOnly" else digitsOnly
+        if (digitsOnly.isEmpty()) return ""
+        return when {
+            digitsOnly.startsWith("0098") && digitsOnly.length >= 13 -> {
+                val national = digitsOnly.removePrefix("0098").trimStart('0')
+                "+98$national"
+            }
+            digitsOnly.startsWith("980") && digitsOnly.length >= 13 -> {
+                val national = digitsOnly.removePrefix("980").trimStart('0')
+                "+98$national"
+            }
+            digitsOnly.startsWith("98") && digitsOnly.length in 12..13 -> {
+                "+$digitsOnly"
+            }
+            digitsOnly.startsWith("09") && digitsOnly.length == 11 -> {
+                "+98${digitsOnly.substring(1)}"
+            }
+            !hasPlus && digitsOnly.startsWith("9") && digitsOnly.length == 10 -> {
+                "+98$digitsOnly"
+            }
+            hasPlus -> "+$digitsOnly"
+            else -> digitsOnly
+        }
     }
 
     fun isValidEmail(email: String): Boolean {
@@ -110,6 +131,9 @@ object LocalAccountAuthManager {
     fun isValidMobile(mobile: String): Boolean {
         val normalized = normalizeMobile(mobile)
         val digits = normalized.filter { it.isDigit() }
+        if (normalized.startsWith("+98")) {
+            return digits.length == 12 && digits.startsWith("989")
+        }
         return digits.length in 10..15 && (digits.startsWith("09") || digits.startsWith("989") || normalized.startsWith("+"))
     }
 
@@ -162,9 +186,9 @@ object LocalAccountAuthManager {
         }
         if (cleanMobile.isNotBlank() && !isValidMobile(cleanMobile)) {
             return RegistrationValidationResult.Invalid(
-                messageFa = "فرمت شماره موبایل معتبر نیست (مثلاً 09123456789).",
-                messageSlangFa = "شماره موبایلت اشتباهه؛ مثلاً 09123456789 بزن!",
-                messageEn = "Please enter a valid mobile number (e.g. 09123456789 or +989123456789).",
+                messageFa = "فرمت شماره موبایل معتبر نیست (مثلاً +989123456789 یا 09123456789).",
+                messageSlangFa = "شماره موبایلت اشتباهه؛ با پیش‌شماره +98 مثل +989123456789 یا 09123456789 بزن!",
+                messageEn = "Please enter a valid mobile number (e.g. +989123456789 or 09123456789).",
             )
         }
         val preferred = if (cleanMobile.isNotBlank()) OtpDeliveryChannel.MOBILE else OtpDeliveryChannel.EMAIL
@@ -235,7 +259,11 @@ object LocalAccountAuthManager {
     fun maskMobile(mobile: String): String {
         val clean = normalizeMobile(mobile)
         if (clean.length < 7) return clean
-        return "${clean.take(4)}****${clean.takeLast(3)}"
+        return if (clean.startsWith("+98") && clean.length >= 10) {
+            "+98 ${clean.substring(3, 6)}****${clean.takeLast(3)}"
+        } else {
+            "${clean.take(4)}****${clean.takeLast(3)}"
+        }
     }
 
     fun createTwoFactorChallenge(

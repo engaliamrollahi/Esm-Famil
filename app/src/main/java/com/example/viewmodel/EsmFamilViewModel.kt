@@ -7,6 +7,9 @@ import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
+import com.example.ai.AiJsonCodec
+import com.example.ai.AiJsonCodec.optString
 import com.example.ai.GeminiJudgeUiState
 import com.example.ai.GeminiTextAssistUiState
 import com.example.ai.GeminiWordFinderUiState
@@ -37,11 +40,13 @@ import com.example.model.AiProvider
 import com.example.model.AiResponseStyle
 import com.example.model.AiSpeechTone
 import com.example.model.AiThinkingPreset
+import com.example.model.AnimationLevel
 import com.example.model.OpenAiModelPreset
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
 import com.example.model.AppFontPreset
 import com.example.model.AppLanguage
+import com.example.model.AppSpeedPreset
 import com.example.model.AppStats
 import com.example.model.BotDifficulty
 import com.example.model.CachedCategoryDescriptor
@@ -51,12 +56,14 @@ import com.example.model.DailyChallengeUiState
 import com.example.model.DailyLeaderboardEntry
 import com.example.model.DiscoveredPeer
 import com.example.model.EconomyAndEnergyEngine
+import com.example.model.EnergyPurchaseStatus
 import com.example.model.EnergyState
 import com.example.model.FontScalePreset
 import com.example.model.GameCharacterCatalog
 import com.example.model.GameMode
 import com.example.model.GameSettings
 import com.example.model.GameVariant
+import com.example.model.GraphicsQuality
 import com.example.model.LetterPickMode
 import com.example.model.LocalCacheStatus
 import com.example.model.LocalConnectionStatus
@@ -109,6 +116,20 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.charset.StandardCharsets
+
+sealed interface GitHubReleaseCheckState {
+    data object Idle : GitHubReleaseCheckState
+    data object Checking : GitHubReleaseCheckState
+    data class UpToDate(val currentVersion: String, val latestTag: String, val htmlUrl: String) : GitHubReleaseCheckState
+    data class UpdateAvailable(val currentVersion: String, val latestTag: String, val htmlUrl: String, val releaseNotes: String) : GitHubReleaseCheckState
+    data class Error(val message: String) : GitHubReleaseCheckState
+}
 
 class EsmFamilViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -207,6 +228,16 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     private val _aboutPrivacyAiState = MutableStateFlow<GeminiTextAssistUiState>(GeminiTextAssistUiState.Idle)
     val aboutPrivacyAiState: StateFlow<GeminiTextAssistUiState> = _aboutPrivacyAiState.asStateFlow()
 
+    private val _guideTranslateState = MutableStateFlow<GeminiTextAssistUiState>(GeminiTextAssistUiState.Idle)
+    val guideTranslateState: StateFlow<GeminiTextAssistUiState> = _guideTranslateState.asStateFlow()
+
+    private val _gitHubReleaseCheckState = MutableStateFlow<GitHubReleaseCheckState>(GitHubReleaseCheckState.Idle)
+    val gitHubReleaseCheckState: StateFlow<GitHubReleaseCheckState> = _gitHubReleaseCheckState.asStateFlow()
+
+    private val _unbeatableBotAnswers = MutableStateFlow<Map<Category, String>>(emptyMap())
+    private val _isUnbeatableBotGenerating = MutableStateFlow(false)
+    val isUnbeatableBotGenerating: StateFlow<Boolean> = _isUnbeatableBotGenerating.asStateFlow()
+
     private val _showTiredEnergyDialog = MutableStateFlow(false)
     val showTiredEnergyDialog: StateFlow<Boolean> = _showTiredEnergyDialog.asStateFlow()
 
@@ -246,6 +277,8 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     private var aboutFeaturesAiJob: Job? = null
     private var aboutChangelogAiJob: Job? = null
     private var aboutPrivacyAiJob: Job? = null
+    private var guideTranslateJob: Job? = null
+    private var unbeatableBotJob: Job? = null
     private val _isSubmittingDailyScore = MutableStateFlow(false)
     private val _isDailyOfflineFallback = MutableStateFlow(false)
     private val _dailyLeaderboardError = MutableStateFlow<String?>(null)
@@ -1738,6 +1771,20 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setAiBotSmartnessLevel(level: Int) {
+        val clamped = level.coerceIn(1, 10)
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(aiBotSmartnessLevel = clamped) }
+        }
+    }
+
+    fun setAiBotSpeedLevel(level: Int) {
+        val clamped = level.coerceIn(1, 10)
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(aiBotSpeedLevel = clamped) }
+        }
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         soundManager.playTap()
         viewModelScope.launch {
@@ -1749,6 +1796,57 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         soundManager.playTap()
         viewModelScope.launch {
             repository.updateSettings { it.copy(colorPalette = palette) }
+        }
+    }
+
+    fun setCustomColors(primaryHex: Long, secondaryHex: Long) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings {
+                it.copy(
+                    colorPalette = AppColorPalette.CUSTOM,
+                    customPrimaryColorHex = primaryHex,
+                    customSecondaryColorHex = secondaryHex,
+                )
+            }
+        }
+    }
+
+    fun setAnimationLevel(level: AnimationLevel) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings {
+                it.copy(
+                    animationLevel = level,
+                    reduceAnimations = level != AnimationLevel.FULL || it.batterySaverEnabled,
+                )
+            }
+        }
+    }
+
+    fun setGraphicsQuality(quality: GraphicsQuality) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(graphicsQuality = quality) }
+        }
+    }
+
+    fun setAppSpeedPreset(preset: AppSpeedPreset) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(appSpeedPreset = preset) }
+        }
+    }
+
+    fun setBatterySaverEnabled(enabled: Boolean) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings {
+                it.copy(
+                    batterySaverEnabled = enabled,
+                    reduceAnimations = enabled || it.animationLevel != AnimationLevel.FULL,
+                )
+            }
         }
     }
 
@@ -2336,30 +2434,87 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         val lang = settings.value.language
         val voc = PersianHumorAndPersonaEngine.vocative(currentPersona(), lang)
         viewModelScope.launch {
-            val updated = repository.drinkCoffeeForOneEnergy()
+            val outcome = repository.drinkCoffeeForOneEnergyWithPayment()
             val prefix = if (voc != null) "$voc، " else ""
-            _syncNotice.value = trTone(
-                lang,
-                "${prefix}قهوه خوردم! ۱ انرژی اضافه شد (${updated.currentEnergy}/${updated.maxEnergy}).",
-                "${prefix}نوش جونت! یه قلپ قهوه رفت تو رگ و ۱ انرژی برگشت (${updated.currentEnergy}/${updated.maxEnergy}) ☕😄",
-                "${prefix}Coffee consumed! +1 energy restored (${updated.currentEnergy}/${updated.maxEnergy}).",
-            )
+            when (outcome.status) {
+                EnergyPurchaseStatus.ALREADY_FULL -> {
+                    _syncNotice.value = trTone(
+                        lang,
+                        "${prefix}انرژی شما هم‌اکنون کامل است (${outcome.energyState.currentEnergy}/${outcome.energyState.maxEnergy}).",
+                        "${prefix}انرژیت که فولِ فوله! فعلاً نیاز به قهوه نداری ☕😄",
+                        "${prefix}Energy is already full (${outcome.energyState.currentEnergy}/${outcome.energyState.maxEnergy}).",
+                    )
+                }
+                EnergyPurchaseStatus.INSUFFICIENT_COINS -> {
+                    _syncNotice.value = trTone(
+                        lang,
+                        "${prefix}سکه کافی ندارید! قیمت قهوه ${EconomyAndEnergyEngine.COFFEE_COST_COINS} سکه است (موجودی شما: ${outcome.remainingCoins} سکه).",
+                        "${prefix}جیبت سکه کم داره رفیق! قهوه ${EconomyAndEnergyEngine.COFFEE_COST_COINS} تا سکه میخواد (الان ${outcome.remainingCoins} سکه داری) 🪙😅",
+                        "${prefix}Not enough coins! Coffee costs ${EconomyAndEnergyEngine.COFFEE_COST_COINS} coins (you have ${outcome.remainingCoins}).",
+                    )
+                }
+                EnergyPurchaseStatus.SUCCESS -> {
+                    _syncNotice.value = trTone(
+                        lang,
+                        "${prefix}قهوه با ${EconomyAndEnergyEngine.COFFEE_COST_COINS} سکه خریداری شد! +۱ انرژی (${outcome.energyState.currentEnergy}/${outcome.energyState.maxEnergy}).",
+                        "${prefix}نوش جونت! یه شات قهوه به قیمت ${EconomyAndEnergyEngine.COFFEE_COST_COINS} سکه زدی و ۱ انرژی برگشت (${outcome.energyState.currentEnergy}/${outcome.energyState.maxEnergy}) ☕✨",
+                        "${prefix}Coffee purchased (-${EconomyAndEnergyEngine.COFFEE_COST_COINS} coins)! +1 energy restored (${outcome.energyState.currentEnergy}/${outcome.energyState.maxEnergy}).",
+                    )
+                }
+            }
         }
     }
 
     fun refillEnergyWithDrink() {
-        soundManager.playVictoryChime()
+        soundManager.playTap()
         _showTiredEnergyDialog.value = false
         val lang = settings.value.language
         val voc = PersianHumorAndPersonaEngine.vocative(currentPersona(), lang)
         viewModelScope.launch {
-            val boosted = repository.drinkEnergyDrinkForBoost()
+            val outcome = repository.drinkEnergyDrinkForBoostWithPayment()
             val prefix = if (voc != null) "$voc، " else ""
+            when (outcome.status) {
+                EnergyPurchaseStatus.INSUFFICIENT_COINS -> {
+                    _syncNotice.value = trTone(
+                        lang,
+                        "${prefix}سکه کافی ندارید! نوشابه انرژی‌زا ${EconomyAndEnergyEngine.ENERGY_DRINK_COST_COINS} سکه هزینه دارد (موجودی شما: ${outcome.remainingCoins} سکه).",
+                        "${prefix}اوپس! برای نوشابه انرژی‌زا ${EconomyAndEnergyEngine.ENERGY_DRINK_COST_COINS} تا سکه لازمه ولی الان ${outcome.remainingCoins} تا سکه داری 🪙⚡",
+                        "${prefix}Not enough coins! Energy Drink costs ${EconomyAndEnergyEngine.ENERGY_DRINK_COST_COINS} coins (you have ${outcome.remainingCoins}).",
+                    )
+                }
+                EnergyPurchaseStatus.ALREADY_FULL -> {
+                    _syncNotice.value = trTone(
+                        lang,
+                        "${prefix}انرژی شما هم‌اکنون کامل است.",
+                        "${prefix}انرژیت فوله رفیق!",
+                        "${prefix}Energy is already full.",
+                    )
+                }
+                EnergyPurchaseStatus.SUCCESS -> {
+                    soundManager.playVictoryChime()
+                    val boosted = outcome.energyState
+                    _syncNotice.value = trTone(
+                        lang,
+                        "${prefix}نوشابه انرژی‌زا (${EconomyAndEnergyEngine.ENERGY_DRINK_COST_COINS} سکه) فعال شد! ${boosted.currentEnergy} انرژی (نوار نارنجی تا رسیدن به ۱۰).",
+                        "${prefix}دوپینگ انرژی‌زا به قیمت ${EconomyAndEnergyEngine.ENERGY_DRINK_COST_COINS} سکه زدی! ${boosted.currentEnergy} تا انرژی آتشین پر شد و تا ۱۰ نارنجیه! ⚡🧡😂",
+                        "${prefix}Energy Drink purchased (-${EconomyAndEnergyEngine.ENERGY_DRINK_COST_COINS} coins)! ${boosted.currentEnergy} energy active (orange bar until 10).",
+                    )
+                }
+            }
+        }
+    }
+
+    fun grantSupportAdReward() {
+        soundManager.playVictoryChime()
+        val lang = settings.value.language
+        viewModelScope.launch {
+            val reward = EconomyAndEnergyEngine.REWARDED_AD_SHOWCASE_COINS
+            val newBalance = repository.grantAdShowcaseSupportCoins(reward)
             _syncNotice.value = trTone(
                 lang,
-                "${prefix}نوشابه انرژی‌زا خورده شد! ${boosted.currentEnergy} انرژی فعال شد (نوار نارنجی تا رسیدن به ۱۰).",
-                "${prefix}دوپینگ انرژی‌زا زدی! ${boosted.currentEnergy} تا انرژی پر شد و نوارش تا ۱۰ نارنجی و آتشین شد! ⚡🧡😂",
-                "${prefix}Energy Drink consumed! ${boosted.currentEnergy} energy active (orange bar until 10).",
+                "ممنون از حمایت شما! +$reward سکه هدیه به حساب اضافه شد (موجودی: $newBalance سکه).",
+                "دمت گرم رفیق! بخاطر حمایتت +$reward سکه طلایی رفت تو جیبت (کل سکه: $newBalance) 🪙💛",
+                "Thanks for supporting the app! +$reward bonus coins added (Balance: $newBalance).",
             )
         }
     }
@@ -2725,8 +2880,11 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         draftSaveJob?.cancel()
         geminiJudgeJob?.cancel()
         geminiSoloHelperJob?.cancel()
+        unbeatableBotJob?.cancel()
         _geminiJudgeState.value = GeminiJudgeUiState.Idle
         _geminiSoloHelperState.value = GeminiTextAssistUiState.Idle
+        _unbeatableBotAnswers.value = emptyMap()
+        _isUnbeatableBotGenerating.value = false
         pendingLocalRound = null
         localSyncManager.setWaitingForOpponentAnswers(false)
 
@@ -2754,22 +2912,69 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         )
         _activeRound.value = initialRound
         activeRoundStartedAtMs = System.currentTimeMillis()
+        val currentSettings = settings.value
         if (gameMode == GameMode.AI) {
             viewModelScope.launch { repository.saveActiveRoundDraft(initialRound) }
+            if (currentSettings.botDifficulty == BotDifficulty.UNBEATABLE) {
+                unbeatableBotJob = viewModelScope.launch {
+                    _isUnbeatableBotGenerating.value = true
+                    try {
+                        val res = geminiRepository.generateUnbeatableBotAnswers(
+                            targetLetter = letter,
+                            secondaryTargetLetter = secondaryTargetLetter,
+                            gameVariant = gameVariant,
+                            categories = activeCategories,
+                            language = currentSettings.language,
+                            aiSettings = currentSettings,
+                        )
+                        res.onSuccess { answers ->
+                            _unbeatableBotAnswers.value = answers
+                        }.onFailure { err ->
+                            _syncNotice.value = err.localizedMessage ?: tr(
+                                currentSettings.language,
+                                "خطا در اتصال آنلاین حریف شکست‌ناپذیر! اینترنت یا VPN و فعال بودن هوش مصنوعی را بررسی کنید.",
+                                "Unbeatable Online AI failed to connect. Check Internet/VPN and AI Studio settings.",
+                            )
+                        }
+                    } finally {
+                        _isUnbeatableBotGenerating.value = false
+                    }
+                }
+            }
         }
         soundManager.playLetterStart()
 
-        if (durationSeconds > 0) {
+        val soloBotPaceSeconds = if (gameMode == GameMode.AI) {
+            EconomyAndEnergyEngine.botPaceSeconds(currentSettings.botDifficulty, currentSettings.aiBotSpeedLevel)
+        } else {
+            Int.MAX_VALUE
+        }
+
+        if (durationSeconds > 0 || gameMode == GameMode.AI) {
             timerJob = viewModelScope.launch {
                 var remaining = durationSeconds
-                while (remaining > 0) {
+                var elapsed = 0
+                while (durationSeconds <= 0 || remaining > 0) {
                     delay(1000L)
-                    remaining -= 1
-                    _activeRound.update { state ->
-                        state?.copy(remainingSeconds = remaining)
+                    elapsed += 1
+                    if (durationSeconds > 0) {
+                        remaining -= 1
+                        _activeRound.update { state ->
+                            state?.copy(remainingSeconds = remaining)
+                        }
+                        if (remaining in 1..10) {
+                            soundManager.playTickWarning()
+                        }
                     }
-                    if (remaining in 1..10) {
-                        soundManager.playTickWarning()
+                    if (gameMode == GameMode.AI && elapsed >= soloBotPaceSeconds) {
+                        _syncNotice.value = trTone(
+                            settings.value.language,
+                            "حریف هوشمند تمام دسته‌ها را تکمیل کرد و «استپ!» زد.",
+                            "حریف با سرعت نور نوشت و «استپ!» زد! ⏱️⚡",
+                            "AI opponent finished writing and pressed STOP!",
+                        )
+                        submitCurrentRound(triggeredByPeerStop = true)
+                        return@launch
                     }
                 }
                 submitCurrentRound(triggeredByPeerStop = false)
@@ -2865,15 +3070,9 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         // AI Solo Mode (including Daily Challenge)
         soundManager.playRoundStop()
         draftSaveJob?.cancel()
+        _activeRound.value = null
         val difficulty = settings.value.botDifficulty
-        val evaluations = RoundEvaluator.evaluateAgainstBot(
-            targetLetter = round.targetLetter,
-            playerAnswers = round.answers,
-            difficulty = difficulty,
-            secondaryTargetLetter = round.secondaryTargetLetter,
-            gameVariant = round.gameVariant,
-            categories = round.activeCategories,
-        )
+        val smartness = settings.value.aiBotSmartnessLevel
         val elapsedSeconds = if (round.totalDurationSeconds > 0) {
             (round.totalDurationSeconds - round.remainingSeconds).coerceAtLeast(1)
         } else if (activeRoundStartedAtMs > 0L) {
@@ -2882,33 +3081,62 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             0
         }
         val roundTimedOut = round.totalDurationSeconds > 0 && round.remainingSeconds <= 0
-        val isSelfRef = round.selectedRefereeId == REFEREE_SELF
-        val result = RoundResult(
-            roundNumber = round.roundNumber,
-            totalRounds = round.totalRounds,
-            targetLetter = round.targetLetter,
-            evaluations = evaluations,
-            playerRoundScore = evaluations.sumOf { it.playerScore },
-            botRoundScore = evaluations.sumOf { it.botScore },
-            gameMode = GameMode.AI,
-            opponentName = "حریف هوشمند",
-            isHost = true,
-            secondaryTargetLetter = round.secondaryTargetLetter,
-            gameVariant = round.gameVariant,
-            selectedRefereeId = round.selectedRefereeId,
-            refereeName = round.refereeName,
-            isLocalUserReferee = isSelfRef,
-            localPlayerId = "local",
-            isDailyChallenge = round.isDailyChallenge,
-            dailyDateKey = round.dailyDateKey,
-            elapsedSeconds = elapsedSeconds,
-        )
-
-        _activeRound.value = null
-        _currentRoundResult.value = result
-        _completedRounds.update { it + result }
 
         viewModelScope.launch {
+            if (difficulty == BotDifficulty.UNBEATABLE && unbeatableBotJob?.isActive == true) {
+                withTimeoutOrNull(6_000L) {
+                    unbeatableBotJob?.join()
+                }
+            }
+            val onlineBotWords = if (difficulty == BotDifficulty.UNBEATABLE) {
+                _unbeatableBotAnswers.value
+            } else {
+                emptyMap()
+            }
+            val evaluations = RoundEvaluator.evaluateAgainstBot(
+                targetLetter = round.targetLetter,
+                playerAnswers = round.answers,
+                difficulty = difficulty,
+                secondaryTargetLetter = round.secondaryTargetLetter,
+                gameVariant = round.gameVariant,
+                categories = round.activeCategories,
+                preGeneratedBotAnswers = onlineBotWords,
+                smartnessLevel = smartness,
+            )
+            val isSelfRef = round.selectedRefereeId == REFEREE_SELF
+            val opponentDisplay = if (difficulty == BotDifficulty.UNBEATABLE) {
+                tr(settings.value.language, "حریف شکست‌ناپذیر (${settings.value.aiProvider.shortFa})", "Unbeatable (${settings.value.aiProvider.shortEn})")
+            } else {
+                "حریف هوشمند"
+            }
+            val result = RoundResult(
+                roundNumber = round.roundNumber,
+                totalRounds = round.totalRounds,
+                targetLetter = round.targetLetter,
+                evaluations = evaluations,
+                playerRoundScore = evaluations.sumOf { it.playerScore },
+                botRoundScore = evaluations.sumOf { it.botScore },
+                gameMode = GameMode.AI,
+                opponentName = opponentDisplay,
+                isHost = true,
+                secondaryTargetLetter = round.secondaryTargetLetter,
+                gameVariant = round.gameVariant,
+                selectedRefereeId = round.selectedRefereeId,
+                refereeName = round.refereeName,
+                isLocalUserReferee = isSelfRef,
+                localPlayerId = "local",
+                isDailyChallenge = round.isDailyChallenge,
+                dailyDateKey = round.dailyDateKey,
+                elapsedSeconds = elapsedSeconds,
+            )
+
+            _currentRoundResult.value = result
+            _completedRounds.update { it + result }
+
+            if (round.roundNumber >= round.totalRounds) {
+                prepareMatchSummary()
+            }
+
             repository.saveActiveRoundDraft(null)
             val newlyUnlocked = repository.recordRoundAchievements(
                 roundResult = result,
@@ -2957,10 +3185,6 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     _isDailyOfflineFallback.value = true
                 }
             }
-        }
-
-        if (round.roundNumber >= round.totalRounds) {
-            prepareMatchSummary()
         }
     }
 
@@ -4071,9 +4295,99 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         assignJob(job)
     }
 
+    fun translatePersianEnglishWithAi(query: String, toEnglish: Boolean) {
+        if (query.isBlank()) return
+        soundManager.playTap()
+        val currentSettings = settings.value
+        val lang = currentSettings.language
+        launchGeminiTextAssist(
+            previousJob = guideTranslateJob,
+            assignJob = { guideTranslateJob = it },
+            stateFlow = _guideTranslateState,
+            flowProvider = {
+                geminiRepository.streamBilingualTranslate(
+                    query = query,
+                    toEnglish = toEnglish,
+                    language = lang,
+                    aiSettings = currentSettings,
+                )
+            },
+        )
+    }
+
+    fun clearGuideTranslateState() {
+        guideTranslateJob?.cancel()
+        _guideTranslateState.value = GeminiTextAssistUiState.Idle
+    }
+
+    fun checkGitHubLatestRelease() {
+        soundManager.playTap()
+        val lang = settings.value.language
+        val currentVer = BuildConfig.VERSION_NAME
+        viewModelScope.launch {
+            _gitHubReleaseCheckState.value = GitHubReleaseCheckState.Checking
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching {
+                    val conn = (URL("https://api.github.com/repos/engaliamrollahi/Esm-Famil/releases/latest").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 10_000
+                        readTimeout = 10_000
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                        setRequestProperty("User-Agent", "EsmFamil-Android/$currentVer")
+                    }
+                    try {
+                        val code = conn.responseCode
+                        if (code !in 200..299) {
+                            throw IllegalStateException("GitHub HTTP $code")
+                        }
+                        val body = BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8)).use { it.readText() }
+                        val json = AiJsonCodec.parseObject(body)
+                        val tag = json.optString("tag_name").ifBlank { json.optString("name") }.trim()
+                        val htmlUrl = json.optString("html_url").ifBlank { "https://github.com/EngAliAmr" }.trim()
+                        val notes = json.optString("body").trim().take(280)
+                        Triple(tag, htmlUrl, notes)
+                    } finally {
+                        conn.disconnect()
+                    }
+                }
+            }
+            _gitHubReleaseCheckState.value = outcome.fold(
+                onSuccess = { (tag, htmlUrl, notes) ->
+                    val currentNum = currentVer.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 42.0
+                    val remoteNum = tag.removePrefix("v").removePrefix("V").filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: currentNum
+                    if (remoteNum > currentNum) {
+                        GitHubReleaseCheckState.UpdateAvailable(
+                            currentVersion = currentVer,
+                            latestTag = tag.ifBlank { "v$currentVer" },
+                            htmlUrl = htmlUrl,
+                            releaseNotes = notes,
+                        )
+                    } else {
+                        GitHubReleaseCheckState.UpToDate(
+                            currentVersion = currentVer,
+                            latestTag = tag.ifBlank { "v$currentVer" },
+                            htmlUrl = htmlUrl,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    GitHubReleaseCheckState.Error(
+                        err.localizedMessage ?: tr(
+                            lang,
+                            "بررسی نسخه جدید گیت‌هاب ناموفق بود.",
+                            "Failed to check latest GitHub release.",
+                        )
+                    )
+                },
+            )
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         timerJob?.cancel()
+        unbeatableBotJob?.cancel()
+        guideTranslateJob?.cancel()
         geminiWordJob?.cancel()
         geminiJudgeJob?.cancel()
         geminiReportCoachJob?.cancel()

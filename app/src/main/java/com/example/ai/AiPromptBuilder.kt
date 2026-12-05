@@ -493,6 +493,87 @@ internal object AiPromptBuilder {
         }
     }
 
+    fun buildUnbeatableBotPrompt(
+        targetLetter: String,
+        secondaryTargetLetter: String?,
+        gameVariant: GameVariant,
+        categories: List<Category>,
+        language: AppLanguage,
+        aiSettings: GameSettings,
+    ): String {
+        val englishLetter = VariantTextHelper.persianToEnglishLetter(targetLetter)
+        val catsBlock = categories.joinToString("\n") { cat ->
+            "- categoryId=\"${cat.id}\", titleFa=\"${cat.titleFa}\", titleEn=\"${cat.title(AppLanguage.ENGLISH)}\""
+        }
+        val ruleDesc = when (gameVariant) {
+            GameVariant.CLASSIC, GameVariant.TURBO ->
+                "Provide rare, creative, 100%-real PERSIAN words starting with '$targetLetter' (treat 'آ' and 'ا' equivalently)."
+            GameVariant.HYBRID ->
+                "Provide real PERSIAN words starting with EITHER '$targetLetter' OR '${secondaryTargetLetter.orEmpty()}'."
+            GameVariant.CHALLENGER ->
+                "Provide real PERSIAN words containing BOTH letters '$targetLetter' AND '${secondaryTargetLetter.orEmpty()}' anywhere inside the word in any order (treat 'آ' and 'ا' equivalently)."
+            GameVariant.REVERSE ->
+                "Provide rare, valid PERSIAN words written FORWARD starting with '$targetLetter' (do NOT reverse them yourself; the app handles reversal)."
+            GameVariant.FINGLISH ->
+                "Provide rare, valid PERSIAN words starting with '$targetLetter' written in genuine PERSIAN script (the app converts to Finglish for display)."
+            GameVariant.ENGLISH ->
+                "Provide genuine, uncommon ENGLISH words starting with English letter '$englishLetter' (mapped from '$targetLetter')."
+        }
+        return """
+            You are an Unbeatable Grandmaster AI opponent playing Iranian Esm Famil (اسم فامیل).
+            $ruleDesc
+            CRITICAL: Return ONE real, creative, uncommon 10-point answer for EVERY categoryId listed below (no blanks, no explanations in the word field).${styleAndToneInstruction(aiSettings)}
+            Categories:
+            $catsBlock
+        """.trimIndent()
+    }
+
+    fun parseUnbeatableBotResponse(
+        rawJson: String,
+        brandEn: String,
+    ): Result<Map<Category, String>> {
+        val cleaned = stripCodeFences(rawJson)
+        val json = AiJsonCodec.parseObject(cleaned)
+        val arr = json.arr("answers")
+        val map = buildMap<Category, String> {
+            if (arr != null) {
+                for (rawObj in arr) {
+                    @Suppress("UNCHECKED_CAST")
+                    val obj = rawObj as? Map<String, Any?> ?: continue
+                    val catId = obj.optString("categoryId").trim()
+                    val word = obj.optString("word").trim()
+                    val cat = Category.entries.find { it.id.equals(catId, ignoreCase = true) || it.name.equals(catId, ignoreCase = true) }
+                    if (cat != null && word.isNotBlank()) {
+                        put(cat, word)
+                    }
+                }
+            }
+        }
+        return if (map.isEmpty()) {
+            Result.failure(IllegalStateException("$brandEn Unbeatable opponent returned no answers."))
+        } else {
+            Result.success(map)
+        }
+    }
+
+    fun buildBilingualTranslatePrompt(
+        query: String,
+        toEnglish: Boolean,
+        language: AppLanguage,
+        aiSettings: GameSettings,
+    ): String {
+        val langLabel = promptLanguageInstruction(language)
+        val direction = if (toEnglish) "Persian (Farsi) -> English" else "English -> Persian (Farsi)"
+        return """
+            You are an accurate Persian ⇄ English dictionary & Esm Famil (اسم فامیل) translator.
+            Direction: $direction
+            Input text: "${query.trim()}"
+            Respond cleanly in $langLabel (plain text, no markdown headings) with:
+            1. Direct translation (and 1-2 short natural synonyms or common usage).
+            2. If useful for Esm Famil (اسم فامیل), mention the starting Persian/English letter.${styleAndToneInstruction(aiSettings)}
+        """.trimIndent()
+    }
+
     internal fun stripCodeFences(raw: String): String {
         val trimmed = raw.trim()
         if (!trimmed.startsWith("```")) return trimmed

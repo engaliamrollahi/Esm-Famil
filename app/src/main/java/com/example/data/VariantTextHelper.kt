@@ -261,6 +261,261 @@ object VariantTextHelper {
 
     fun reverseText(input: String): String = input.trim().reversed()
 
+    private val curatedFaToEnDictionary: Map<String, String> = mapOf(
+        "سلام" to "Hello",
+        "خداحافظ" to "Goodbye",
+        "ممنون" to "Thank you",
+        "متشکرم" to "Thank you",
+        "لطفاً" to "Please",
+        "بله" to "Yes",
+        "خیر" to "No",
+        "دوست" to "Friend",
+        "عشق" to "Love",
+        "خانواده" to "Family",
+        "فامیل" to "Last Name / Family",
+        "اسم" to "Name",
+        "پسر" to "Boy",
+        "دختر" to "Girl",
+        "مرد" to "Man",
+        "زن" to "Woman",
+        "کودک" to "Child",
+        "آب" to "Water",
+        "نان" to "Bread",
+        "غذا" to "Food",
+        "میوه" to "Fruit",
+        "سیب" to "Apple",
+        "موز" to "Banana",
+        "انار" to "Pomegranate",
+        "پرتقال" to "Orange",
+        "هندوانه" to "Watermelon",
+        "انگور" to "Grape",
+        "گیلاس" to "Cherry",
+        "آلبالو" to "Sour Cherry",
+        "توت فرنگی" to "Strawberry",
+        "حیوان" to "Animal",
+        "شیر" to "Lion",
+        "ببر" to "Tiger",
+        "خرس" to "Bear",
+        "گرگ" to "Wolf",
+        "سگ" to "Dog",
+        "گربه" to "Cat",
+        "اسب" to "Horse",
+        "عقاب" to "Eagle",
+        "کبوتر" to "Pigeon / Dove",
+        "ماهی" to "Fish",
+        "پروانه" to "Butterfly",
+        "زنبور" to "Bee",
+        "شهر" to "City",
+        "کشور" to "Country",
+        "ایران" to "Iran",
+        "تهران" to "Tehran",
+        "شیراز" to "Shiraz",
+        "اصفهان" to "Isfahan",
+        "تبریز" to "Tabriz",
+        "مشهد" to "Mashhad",
+        "رنگ" to "Color",
+        "آبی" to "Blue",
+        "قرمز" to "Red",
+        "سبز" to "Green",
+        "زرد" to "Yellow",
+        "سفید" to "White",
+        "مشکی" to "Black",
+        "سیاه" to "Black",
+        "بنفش" to "Purple",
+        "نارنجی" to "Orange",
+        "صورتی" to "Pink",
+        "طلایی" to "Gold",
+        "نقره ای" to "Silver",
+        "ماشین" to "Car",
+        "خودرو" to "Car",
+        "گل" to "Flower",
+        "رز" to "Rose",
+        "لاله" to "Tulip",
+        "نرگس" to "Narcissus",
+        "یاس" to "Jasmine",
+        "نیلوفر" to "Lotus",
+        "شغل" to "Job / Profession",
+        "پزشک" to "Doctor",
+        "دکتر" to "Doctor",
+        "معلم" to "Teacher",
+        "مهندس" to "Engineer",
+        "برنامه نویس" to "Programmer / Developer",
+        "خلبان" to "Pilot",
+        "آشپز" to "Chef / Cook",
+        "ورزش" to "Sport",
+        "فوتبال" to "Football / Soccer",
+        "والیبال" to "Volleyball",
+        "بسکتبال" to "Basketball",
+        "شنا" to "Swimming",
+        "کشتی" to "Wrestling",
+        "شطرنج" to "Chess",
+        "فیلم" to "Movie / Film",
+        "کتاب" to "Book",
+        "دفتر" to "Notebook",
+        "مداد" to "Pencil",
+        "خودکار" to "Pen",
+        "میز" to "Table / Desk",
+        "صندلی" to "Chair",
+        "خانه" to "House / Home",
+        "مدرسه" to "School",
+        "دانشگاه" to "University",
+        "درخت" to "Tree",
+        "جنگل" to "Forest",
+        "دریا" to "Sea",
+        "اقیانوس" to "Ocean",
+        "کوه" to "Mountain",
+        "آسمان" to "Sky",
+        "خورشید" to "Sun",
+        "ماه" to "Moon",
+        "ستاره" to "Star",
+        "باران" to "Rain",
+        "برف" to "Snow",
+        "باد" to "Wind",
+        "آتش" to "Fire",
+        "زمین" to "Earth / Ground",
+        "زمان" to "Time",
+        "روز" to "Day",
+        "شب" to "Night",
+        "صبح" to "Morning",
+        "قهوه" to "Coffee",
+        "چای" to "Tea",
+        "شیرینی" to "Pastry / Sweet",
+        "شکلات" to "Chocolate",
+        "کباب" to "Kebab",
+        "پیتزا" to "Pizza",
+        "بازی" to "Game",
+        "برنده" to "Winner",
+        "بازنده" to "Loser",
+        "امتیاز" to "Score / Points",
+        "سکه" to "Coin",
+        "انرژی" to "Energy",
+        "هوش مصنوعی" to "Artificial Intelligence",
+        "دست" to "Hand",
+        "چشم" to "Eye",
+        "قلب" to "Heart",
+        "سر" to "Head",
+        "گوش" to "Ear",
+        "بینی" to "Nose",
+        "دهان" to "Mouth",
+        "پا" to "Foot / Leg",
+        "لباس" to "Clothing",
+        "پیراهن" to "Shirt",
+        "شلوار" to "Pants / Trousers",
+        "کفش" to "Shoe",
+        "کلاه" to "Hat",
+        "کت" to "Coat / Jacket",
+        "مشاهیر" to "Celebrity / Famous",
+        "انیمیشن" to "Animation",
+        "آزادی" to "Freedom",
+        "امید" to "Hope",
+        "شادی" to "Happiness",
+        "موفقیت" to "Success",
+        "تلاش" to "Effort",
+        "سرعت" to "Speed",
+        "قدرت" to "Power / Strength",
+    )
+
+    private val curatedEnToFaDictionary: Map<String, String> by lazy {
+        buildMap {
+            curatedFaToEnDictionary.forEach { (fa, en) ->
+                en.split('/').map { it.trim().lowercase() }.filter { it.isNotBlank() }.forEach { key ->
+                    if (!containsKey(key)) put(key, fa)
+                }
+            }
+            put("persian", "فارسی")
+            put("farsi", "فارسی")
+            put("hello", "سلام")
+            put("hi", "سلام")
+            put("bye", "خداحافظ")
+            put("thanks", "ممنون")
+            put("happy", "شاد")
+            put("sad", "غمگین")
+            put("good", "خوب")
+            put("bad", "بد")
+            put("fast", "سریع")
+            put("slow", "آهسته")
+            put("smart", "باهوش")
+            put("strong", "قوی")
+            put("music", "موسیقی")
+            put("art", "هنر")
+            put("science", "علم")
+            put("computer", "رایانه / کامپیوتر")
+            put("phone", "تلفن / گوشی")
+            put("internet", "اینترنت")
+            put("word", "کلمه / واژه")
+            put("letter", "حرف")
+            put("victory", "پیروزی")
+            put("champion", "قهرمان")
+            put("player", "بازیکن")
+            put("teacher", "معلم")
+            put("student", "دانش‌آموز / دانشجو")
+            put("king", "پادشاه")
+            put("queen", "ملکه")
+            put("prince", "شاهزاده")
+            put("world", "جهان / دنیا")
+            put("light", "نور")
+            put("dark", "تاریک")
+            put("dream", "رویا")
+            put("smile", "لبخند")
+            put("tiger", "ببر")
+            put("eagle", "عقاب")
+            put("rose", "رز")
+            put("blue", "آبی")
+            put("red", "قرمز")
+            put("green", "سبز")
+            put("yellow", "زرد")
+        }
+    }
+
+    /**
+     * Searches the built-in local bilingual vocabulary first for Persian <-> English translation.
+     * Returns null when the term is not found locally so callers can invite AI fallback.
+     */
+    fun translateLocalBilingual(query: String, toEnglish: Boolean): String? {
+        val clean = query.trim()
+        if (clean.isEmpty()) return null
+        if (toEnglish) {
+            val normFa = PersianTextHelper.normalize(clean)
+            curatedFaToEnDictionary.entries.firstOrNull { (k, _) ->
+                PersianTextHelper.normalize(k) == normFa
+            }?.let { return it.value }
+
+            // Check multi-word exact trimmed key
+            curatedFaToEnDictionary[clean]?.let { return it }
+
+            // Check Category names
+            Category.entries.firstOrNull { PersianTextHelper.normalize(it.titleFa) == normFa }?.let { cat ->
+                return when (cat) {
+                    Category.BOY_NAME -> "Boy Name"
+                    Category.GIRL_NAME -> "Girl Name"
+                    Category.LAST_NAME -> "Last Name"
+                    Category.FOOD -> "Food"
+                    Category.FRUIT -> "Fruit"
+                    Category.ANIMAL -> "Animal"
+                    Category.CITY -> "City"
+                    Category.COUNTRY -> "Country"
+                    Category.OBJECT -> "Object"
+                    Category.COLOR -> "Color"
+                    Category.CAR -> "Car"
+                    Category.FLOWER -> "Flower"
+                    Category.JOB -> "Job"
+                    Category.BODY_PART -> "Body Part"
+                    Category.CLOTHING -> "Clothing"
+                    Category.CELEBRITY -> "Celebrity"
+                    Category.SPORT -> "Sport"
+                    Category.FOREIGN_MOVIE -> "Foreign Movie"
+                    Category.IRANIAN_MOVIE -> "Iranian Movie"
+                    Category.ANIMATION -> "Animation"
+                }
+            }
+            return null
+        } else {
+            val keyEn = clean.lowercase().replace(Regex("\\s+"), " ")
+            curatedEnToFaDictionary[keyEn]?.let { return it }
+            return null
+        }
+    }
+
     fun persianToFinglish(persian: String): String {
         val trimmed = persian.trim()
         if (trimmed.isEmpty()) return ""

@@ -115,6 +115,7 @@ fun PlayerReportCard(
     language: AppLanguage,
     expanded: Boolean,
     onToggle: () -> Unit,
+    inlineMode: Boolean = false,
     geminiCoachState: GeminiTextAssistUiState = GeminiTextAssistUiState.Idle,
     onAnalyzeWithGemini: () -> Unit = {},
     onClearGeminiCoach: () -> Unit = {},
@@ -132,16 +133,113 @@ fun PlayerReportCard(
         "Grade ${report.grade.code} • W ${report.wins} | D ${report.draws} | L ${report.losses}",
     )
 
-    SettingsAccordionCard(
-        title = tr(language, "کارنامه و تحلیل رفتار بازیکن", "Player Report Card & Analytics"),
-        summary = summary,
-        icon = Icons.Rounded.Analytics,
-        accentColor = PersianTeal,
-        expanded = expanded,
-        onToggle = onToggle,
-        toggleTestTag = "settings_stats_toggle",
-        cardTestTag = "settings_stats_card",
-    ) {
+    if (inlineMode) {
+        androidx.compose.material3.Card(
+            shape = MaterialTheme.shapes.large,
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.3.dp, PersianTeal.copy(alpha = 0.55f)),
+            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("settings_stats_card"),
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = PersianTeal.copy(alpha = 0.16f),
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Analytics,
+                                contentDescription = null,
+                                tint = PersianTeal,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = tr(language, "کارنامه و تحلیل رفتار بازیکن", "Player Report Card & Analytics"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Text(
+                            text = summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                PlayerReportCardBody(
+                    report = report,
+                    stats = stats,
+                    analytics = analytics,
+                    language = language,
+                    letterFilter = letterFilter,
+                    onSelectLetterFilter = { letterFilter = it },
+                    modeTab = modeTab,
+                    onSelectModeTab = { modeTab = it },
+                    geminiCoachState = geminiCoachState,
+                    onAnalyzeWithGemini = onAnalyzeWithGemini,
+                    onClearGeminiCoach = onClearGeminiCoach,
+                    ttsController = ttsController,
+                )
+            }
+        }
+    } else {
+        SettingsAccordionCard(
+            title = tr(language, "کارنامه و تحلیل رفتار بازیکن", "Player Report Card & Analytics"),
+            summary = summary,
+            icon = Icons.Rounded.Analytics,
+            accentColor = PersianTeal,
+            expanded = expanded,
+            onToggle = onToggle,
+            toggleTestTag = "settings_stats_toggle",
+            cardTestTag = "settings_stats_card",
+        ) {
+            PlayerReportCardBody(
+                report = report,
+                stats = stats,
+                analytics = analytics,
+                language = language,
+                letterFilter = letterFilter,
+                onSelectLetterFilter = { letterFilter = it },
+                modeTab = modeTab,
+                onSelectModeTab = { modeTab = it },
+                geminiCoachState = geminiCoachState,
+                onAnalyzeWithGemini = onAnalyzeWithGemini,
+                onClearGeminiCoach = onClearGeminiCoach,
+                ttsController = ttsController,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlayerReportCardBody(
+    report: PlayerReportSummary,
+    stats: AppStats,
+    analytics: PlayerAnalyticsState,
+    language: AppLanguage,
+    letterFilter: LetterReportFilter,
+    onSelectLetterFilter: (LetterReportFilter) -> Unit,
+    modeTab: ModeBreakdownTab,
+    onSelectModeTab: (ModeBreakdownTab) -> Unit,
+    geminiCoachState: GeminiTextAssistUiState,
+    onAnalyzeWithGemini: () -> Unit,
+    onClearGeminiCoach: () -> Unit,
+    ttsController: AiTtsController?,
+) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 
         // 1. Academic / Competitive Report Card Header (Grade + Persona + Overall Index)
@@ -370,7 +468,7 @@ fun PlayerReportCard(
             report = report,
             language = language,
             selectedTab = modeTab,
-            onSelectTab = { modeTab = it },
+            onSelectTab = onSelectModeTab,
         )
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
@@ -505,7 +603,7 @@ fun PlayerReportCard(
                     val selected = letterFilter == filter
                     FilterChip(
                         selected = selected,
-                        onClick = { letterFilter = filter },
+                        onClick = { onSelectLetterFilter(filter) },
                         label = { Text(tr(language, filter.titleFa, filter.titleEn), style = MaterialTheme.typography.labelSmall) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = PersianTeal.copy(alpha = 0.2f),
@@ -561,7 +659,6 @@ fun PlayerReportCard(
                 }
             }
         }
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

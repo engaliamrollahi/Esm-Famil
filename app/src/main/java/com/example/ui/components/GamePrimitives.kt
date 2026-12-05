@@ -85,15 +85,21 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.VariantTextHelper
+import com.example.model.AnimationLevel
 import com.example.model.AppLanguage
 import com.example.model.EconomyAndEnergyEngine
 import com.example.model.EnergyState
 import com.example.model.GameVariant
+import com.example.model.GraphicsQuality
 import com.example.model.PERSIAN_ALPHABET
 import com.example.model.PersianHumorAndPersonaEngine
 import com.example.model.PersonaProfile
 import com.example.model.PlayerAvatar
 import com.example.model.PlayerGender
+import com.example.ui.theme.LocalAnimationLevel
+import com.example.ui.theme.LocalAppSpeedPreset
+import com.example.ui.theme.LocalBatterySaverEnabled
+import com.example.ui.theme.LocalGraphicsQuality
 import com.example.ui.localization.badge
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.currentPersonaProfile
@@ -132,6 +138,8 @@ fun PersianTileBackdrop(
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.25f || isSystemInDarkTheme() && MaterialTheme.colorScheme.background.luminance() < 0.35f
     val bgColor = MaterialTheme.colorScheme.background
+    val graphicsQuality = LocalGraphicsQuality.current
+    val batterySaver = LocalBatterySaverEnabled.current
     val patternTint = if (isDark) Color(0xFF4CC9F0).copy(alpha = 0.045f) else SaffronGold.copy(alpha = 0.065f)
     val topGlow = if (isDark) PersianTeal.copy(alpha = 0.18f) else RoyalGoldTop.copy(alpha = 0.14f)
 
@@ -140,42 +148,46 @@ fun PersianTileBackdrop(
             .fillMaxSize()
             .background(bgColor),
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(topGlow, Color.Transparent),
-                    startY = 0f,
-                    endY = size.height * 0.42f,
+        if (graphicsQuality != GraphicsQuality.LOW && !batterySaver) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(topGlow, Color.Transparent),
+                        startY = 0f,
+                        endY = size.height * 0.42f,
+                    )
                 )
-            )
-            val step = 112.dp.toPx()
-            val half = step * 0.34f
-            var y = step * 0.4f
-            var row = 0
-            while (y < size.height + step) {
-                var x = if (row % 2 == 0) 0f else step * 0.5f
-                while (x < size.width + step) {
-                    val diamond = Path().apply {
-                        moveTo(x, y - half)
-                        lineTo(x + half, y)
-                        lineTo(x, y + half)
-                        lineTo(x - half, y)
-                        close()
+                val step = if (graphicsQuality == GraphicsQuality.BALANCED) 168.dp.toPx() else 112.dp.toPx()
+                val half = step * 0.34f
+                var y = step * 0.4f
+                var row = 0
+                while (y < size.height + step) {
+                    var x = if (row % 2 == 0) 0f else step * 0.5f
+                    while (x < size.width + step) {
+                        val diamond = Path().apply {
+                            moveTo(x, y - half)
+                            lineTo(x + half, y)
+                            lineTo(x, y + half)
+                            lineTo(x - half, y)
+                            close()
+                        }
+                        drawPath(
+                            path = diamond,
+                            color = patternTint,
+                            style = Stroke(width = 1.1.dp.toPx()),
+                        )
+                        if (graphicsQuality == GraphicsQuality.HIGH) {
+                            drawCircle(
+                                color = patternTint,
+                                radius = 3.dp.toPx(),
+                                center = Offset(x, y),
+                            )
+                        }
+                        x += step
                     }
-                    drawPath(
-                        path = diamond,
-                        color = patternTint,
-                        style = Stroke(width = 1.1.dp.toPx()),
-                    )
-                    drawCircle(
-                        color = patternTint,
-                        radius = 3.dp.toPx(),
-                        center = Offset(x, y),
-                    )
-                    x += step
+                    y += step * 0.85f
+                    row++
                 }
-                y += step * 0.85f
-                row++
             }
         }
         content()
@@ -205,25 +217,30 @@ fun Game3DButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val animationLevel = LocalAnimationLevel.current
+    val batterySaver = LocalBatterySaverEnabled.current
+    val speedScale = LocalAppSpeedPreset.current.durationScale
+    val animationsDisabled = animationLevel == AnimationLevel.OFF || batterySaver
+
     val pressOffset by animateDpAsState(
         targetValue = if (pressed && enabled) lipHeight - 1.dp else 0.dp,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh),
+        animationSpec = if (animationsDisabled) tween(0) else tween((90 * speedScale).toInt().coerceAtLeast(30)),
         label = "btn_3d_offset",
     )
     val pressScale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        targetValue = if (pressed && enabled && !animationsDisabled) 0.97f else 1f,
+        animationSpec = if (animationsDisabled) tween(0) else tween((90 * speedScale).toInt().coerceAtLeast(30)),
         label = "btn_3d_scale",
     )
 
     val shimmerProgress = remember { Animatable(-0.35f) }
-    LaunchedEffect(shimmer, enabled) {
-        if (shimmer && enabled) {
+    LaunchedEffect(shimmer, enabled, animationsDisabled) {
+        if (shimmer && enabled && !animationsDisabled && animationLevel == AnimationLevel.FULL) {
             shimmerProgress.snapTo(-0.35f)
-            delay(280L)
+            delay((280L * speedScale).toLong())
             shimmerProgress.animateTo(
                 targetValue = 1.35f,
-                animationSpec = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = (1100 * speedScale).toInt().coerceAtLeast(300), easing = FastOutSlowInEasing),
             )
         } else {
             shimmerProgress.snapTo(-0.35f)
@@ -861,7 +878,9 @@ fun CircularCountdownRing(
         animationSpec = tween(300),
         label = "timer_ring_color",
     )
-    val pulseScaleState = if (isUrgent) {
+    val animationLevel = LocalAnimationLevel.current
+    val batterySaver = LocalBatterySaverEnabled.current
+    val pulseScaleState = if (isUrgent && animationLevel == AnimationLevel.FULL && !batterySaver) {
         val pulseTransition = rememberInfiniteTransition(label = "ring_pulse")
         pulseTransition.animateFloat(
             initialValue = 1f,
@@ -934,20 +953,29 @@ fun LetterRouletteBanner(
         if (gameVariant == GameVariant.ENGLISH) VariantTextHelper.persianToEnglishLetter(targetLetter) else null
     }
 
-    LaunchedEffect(roundNumber, targetLetter) {
-        isSpinning = true
-        val ticks = 9
-        for (i in 0 until ticks) {
-            displayedLetter = PERSIAN_ALPHABET[(i * 5 + roundNumber * 3) % PERSIAN_ALPHABET.size]
-            delay(55L + i * 10L)
+    val animationLevel = LocalAnimationLevel.current
+    val batterySaver = LocalBatterySaverEnabled.current
+    val speedScale = LocalAppSpeedPreset.current.durationScale
+    LaunchedEffect(roundNumber, targetLetter, animationLevel, batterySaver) {
+        if (animationLevel == AnimationLevel.OFF || batterySaver) {
+            displayedLetter = targetLetter
+            isSpinning = false
+            popScale.snapTo(1f)
+        } else {
+            isSpinning = true
+            val ticks = if (animationLevel == AnimationLevel.REDUCED) 4 else 8
+            for (i in 0 until ticks) {
+                displayedLetter = PERSIAN_ALPHABET[(i * 5 + roundNumber * 3) % PERSIAN_ALPHABET.size]
+                delay(((45L + i * 8L) * speedScale).toLong().coerceAtLeast(18L))
+            }
+            displayedLetter = targetLetter
+            isSpinning = false
+            popScale.snapTo(1.10f)
+            popScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+            )
         }
-        displayedLetter = targetLetter
-        isSpinning = false
-        popScale.snapTo(1.12f)
-        popScale.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        )
     }
 
     val lockedHeadline = when (gameVariant) {
@@ -1232,6 +1260,7 @@ fun DailyCoffeeEnergyBarCard(
 @Composable
 fun TiredEnergyDialog(
     energyState: EnergyState = EnergyState(currentEnergy = 0),
+    playerCoins: Int = 0,
     playerName: String = "",
     playerGender: PlayerGender = PlayerGender.UNSPECIFIED,
     onDrinkCoffee: () -> Unit = {},
@@ -1256,6 +1285,8 @@ fun TiredEnergyDialog(
     val isFull = safeEnergy >= maxEnergy
     val isExhausted = safeEnergy <= 0
     val isOrangeBoost = energyState.isOrangeBoosted
+    val coffeeCost = EconomyAndEnergyEngine.COFFEE_COST_COINS
+    val energyDrinkCost = EconomyAndEnergyEngine.ENERGY_DRINK_COST_COINS
 
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(energyState.nextRecoveryAtMs, safeEnergy, maxEnergy) {
@@ -1323,6 +1354,35 @@ fun TiredEnergyDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                if (!isFull) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = RoyalGoldTop.copy(alpha = 0.18f),
+                        border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.45f)),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MonetizationOn,
+                                contentDescription = null,
+                                tint = RoyalGoldLip,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = tr(
+                                    "سکه شما: ${formatNum(playerCoins)} سکه",
+                                    "Your Coins: ${formatNum(playerCoins)}",
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
                 when {
                     // Condition 1: Full (10/10) or Orange Boosted (11..15/10)
                     isFull -> {
@@ -1358,7 +1418,7 @@ fun TiredEnergyDialog(
                         }
                     }
 
-                    // Condition 2: Less than 10 (1..9) -> 2 buttons: قهوه خوردم (+1) & خروج
+                    // Condition 2: Less than 10 (1..9) -> 2 buttons: قهوه خوردم (+1, ۱۰ سکه) & خروج
                     !isExhausted -> {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
@@ -1402,9 +1462,9 @@ fun TiredEnergyDialog(
                                 }
                                 Text(
                                     text = trTone(
-                                        "زمان بازیابی افزایشی از ۱، ۳، ۵ تا ۱۹ دقیقه است. با «قهوه خوردم» فوراً ۱ انرژی اضافه می‌شود.",
-                                        "تایمر یواش‌یواش از ۱، ۳، ۵ تا ۱۹ دقیقه پر میشه؛ ولی یه قهوه بزنی همون لحظه +۱ میاد روش! ☕",
-                                        "Recovery scales 1, 3, 5... min up to 10 energy. Drinking Coffee adds +1 energy right away.",
+                                        "زمان بازیابی افزایشی از ۱، ۳، ۵ تا ۱۹ دقیقه است. خرید قهوه با ${formatNum(coffeeCost)} سکه فوراً +۱ انرژی اضافه می‌کند.",
+                                        "تایمر یواش‌یواش از ۱، ۳، ۵ تا ۱۹ دقیقه پر میشه؛ با ${formatNum(coffeeCost)} سکه یه قهوه بزن همون لحظه +۱ بیاد روش! ☕",
+                                        "Recovery scales 1, 3, 5... min up to 10 energy. Coffee costs ${formatNum(coffeeCost)} coins for +1 energy.",
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     textAlign = TextAlign.Center,
@@ -1436,7 +1496,11 @@ fun TiredEnergyDialog(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = trTone("قهوه خوردم (+۱ انرژی)", "قهوه رو زدم تو رگ! (+۱ انرژی) ☕", "I Drank Coffee (+1 Energy)"),
+                                    text = trTone(
+                                        "قهوه خوردم (+۱ انرژی • ${formatNum(coffeeCost)} سکه)",
+                                        "قهوه بزن (+۱ انرژی • ${formatNum(coffeeCost)} سکه) ☕",
+                                        "Buy Coffee (+1 • ${formatNum(coffeeCost)} Coins)",
+                                    ),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.ExtraBold,
                                 )
@@ -1466,7 +1530,7 @@ fun TiredEnergyDialog(
                         }
                     }
 
-                    // Condition 3: Exhausted (0/10) -> 3 buttons: انرژی زا خوردم (15), قهوه خوردم (+1), خروج
+                    // Condition 3: Exhausted (0/10) -> 3 buttons: انرژی زا خوردم (۱۵، ۱۰۰ سکه), قهوه خوردم (+۱، ۱۰ سکه), خروج
                     else -> {
                         Text(
                             text = PersianHumorAndPersonaEngine.energyExhaustedBody(persona, lang),
@@ -1531,7 +1595,11 @@ fun TiredEnergyDialog(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = trTone("انرژی زا خوردم (۱۵ انرژی)", "بمب انرژی‌زا زدم! (۱۵ انرژی) ⚡", "I Drank Energy Drink (15)"),
+                                    text = trTone(
+                                        "انرژی زا خوردم (۱۵ • ${formatNum(energyDrinkCost)} سکه)",
+                                        "بمب انرژی‌زا! (۱۵ • ${formatNum(energyDrinkCost)} سکه) ⚡",
+                                        "Energy Drink (15 • ${formatNum(energyDrinkCost)} Coins)",
+                                    ),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.ExtraBold,
                                 )
@@ -1556,7 +1624,11 @@ fun TiredEnergyDialog(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = trTone("قهوه خوردم (+۱ انرژی)", "یه شات اسپرسو زدم (+۱) ☕", "I Drank Coffee (+1)"),
+                                    text = trTone(
+                                        "قهوه خوردم (+۱ انرژی • ${formatNum(coffeeCost)} سکه)",
+                                        "اسپرسو بزن (+۱ • ${formatNum(coffeeCost)} سکه) ☕",
+                                        "Buy Coffee (+1 • ${formatNum(coffeeCost)} Coins)",
+                                    ),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.ExtraBold,
                                 )

@@ -3,8 +3,10 @@ package com.example.data
 import com.example.model.BotDifficulty
 import com.example.model.Category
 import com.example.model.CategoryEvaluation
+import com.example.model.EconomyAndEnergyEngine
 import com.example.model.GameVariant
 import com.example.model.PersianTextHelper
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 data class LiveAnswerCheck(
@@ -133,32 +135,63 @@ object RoundEvaluator {
         verdicts: Map<String, Boolean> = emptyMap(),
         localPlayerId: String = "local",
         categories: List<Category> = Category.entries,
+        preGeneratedBotAnswers: Map<Category, String> = emptyMap(),
+        smartnessLevel: Int? = null,
     ): List<CategoryEvaluation> {
-        val rawEvaluations = categories.map { category ->
+        val activeSlotIndices: Set<Int>? = if (difficulty == BotDifficulty.UNBEATABLE) {
+            categories.indices.toSet()
+        } else if (smartnessLevel != null) {
+            val fillRate = EconomyAndEnergyEngine.botFillRate(difficulty, smartnessLevel)
+            val fillCount = (categories.size * fillRate).roundToInt().coerceIn(0, categories.size)
+            categories.indices.shuffled().take(fillCount).toSet()
+        } else {
+            null
+        }
+        val effectivePickDifficulty = if (activeSlotIndices != null) BotDifficulty.UNBEATABLE else difficulty
+
+        val rawEvaluations = categories.mapIndexed { index, category ->
             val rawPlayer = playerAnswers[category].orEmpty().trim()
-            val botRawAndConverted: Pair<String, String?> = when (gameVariant) {
-                GameVariant.HYBRID -> {
-                    val letters = listOfNotNull(targetLetter, secondaryTargetLetter).distinct()
-                    val chosenLetter = if (letters.size > 1 && Random.nextBoolean()) letters[1] else letters.first()
-                    WordBank.pickBotAnswer(chosenLetter, category, difficulty) to null
+            val slotAllowed = activeSlotIndices == null || index in activeSlotIndices
+            val onlineWord = preGeneratedBotAnswers[category]?.trim().orEmpty()
+
+            val botRawAndConverted: Pair<String, String?> = if (!slotAllowed) {
+                "" to null
+            } else if (difficulty == BotDifficulty.UNBEATABLE) {
+                // Strictly online AI — never fall back to local WordBank
+                if (onlineWord.isBlank()) {
+                    "" to null
+                } else {
+                    when (gameVariant) {
+                        GameVariant.REVERSE -> onlineWord.reversed() to onlineWord
+                        GameVariant.FINGLISH -> onlineWord to VariantTextHelper.persianToFinglish(onlineWord)
+                        else -> onlineWord to null
+                    }
                 }
-                GameVariant.CHALLENGER -> {
-                    WordBank.pickBotAnswerContainingAll(targetLetter, secondaryTargetLetter, category, difficulty) to null
-                }
-                GameVariant.REVERSE -> {
-                    val forward = WordBank.pickBotAnswer(targetLetter, category, difficulty)
-                    if (forward.isBlank()) "" to null else forward.reversed() to forward
-                }
-                GameVariant.FINGLISH -> {
-                    val persian = WordBank.pickBotAnswer(targetLetter, category, difficulty)
-                    if (persian.isBlank()) "" to null else persian to VariantTextHelper.persianToFinglish(persian)
-                }
-                GameVariant.ENGLISH -> {
-                    val enLetter = VariantTextHelper.persianToEnglishLetter(targetLetter)
-                    EnglishWordBank.pickBotAnswer(enLetter, category, difficulty) to null
-                }
-                GameVariant.CLASSIC, GameVariant.TURBO -> {
-                    WordBank.pickBotAnswer(targetLetter, category, difficulty) to null
+            } else {
+                when (gameVariant) {
+                    GameVariant.HYBRID -> {
+                        val letters = listOfNotNull(targetLetter, secondaryTargetLetter).distinct()
+                        val chosenLetter = if (letters.size > 1 && Random.nextBoolean()) letters[1] else letters.first()
+                        WordBank.pickBotAnswer(chosenLetter, category, effectivePickDifficulty) to null
+                    }
+                    GameVariant.CHALLENGER -> {
+                        WordBank.pickBotAnswerContainingAll(targetLetter, secondaryTargetLetter, category, effectivePickDifficulty) to null
+                    }
+                    GameVariant.REVERSE -> {
+                        val forward = WordBank.pickBotAnswer(targetLetter, category, effectivePickDifficulty)
+                        if (forward.isBlank()) "" to null else forward.reversed() to forward
+                    }
+                    GameVariant.FINGLISH -> {
+                        val persian = WordBank.pickBotAnswer(targetLetter, category, effectivePickDifficulty)
+                        if (persian.isBlank()) "" to null else persian to VariantTextHelper.persianToFinglish(persian)
+                    }
+                    GameVariant.ENGLISH -> {
+                        val enLetter = VariantTextHelper.persianToEnglishLetter(targetLetter)
+                        EnglishWordBank.pickBotAnswer(enLetter, category, effectivePickDifficulty) to null
+                    }
+                    GameVariant.CLASSIC, GameVariant.TURBO -> {
+                        WordBank.pickBotAnswer(targetLetter, category, effectivePickDifficulty) to null
+                    }
                 }
             }
             evaluateCategory(

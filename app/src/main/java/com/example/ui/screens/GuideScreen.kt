@@ -48,8 +48,11 @@ import androidx.compose.material.icons.rounded.Spellcheck
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -110,7 +113,7 @@ private enum class GuideSection(
 ) {
     HOW_TO_PLAY("روش بازی", "How to Play", Icons.Rounded.PlayCircle),
     SCORING_AND_REFEREE("امتیاز و داوری", "Scoring & Referee", Icons.Rounded.Gavel),
-    GAME_VARIANTS("۶ حالت بازی", "6 Game Variants", Icons.Rounded.Bolt),
+    GAME_VARIANTS("۷ حالت بازی", "7 Game Variants", Icons.Rounded.Bolt),
     CONVERTERS("مبدل کلمات", "Word Converters", Icons.Rounded.SwapHoriz),
 }
 
@@ -120,6 +123,9 @@ fun GuideScreen(
     geminiGuideState: GeminiTextAssistUiState = GeminiTextAssistUiState.Idle,
     onAskGeminiGuide: (String) -> Unit = {},
     onClearGeminiGuide: () -> Unit = {},
+    guideTranslateState: GeminiTextAssistUiState = GeminiTextAssistUiState.Idle,
+    onTranslateBilingualWithAi: (String, Boolean) -> Unit = { _, _ -> },
+    onClearGuideTranslate: () -> Unit = {},
     ttsController: AiTtsController? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -164,7 +170,7 @@ fun GuideScreen(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = tr("بخش‌بندی‌شده: آموزش، امتیازدهی، ۶ مود بازی و مبدل کلمات", "Sectioned: Rules, Scoring, 6 Modes & Word Converters"),
+                        text = tr("بخش‌بندی‌شده: آموزش، امتیازدهی، ۷ مود بازی و مبدل کلمات", "Sectioned: Rules, Scoring, 7 Modes & Word Converters"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -221,7 +227,12 @@ fun GuideScreen(
                         GuideSection.HOW_TO_PLAY -> HowToPlaySection(lang)
                         GuideSection.SCORING_AND_REFEREE -> ScoringAndRefereeSection()
                         GuideSection.GAME_VARIANTS -> GameVariantsSection(lang)
-                        GuideSection.CONVERTERS -> ConvertersSection(onShowMessage = onShowMessage)
+                        GuideSection.CONVERTERS -> ConvertersSection(
+                            onShowMessage = onShowMessage,
+                            guideTranslateState = guideTranslateState,
+                            onTranslateBilingualWithAi = onTranslateBilingualWithAi,
+                            onClearGuideTranslate = onClearGuideTranslate,
+                        )
                     }
                     val aiBrand = currentAiBrand()
                     GeminiTextAssistCard(
@@ -256,19 +267,19 @@ fun GuideScreen(
 private fun HowToPlaySection(lang: com.example.model.AppLanguage) {
     GuideStepCard(
         stepNumber = 1,
-        title = tr("انتخاب میدان رقابت و داور پیش از بازی", "Choose Arena Mode & Referee Before Start"),
+        title = tr("انتخاب میدان رقابت، درجه حریف و داور", "Choose Arena Mode, Bot Skill & Referee"),
         description = tr(
-            "در صفحه اصلی بین «هوش مصنوعی» (تک‌نفره)، «شبکه محلی» (تا ۱۲ بازیکن با وای‌فای یا بلوتوث) و «آنلاین ابری» (تا ۱۲ بازیکن با کد ۶ رقمی اتاق و حساب گوگل) یکی را انتخاب کنید و پیش از شروع مشخص کنید چه کسی داور باشد.",
-            "Pick Solo AI, Local Network (up to 12 players on Wi-Fi/Bluetooth), or Cloud Online (up to 12 players via Google & 6-char room code), and select the Referee before starting.",
+            "در صفحه اصلی بین «هوش مصنوعی» (با ۴ سطح تا شکست‌ناپذیر آنلاین Gemini/ChatGPT و تنظیم هوش و سرعت حریف ۱ تا ۱۰)، «شبکه محلی» (تا ۱۲ بازیکن) و «آنلاین ابری» یکی را انتخاب کنید و داور را مشخص نمایید.",
+            "Pick Solo AI (4 tiers up to Unbeatable Online with Smartness/Speed 1-10 sliders), 12-player LAN, or Cloud Online, and choose the Referee.",
         ),
         icon = Icons.Rounded.Settings,
     )
     GuideStepCard(
         stepNumber = 2,
-        title = tr("گردونه حروف و نمایش حرف هدف", "Spinning Letter Wheel & Target Letter"),
+        title = tr("گردونه حروف و سیستم انرژی قهوه", "Letter Wheel & Coffee Energy"),
         description = tr(
-            "با زدن دکمه شروع، گردونه حرف می‌چرخد و حرف (یا دو حرف در حالت هیبرید) قفل می‌شود. زمان انتخابی شما از ۶۰ ثانیه تا بدون زمان شمارش معکوس را آغاز می‌کند.",
-            "Tap Start to spin the letter wheel and lock in the round letter (or two letters in Hybrid). Your chosen timer counts down.",
+            "با زدن شروع، گردونه حرف می‌چرخد و تایمر آغاز می‌شود. هر رقابت ۱ انرژی مصرف می‌کند (قهوه با ۱۰ سکه = +۱ انرژی، انرژی‌زا با ۱۰۰ سکه = +۱۵ انرژی نارنجی).",
+            "Spin the wheel to lock your round letter. Each match costs 1 energy (Coffee for 10 coins = +1 energy; Energy Drink for 100 coins = +15 orange boost).",
         ),
         icon = Icons.Rounded.PlayCircle,
     )
@@ -285,8 +296,8 @@ private fun HowToPlaySection(lang: com.example.model.AppLanguage) {
         stepNumber = 4,
         title = tr("زدن «استپ!» برای همه بازیکنان", "Press STOP! to Lock the Round for All"),
         description = tr(
-            "وقتی بخش‌ها را کامل کردید، دکمه قرمز «استپ! تمام کردم» را بزنید. در بازی گروهی شبکه محلی و آنلاین، زدن استپ بلافاصله دور را برای همه بازیکنان متوقف و پاسخ‌ها را جمع‌آوری می‌کند.",
-            "Tap STOP! Done when finished. In LAN & Online matches, pressing STOP immediately ends the round for everyone and collects all answers.",
+            "وقتی بخش‌ها را کامل کردید، دکمه قرمز «استپ! تمام کردم» را بزنید. در بازی گروهی یا حالت شکست‌ناپذیر حریف طبق سرعت خود می‌تواند استپ را بزند.",
+            "Tap STOP! Done when finished. In multiplayer or AI matches, rivals can also stop the round based on their speed.",
         ),
         icon = Icons.Rounded.StopCircle,
     )
@@ -546,8 +557,12 @@ private fun GameVariantsSection(lang: com.example.model.AppLanguage) {
 @Composable
 private fun ConvertersSection(
     onShowMessage: (String) -> Unit,
+    guideTranslateState: GeminiTextAssistUiState = GeminiTextAssistUiState.Idle,
+    onTranslateBilingualWithAi: (String, Boolean) -> Unit = { _, _ -> },
+    onClearGuideTranslate: () -> Unit = {},
 ) {
     val clipboard = LocalClipboardManager.current
+    val aiBrand = currentAiBrand()
 
     // 1. Persian <-> Reverse Converter
     var reverseToPersianMode by rememberSaveable { mutableStateOf(false) } // false = Persian -> Reverse, true = Reverse -> Persian
@@ -831,6 +846,236 @@ private fun ConvertersSection(
                         ) {
                             Icon(Icons.Rounded.ContentCopy, contentDescription = tr("کپی", "Copy"), tint = PersianTeal)
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    // 3. Persian <-> English Bilingual Dictionary + AI Fallback Converter
+    var bilingualToEnglish by rememberSaveable { mutableStateOf(true) } // true = Persian -> English, false = English -> Persian
+    var bilingualInput by rememberSaveable { mutableStateOf("سیب") }
+    val localBilingualHit = remember(bilingualInput, bilingualToEnglish) {
+        VariantTextHelper.translateLocalBilingual(bilingualInput, toEnglish = bilingualToEnglish)
+    }
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.3.dp, RoyalGold.copy(alpha = 0.65f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("guide_bilingual_converter_card"),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Rounded.Language, contentDescription = null, tint = RoyalGold)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = tr("مبدل دوزبانه فارسی ⇄ انگلیسی", "Persian ⇄ English Dictionary & AI"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = tr(
+                            "جستجو در فرهنگ واژگان محلی برنامه + ترجمه هوشمند با $aiBrand در صورت نبودن",
+                            "Instant local dictionary lookup + $aiBrand AI fallback when not found",
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = bilingualToEnglish,
+                    onClick = {
+                        bilingualToEnglish = true
+                        onClearGuideTranslate()
+                        if (bilingualInput.all { it in 'a'..'z' || it in 'A'..'Z' || it == ' ' }) {
+                            bilingualInput = "سیب"
+                        }
+                    },
+                    label = { Text(tr("فارسی ← انگلیسی", "Persian → English")) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = RoyalGold.copy(alpha = 0.2f),
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("bilingual_mode_fa_to_en"),
+                )
+                FilterChip(
+                    selected = !bilingualToEnglish,
+                    onClick = {
+                        bilingualToEnglish = false
+                        onClearGuideTranslate()
+                        if (bilingualInput.any { it in '\u0600'..'\u06FF' }) {
+                            bilingualInput = "Apple"
+                        }
+                    },
+                    label = { Text(tr("انگلیسی ← فارسی", "English → Persian")) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = RoyalGold.copy(alpha = 0.2f),
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("bilingual_mode_en_to_fa"),
+                )
+            }
+
+            OutlinedTextField(
+                value = bilingualInput,
+                onValueChange = {
+                    bilingualInput = it
+                    if (guideTranslateState !is GeminiTextAssistUiState.Idle) {
+                        onClearGuideTranslate()
+                    }
+                },
+                label = {
+                    Text(
+                        if (bilingualToEnglish) tr("کلمه فارسی را بنویسید", "Enter Persian word")
+                        else tr("کلمه انگلیسی را بنویسید", "Enter English word")
+                    )
+                },
+                trailingIcon = {
+                    if (bilingualInput.isNotEmpty()) {
+                        IconButton(onClick = {
+                            bilingualInput = ""
+                            onClearGuideTranslate()
+                        }) {
+                            Icon(Icons.Rounded.Clear, contentDescription = tr("پاک کردن", "Clear"))
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("bilingual_converter_input"),
+            )
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val samples = if (bilingualToEnglish) {
+                    listOf("سیب", "شیر", "شیراز", "ایران")
+                } else {
+                    listOf("Apple", "Lion", "Tehran", "Rose")
+                }
+                samples.forEach { sample ->
+                    OutlinedButton(
+                        onClick = {
+                            bilingualInput = sample
+                            onClearGuideTranslate()
+                        },
+                        shape = RoundedCornerShape(999.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.height(32.dp),
+                    ) {
+                        Text(sample, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+
+            val aiBusy = guideTranslateState is GeminiTextAssistUiState.Loading ||
+                guideTranslateState is GeminiTextAssistUiState.Streaming
+            val aiResultText = when (guideTranslateState) {
+                is GeminiTextAssistUiState.Success -> guideTranslateState.text
+                is GeminiTextAssistUiState.Streaming -> guideTranslateState.text
+                else -> null
+            }
+
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = RoyalGold.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.42f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (localBilingualHit != null) {
+                                    tr("معنی در دیتابیس محلی:", "Local Dictionary Match:")
+                                } else if (aiResultText != null) {
+                                    tr("ترجمه هوش مصنوعی $aiBrand:", "$aiBrand AI Translation:")
+                                } else {
+                                    tr("در دیتابیس محلی یافت نشد", "Not in local dictionary")
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = LapisBlue,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = localBilingualHit ?: aiResultText ?: if (bilingualInput.isBlank()) "—" else tr(
+                                    "برای ترجمه دقیق دکمه هوش مصنوعی زیر را بزنید",
+                                    "Tap AI Translate below for instant lookup",
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.testTag("bilingual_converter_output"),
+                            )
+                        }
+                        val copyCandidate = localBilingualHit ?: aiResultText
+                        if (!copyCandidate.isNullOrBlank()) {
+                            val copiedMsg = tr("«$copyCandidate» کپی شد", "Copied «$copyCandidate»")
+                            IconButton(
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(copyCandidate))
+                                    onShowMessage(copiedMsg)
+                                },
+                            ) {
+                                Icon(Icons.Rounded.ContentCopy, contentDescription = tr("کپی", "Copy"), tint = LapisBlue)
+                            }
+                        }
+                    }
+
+                    if (guideTranslateState is GeminiTextAssistUiState.Error) {
+                        Text(
+                            text = guideTranslateState.message,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ScoreZeroRed,
+                        )
+                    }
+
+                    Button(
+                        onClick = { onTranslateBilingualWithAi(bilingualInput, bilingualToEnglish) },
+                        enabled = bilingualInput.isNotBlank() && !aiBusy,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = LapisBlue),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("bilingual_ai_translate_button"),
+                    ) {
+                        if (aiBusy) {
+                            CircularProgressIndicator(strokeWidth = 2.dp, color = Color.White, modifier = Modifier.size(16.dp))
+                        } else {
+                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(17.dp))
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = tr("ترجمه با هوش مصنوعی ($aiBrand)", "Translate with AI ($aiBrand)"),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
             }

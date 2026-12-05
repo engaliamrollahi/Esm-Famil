@@ -46,6 +46,8 @@ import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -57,6 +59,7 @@ import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MonetizationOn
@@ -65,7 +68,6 @@ import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.RateReview
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SmartToy
@@ -76,6 +78,9 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -83,14 +88,18 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -132,7 +141,6 @@ import com.example.model.AppLanguage
 import com.example.model.ReleaseHistoryCatalog
 import com.example.ui.components.AiReadAloudButton
 import com.example.ui.components.AutoReadAloudEffect
-import com.example.ui.components.Game3DButton
 import com.example.ui.components.Game3DSurfaceCard
 import com.example.ui.components.SectionCrownHeader
 import com.example.ui.components.bouncyPressScale
@@ -141,6 +149,7 @@ import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatDigits
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.tr
+import com.example.ui.theme.CarvedWoodInk
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.LapisBlue
 import com.example.ui.theme.PersianTeal
@@ -150,13 +159,20 @@ import com.example.ui.theme.RoyalGoldLip
 import com.example.ui.theme.RoyalGoldTop
 import com.example.ui.theme.RoyalNavy
 import com.example.ui.theme.SaffronGold
+import com.example.ui.theme.ScoreTenGreen
 import com.example.ui.theme.ScoreZeroRed
 import com.example.ui.theme.TerracottaRose
+import com.example.viewmodel.GitHubReleaseCheckState
+import kotlinx.coroutines.delay
 
 private const val DEVELOPER_TELEGRAM_ID = "@EngAliAmr"
 private const val DEVELOPER_TELEGRAM_URL = "https://t.me/EngAliAmr"
+private const val DEVELOPER_WEBSITE_DISPLAY = "engaliamrollahi.github.io"
+private const val DEVELOPER_WEBSITE_URL = "https://engaliamrollahi.github.io"
 private const val DEVELOPER_GITHUB_DISPLAY = "github.com/EngAliAmr"
 private const val DEVELOPER_GITHUB_URL = "https://github.com/EngAliAmr"
+private const val GITHUB_RELEASES_URL = "https://github.com/engaliamrollahi/Esm-Famil/releases"
+private const val ZARINPAL_SUPPORT_URL = "https://zarinp.al/engaliamrollahi"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -173,6 +189,9 @@ fun AboutScreen(
     onClearChangelogAi: () -> Unit = {},
     onSummarizePrivacyWithGemini: () -> Unit = {},
     onClearPrivacyAi: () -> Unit = {},
+    onRewardSupportAd: () -> Unit = {},
+    gitHubReleaseCheckState: GitHubReleaseCheckState = GitHubReleaseCheckState.Idle,
+    onCheckGitHubRelease: () -> Unit = {},
     ttsController: AiTtsController? = null,
 ) {
     val scrollState = rememberScrollState()
@@ -189,6 +208,8 @@ fun AboutScreen(
     var permissionsExpanded by rememberSaveable { mutableStateOf(false) }
     var newestFirst by rememberSaveable { mutableStateOf(true) }
 
+    var showSupportPromoDialog by remember { mutableStateOf(false) }
+
     val allChangelog = ReleaseHistoryCatalog.entries
     val orderedChangelog = remember(newestFirst) {
         if (newestFirst) allChangelog.asReversed() else allChangelog
@@ -199,6 +220,12 @@ fun AboutScreen(
     }
     val googlePlayReviewWebUrl = remember {
         "https://play.google.com/store/apps/details?id=${BuildConfig.APPLICATION_ID}&showAllReviews=true"
+    }
+    val cafeBazaarWebUrl = remember {
+        "https://cafebazaar.ir/app/${BuildConfig.APPLICATION_ID}"
+    }
+    val cafeBazaarMarketUri = remember {
+        "bazaar://details?id=${BuildConfig.APPLICATION_ID}"
     }
 
     fun openExternalLink(url: String, fallbackMarketUri: String? = null) {
@@ -495,6 +522,19 @@ fun AboutScreen(
                                 )
                             },
                         )
+
+                        // Developer Portfolio Website Banner below Telegram
+                        DeveloperWebsiteBanner(
+                            displayUrl = DEVELOPER_WEBSITE_DISPLAY,
+                            onOpenWebsite = { openExternalLink(DEVELOPER_WEBSITE_URL) },
+                            onCopyWebsite = {
+                                copyWithNotice(
+                                    textToCopy = DEVELOPER_WEBSITE_URL,
+                                    successFa = "آدرس وب‌سایت کپی شد.",
+                                    successEn = "Website URL copied.",
+                                )
+                            },
+                        )
                     }
 
                     HorizontalDivider(
@@ -503,25 +543,89 @@ fun AboutScreen(
                             .offset(y = (-24).dp)
                             .padding(horizontal = 20.dp),
                     )
-                    Row(
+                    // Support Developer Section: Gold Zarinpal + Creator Promo Showcase
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .offset(y = (-12).dp)
-                            .padding(horizontal = 16.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
+                            .padding(horizontal = 16.dp),
                     ) {
-                        AboutMetricItem(
-                            value = formatNum(20),
-                            label = tr("بخش متنوع", "Categories"),
+                        Text(
+                            text = tr("حمایت مالی از توسعه‌دهنده", "Support Developer"),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
-                        AboutMetricItem(
-                            value = formatNum(7),
-                            label = tr("سبک بازی", "Variants"),
-                        )
-                        AboutMetricItem(
-                            value = formatNum(3),
-                            label = tr("میدان رقابت", "Arena Modes"),
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Surface(
+                                onClick = {
+                                    openExternalLink(ZARINPAL_SUPPORT_URL)
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color.Transparent,
+                                border = BorderStroke(1.3.dp, RoyalGoldLip),
+                                shadowElevation = 3.dp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("about_support_zarinpal_button"),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                    modifier = Modifier
+                                        .background(
+                                            Brush.linearGradient(
+                                                colors = listOf(RoyalGoldTop, RoyalGold),
+                                            )
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CardGiftcard,
+                                        contentDescription = null,
+                                        tint = CarvedWoodInk,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = tr("زرین‌پال", "Zarinpal"),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = CarvedWoodInk,
+                                    )
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = { showSupportPromoDialog = true },
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.3.dp, PersianTeal),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("about_support_watch_ad_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Campaign,
+                                    contentDescription = null,
+                                    tint = PersianTeal,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = tr("دیدن تبلیغ", "Watch Promo"),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = PersianTeal,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -608,10 +712,10 @@ fun AboutScreen(
                     AboutFeatureRow(
                         icon = Icons.Rounded.SmartToy,
                         accent = EmeraldPlay,
-                        title = tr("۳. رقابت با ربات، شبکه محلی ۱۲ نفره و آنلاین ابری", "3. AI Duel, 12-Player LAN & Cloud Online"),
+                        title = tr("۳. رقابت ۴ سطحه (تا شکست‌ناپذیر آنلاین) + شبکه ۱۲ نفره", "3. 4-Tier AI (Incl. Unbeatable Online) & 12-Player LAN"),
                         subtitle = tr(
-                            "ربات هوشمند ۳ سطحه، شبکه محلی وای‌فای و بلوتوث تا ۱۲ بازیکن و اتاق‌های آنلاین ۶ رقمی با انتخاب داور.",
-                            "Challenge 3-tier AI, host up to 12 players over Wi-Fi/Bluetooth LAN, or join Cloud Online rooms with referee selection.",
+                            "ربات هوشمند ۴ سطحه تا مود شکست‌ناپذیر آنلاین Gemini/ChatGPT با تنظیم سرعت و هوش، شبکه محلی وای‌فای و بلوتوث و آنلاین ابری.",
+                            "4-tier AI up to Online Unbeatable Gemini/ChatGPT with Smartness & Speed sliders, plus 12-player Wi-Fi/BT LAN and Cloud rooms.",
                         ),
                     )
                     AboutFeatureRow(
@@ -635,10 +739,10 @@ fun AboutScreen(
                     AboutFeatureRow(
                         icon = Icons.Rounded.Psychology,
                         accent = LapisBlue,
-                        title = tr("۶. دستیار راهنما و استودیو شخصی‌سازی Gemini و ChatGPT", "6. Guide Q&A & Multi-Provider AI Studio"),
+                        title = tr("۶. دستیار راهنما، مبدل دوزبانه و استودیو AI", "6. Guide Q&A, Bilingual Converter & AI Studio"),
                         subtitle = tr(
-                            "انتخاب بین Gemini و ChatGPT با مدل دلخواه در تنظیمات، پرسش‌وپاسخ در راهنما و مشاور تنظیمات.",
-                            "Switch between Google Gemini and OpenAI ChatGPT models in Settings with Guide Q&A & Settings Advisor.",
+                            "انتخاب بین Gemini و ChatGPT با مدل و لحن دلخواه، مبدل فارسی ⇄ انگلیسی با پشتیبان هوش مصنوعی و مشاور تنظیمات.",
+                            "Switch between Gemini and ChatGPT models & tones in Settings with Guide Q&A and AI-assisted Persian⇄English converter.",
                         ),
                     )
                     AboutFeatureRow(
@@ -673,8 +777,8 @@ fun AboutScreen(
                         accent = Color(0xFFF57C00),
                         title = tr("۱۰. سیستم انرژی قهوه با بازیابی افزایشی", "10. Progressive Coffee Energy & 15-Boost"),
                         subtitle = tr(
-                            "تایمر بازیابی افزایشی (۱، ۳، ۵... دقیقه تا ۱۰)، گزینه قهوه خوردم (+۱ انرژی) و نوشابه انرژی‌زا با ۱۵ انرژی و نوار نارنجی تا رسیدن به ۱۰.",
-                            "Progressive recovery timer (1, 3, 5... min up to 10), Coffee (+1 energy) and Energy Drink (15 energy with orange bar until reaching 10).",
+                            "تایمر بازیابی افزایشی (۱، ۳، ۵... دقیقه تا ۱۰)، قهوه خوردم (+۱ انرژی با ۱۰ سکه) و انرژی‌زا (+۱۵ انرژی نارنجی با ۱۰۰ سکه).",
+                            "Progressive recovery timer (1, 3, 5... min up to 10), Coffee (+1 energy, 10 coins) and Energy Drink (15 energy orange bar, 100 coins).",
                         ),
                     )
                     AboutFeatureRow(
@@ -691,8 +795,8 @@ fun AboutScreen(
                         accent = LapisBlue,
                         title = tr("۱۲. آواتارهای سه‌بعدی، قهرمانان بازی و ورود گوگل", "12. 3D Portraits, Game Heroes & Google Auth"),
                         subtitle = tr(
-                            "ورود خودکار با گوگل، آپلود عکس گالری در لابی آنلاین و شبکه، چهره‌های سه‌بعدی و ۱۲ کاراکتر بازی‌های معروف.",
-                            "Google Sign-In, custom gallery photos, stylish 3D male/female portraits & 12 iconic game hero avatars.",
+                            "ورود با نام کاربری (+۹۸ پیامک/ایمیل تایید دومرحله‌ای) و گوگل، عکس گالری و کاراکترهای باکیفیت بازی‌ها.",
+                            "Username + 2FA OTP & Google Sign-In, gallery photos, 3D portraits & crisp categorized game heroes.",
                         ),
                     )
                     AboutFeatureRow(
@@ -707,10 +811,10 @@ fun AboutScreen(
                     AboutFeatureRow(
                         icon = Icons.Rounded.Tune,
                         accent = SaffronGold,
-                        title = tr("۱۴. استودیو تنظیمات، فونت دلخواه و ۶ پالت رنگی", "14. Studio Personalization & Custom Fonts"),
+                        title = tr("۱۴. ۱۱ پالت رنگی + رنگ دلخواه، سرعت، گرافیک و باتری", "14. 11 Palettes + Custom Colors, Speed & Battery Saver"),
                         subtitle = tr(
-                            "۶ تم رنگی، فرم گوشه کارت‌ها، ۶ فونت فارسی/انگلیسی + وارد کردن فونت TTF/OTF از گوشی و مقیاس اندازه متن.",
-                            "6 color palettes, card corner styles, 6 bundled fonts + custom TTF/OTF file import & adjustable text scaling.",
+                            "۱۱ تم رنگی، انتخاب‌گر زنده رنگ اصلی و ثانویه، تنظیم سطح انیمیشن، سرعت، کیفیت گرافیک و ذخیره انرژی باتری.",
+                            "11 palettes + live custom color picker, speed presets, animation & graphics quality tiers and Smart Battery Saver.",
                         ),
                     )
                     AboutFeatureRow(
@@ -1050,87 +1154,10 @@ fun AboutScreen(
                 }
             }
 
-            // Rate & Review on Google Play Section
+            // Bottom Section: Official App Links (Google Play, Cafe Bazaar & GitHub) with Star Rating + Update Check
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionCrownHeader(
-                    title = tr("ثبت امتیاز و نظر در گوگل‌پلی", "Rate & Review on Google Play"),
-                    icon = Icons.Rounded.RateReview,
-                    accentColor = Color(0xFF1A9E5B),
-                )
-                Game3DSurfaceCard(
-                    borderColor = Color(0xFF1A9E5B).copy(alpha = 0.6f),
-                    lipColor = Color(0xFF1A9E5B).copy(alpha = 0.25f),
-                    modifier = Modifier.testTag("about_rate_review_card"),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        GooglePlayLogoBadge(size = 48.dp)
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                text = tr("از بازی اسم فامیل لذت می‌برید؟", "Enjoying Esm Famil?"),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                            Text(
-                                text = tr(
-                                    "با ثبت ۵ ستاره و نوشتن نظر خود در گوگل‌پلی از به‌روزرسانی‌های بعدی حمایت کنید.",
-                                    "Tap below to open Google Play directly and leave your rating and review.",
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 2.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        repeat(5) { starIdx ->
-                            IconButton(
-                                onClick = { openGooglePlayReview() },
-                                modifier = Modifier.minimumInteractiveComponentSize(),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Star,
-                                    contentDescription = tr(
-                                        "ثبت ${formatNum(starIdx + 1)} ستاره در گوگل‌پلی",
-                                        "Rate ${starIdx + 1} stars on Google Play",
-                                    ),
-                                    tint = RoyalGoldTop,
-                                    modifier = Modifier.size(30.dp),
-                                )
-                            }
-                        }
-                    }
-
-                    Game3DButton(
-                        text = tr("ثبت نظر و امتیاز در گوگل‌پلی", "Rate & Write Review on Google Play"),
-                        onClick = { openGooglePlayReview() },
-                        icon = Icons.Rounded.RateReview,
-                        topColor = Color(0xFF22B56B),
-                        bottomColor = Color(0xFF158A4E),
-                        lipColor = Color(0xFF0E6136),
-                        shimmer = true,
-                        testTagName = "about_rate_review_button",
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-
-            // Bottom Section: Official App Links (Google Play & GitHub) with Custom Vector Brand Logos
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionCrownHeader(
-                    title = tr("لینک‌های رسمی و ارتباط با ما", "Official Links & Community"),
+                    title = tr("لینک‌های رسمی، امتیاز و بروزرسانی", "Official Links, Ratings & Updates"),
                     icon = Icons.Rounded.Public,
                     accentColor = RoyalGold,
                 )
@@ -1141,8 +1168,8 @@ fun AboutScreen(
                 ) {
                     Text(
                         text = tr(
-                            "برای دریافت آخرین نسخه‌ها، ثبت امتیاز و دنبال کردن سورس و پروژه‌های توسعه‌دهنده از پیوندهای زیر استفاده کنید:",
-                            "Rate the app on Google Play or explore the developer's projects on GitHub:",
+                            "برای دریافت آخرین نسخه، ثبت امتیاز ستاره‌ای و بررسی آپدیت از پیوندهای رسمی زیر استفاده کنید:",
+                            "Use the official channels below to rate the app, check updates, or view source:",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1154,6 +1181,8 @@ fun AboutScreen(
                         accentColor = Color(0xFF1A9E5B),
                         testTagName = "about_google_play_link",
                         copyTestTag = "about_google_play_copy",
+                        starTestTag = "about_google_play_star",
+                        updateTestTag = "about_google_play_update",
                         logoContent = { GooglePlayLogoBadge(size = 44.dp) },
                         onOpen = {
                             openExternalLink(
@@ -1168,14 +1197,60 @@ fun AboutScreen(
                                 successEn = "Google Play link copied.",
                             )
                         },
+                        onStar = { openGooglePlayReview() },
+                        onUpdate = {
+                            openExternalLink(
+                                url = googlePlayUrl,
+                                fallbackMarketUri = "market://details?id=${BuildConfig.APPLICATION_ID}",
+                            )
+                        },
                     )
 
                     OfficialLinkRow(
-                        title = tr("گیت‌هاب توسعه‌دهنده", "Developer on GitHub"),
+                        title = tr("صفحه برنامه در کافه بازار", "Esm Famil on Cafe Bazaar"),
+                        subtitle = "cafebazaar.ir/app/${BuildConfig.APPLICATION_ID}",
+                        accentColor = Color(0xFF2CB34A),
+                        testTagName = "about_bazaar_link",
+                        copyTestTag = "about_bazaar_copy",
+                        starTestTag = "about_bazaar_star",
+                        updateTestTag = "about_bazaar_update",
+                        logoContent = { BazaarLogoBadge(size = 44.dp) },
+                        onOpen = {
+                            openExternalLink(
+                                url = cafeBazaarWebUrl,
+                                fallbackMarketUri = cafeBazaarMarketUri,
+                            )
+                        },
+                        onCopy = {
+                            copyWithNotice(
+                                textToCopy = cafeBazaarWebUrl,
+                                successFa = "لینک کافه بازار کپی شد.",
+                                successEn = "Cafe Bazaar link copied.",
+                            )
+                        },
+                        onStar = {
+                            openExternalLink(
+                                url = cafeBazaarWebUrl,
+                                fallbackMarketUri = cafeBazaarMarketUri,
+                            )
+                        },
+                        onUpdate = {
+                            openExternalLink(
+                                url = cafeBazaarWebUrl,
+                                fallbackMarketUri = cafeBazaarMarketUri,
+                            )
+                        },
+                    )
+
+                    OfficialLinkRow(
+                        title = tr("گیت‌هاب توسعه‌دهنده و بروزرسانی", "Developer GitHub & Releases"),
                         subtitle = DEVELOPER_GITHUB_DISPLAY,
                         accentColor = Color(0xFF24292F),
                         testTagName = "about_github_link",
                         copyTestTag = "about_github_copy",
+                        starTestTag = "about_github_star",
+                        updateTestTag = "about_github_update",
+                        isUpdateBusy = gitHubReleaseCheckState is GitHubReleaseCheckState.Checking,
                         logoContent = { GitHubLogoBadge(size = 44.dp) },
                         onOpen = { openExternalLink(DEVELOPER_GITHUB_URL) },
                         onCopy = {
@@ -1185,7 +1260,106 @@ fun AboutScreen(
                                 successEn = "GitHub link copied.",
                             )
                         },
+                        onStar = { openExternalLink(DEVELOPER_GITHUB_URL) },
+                        onUpdate = { onCheckGitHubRelease() },
                     )
+
+                    // Live GitHub Release Check Status Card
+                    when (gitHubReleaseCheckState) {
+                        GitHubReleaseCheckState.Idle -> Unit
+                        GitHubReleaseCheckState.Checking -> {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = LapisBlue.copy(alpha = 0.09f),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = tr("در حال بررسی آخرین نسخه در گیت‌هاب...", "Checking latest GitHub release..."),
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                }
+                            }
+                        }
+                        is GitHubReleaseCheckState.UpToDate -> {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = ScoreTenGreen.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, ScoreTenGreen.copy(alpha = 0.4f)),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = tr(
+                                        "برنامه کاملاً بروز است! نسخه فعلی ${formatDigits(gitHubReleaseCheckState.currentVersion, lang)} (گیت‌هاب: ${gitHubReleaseCheckState.latestTag})",
+                                        "You are up to date! Current ${gitHubReleaseCheckState.currentVersion} (Latest: ${gitHubReleaseCheckState.latestTag})",
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = ScoreTenGreen,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(10.dp),
+                                )
+                            }
+                        }
+                        is GitHubReleaseCheckState.UpdateAvailable -> {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = SaffronGold.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, SaffronGold.copy(alpha = 0.5f)),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = tr(
+                                            "نسخه جدید ${gitHubReleaseCheckState.latestTag} در گیت‌هاب منتشر شده!",
+                                            "New release ${gitHubReleaseCheckState.latestTag} available on GitHub!",
+                                        ),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = RoyalGoldLip,
+                                    )
+                                    Button(
+                                        onClick = { openExternalLink(gitHubReleaseCheckState.htmlUrl.ifBlank { GITHUB_RELEASES_URL }) },
+                                        shape = RoundedCornerShape(10.dp),
+                                    ) {
+                                        Text(tr("مشاهده و دانلود از گیت‌هاب", "Open Release on GitHub"))
+                                    }
+                                }
+                            }
+                        }
+                        is GitHubReleaseCheckState.Error -> {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = ScoreZeroRed.copy(alpha = 0.10f),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = gitHubReleaseCheckState.message,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ScoreZeroRed,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(onClick = { openExternalLink(GITHUB_RELEASES_URL) }) {
+                                        Text(tr("باز کردن گیت‌هاب", "Open GitHub"))
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -1220,6 +1394,184 @@ fun AboutScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
+
+    if (showSupportPromoDialog) {
+        SupportCreatorPromoDialog(
+            onClaimReward = {
+                onRewardSupportAd()
+                showSupportPromoDialog = false
+            },
+            onDismiss = { showSupportPromoDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun DeveloperWebsiteBanner(
+    displayUrl: String,
+    onOpenWebsite: () -> Unit,
+    onCopyWebsite: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val websiteTeal = PersianTeal
+    Surface(
+        onClick = onOpenWebsite,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(18.dp),
+        color = websiteTeal.copy(alpha = 0.10f),
+        border = BorderStroke(1.4.dp, websiteTeal.copy(alpha = 0.45f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .bouncyPressScale(interaction, pressedScale = 0.97f)
+            .testTag("about_website_card"),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = websiteTeal.copy(alpha = 0.18f),
+                modifier = Modifier.size(44.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Language,
+                        contentDescription = tr("وب‌سایت سازنده", "Developer Website"),
+                        tint = websiteTeal,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = tr("وب‌سایت رسمی سازنده", "Official Developer Website"),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = websiteTeal,
+                )
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text(
+                        text = displayUrl,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            IconButton(
+                onClick = onCopyWebsite,
+                modifier = Modifier.testTag("about_website_copy"),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ContentCopy,
+                    contentDescription = tr("کپی آدرس سایت", "Copy website URL"),
+                    tint = websiteTeal,
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                contentDescription = tr("باز کردن وب‌سایت", "Open website"),
+                tint = websiteTeal,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SupportCreatorPromoDialog(
+    onClaimReward: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val lang = currentAppLanguage()
+    var secondsLeft by remember { mutableIntStateOf(5) }
+    LaunchedEffect(Unit) {
+        while (secondsLeft > 0) {
+            delay(1_000L)
+            secondsLeft -= 1
+        }
+    }
+    AlertDialog(
+        onDismissRequest = { if (secondsLeft <= 0) onDismiss() },
+        title = {
+            Text(
+                text = tr(lang, "نمایشگر حمایتی سازنده", "Creator Promo Showcase"),
+                fontWeight = FontWeight.ExtraBold,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = RoyalNavy,
+                    border = BorderStroke(1.2.dp, RoyalGold),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = tr(lang, "پروژه‌ها و ابزارهای علی امراللهی", "Ali Amrollahi Studio Showcase"),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = RoyalGoldTop,
+                        )
+                        Text(
+                            text = tr(
+                                lang,
+                                "با مشاهده این پیام حمایتی ۵ ثانیه‌ای بدون ردیابی تبلیغاتی، ۱۵ سکه طلا هدیه می‌گیرید و از توسعه نسخه بعدی حمایت می‌کنید.",
+                                "Watch this 5-second privacy-safe creator showcase (no ad tracking) to claim 15 gold coins!",
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.9f),
+                        )
+                        LinearProgressIndicator(
+                            progress = { ((5 - secondsLeft).toFloat() / 5f).coerceIn(0f, 1f) },
+                            color = RoyalGold,
+                            trackColor = Color.White.copy(alpha = 0.25f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = if (secondsLeft > 0) {
+                        tr(lang, "${formatNum(secondsLeft)} ثانیه تا دریافت جایزه...", "$secondsLeft seconds until reward unlocks...")
+                    } else {
+                        tr(lang, "پاداش ۱۵ سکه آماده دریافت است!", "15 Gold Coins reward is ready!")
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (secondsLeft > 0) MaterialTheme.colorScheme.onSurfaceVariant else ScoreTenGreen,
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onClaimReward,
+                enabled = secondsLeft <= 0,
+                colors = ButtonDefaults.buttonColors(containerColor = ScoreTenGreen),
+                modifier = Modifier.testTag("promo_claim_reward_button"),
+            ) {
+                Text(tr(lang, "دریافت +۱۵ سکه", "Claim +15 Coins"))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(tr(lang, "انصراف", "Close"))
+            }
+        },
+    )
 }
 
 @Composable
@@ -1642,9 +1994,14 @@ private fun OfficialLinkRow(
     accentColor: Color,
     testTagName: String,
     copyTestTag: String,
+    starTestTag: String? = null,
+    updateTestTag: String? = null,
+    isUpdateBusy: Boolean = false,
     logoContent: @Composable () -> Unit,
     onOpen: () -> Unit,
     onCopy: () -> Unit,
+    onStar: (() -> Unit)? = null,
+    onUpdate: (() -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Surface(
@@ -1659,47 +2016,139 @@ private fun OfficialLinkRow(
             .bouncyPressScale(interaction, pressedScale = 0.97f)
             .testTag(testTagName),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            logoContent()
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                logoContent()
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
                     Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (onStar != null) {
+                    IconButton(
+                        onClick = onStar,
+                        modifier = Modifier.let { base ->
+                            if (starTestTag != null) base.testTag(starTestTag) else base
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = tr("ثبت امتیاز و ستاره", "Rate & Star"),
+                            tint = RoyalGoldTop,
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onCopy,
+                    modifier = Modifier.testTag(copyTestTag),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ContentCopy,
+                        contentDescription = tr("کپی لینک", "Copy link"),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            }
-            IconButton(
-                onClick = onCopy,
-                modifier = Modifier.testTag(copyTestTag),
-            ) {
                 Icon(
-                    imageVector = Icons.Rounded.ContentCopy,
-                    contentDescription = tr("کپی لینک", "Copy link"),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                    contentDescription = tr("باز کردن لینک", "Open link"),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
                 )
             }
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                contentDescription = tr("باز کردن لینک", "Open link"),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
+            if (onUpdate != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = onUpdate,
+                        enabled = !isUpdateBusy,
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f)),
+                        modifier = Modifier.let { base ->
+                            if (updateTestTag != null) base.testTag(updateTestTag) else base
+                        },
+                    ) {
+                        if (isUpdateBusy) {
+                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Update,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = tr("بررسی بروزرسانی", "Check Update"),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BazaarLogoBadge(size: Dp = 44.dp) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(size)
+            .shadow(4.dp, RoundedCornerShape(13.dp))
+            .clip(RoundedCornerShape(13.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(Color(0xFF39C758), Color(0xFF1A9E41)),
+                )
+            )
+            .border(1.4.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(13.dp)),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(9.dp)) {
+            val w = this.size.width
+            val h = this.size.height
+            drawRoundRect(
+                color = Color.White,
+                topLeft = Offset(w * 0.14f, h * 0.30f),
+                size = androidx.compose.ui.geometry.Size(w * 0.72f, h * 0.58f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.16f, w * 0.16f),
+                style = Stroke(width = w * 0.12f),
+            )
+            drawArc(
+                color = Color.White,
+                startAngle = 180f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = Offset(w * 0.30f, h * 0.08f),
+                size = androidx.compose.ui.geometry.Size(w * 0.40f, h * 0.44f),
+                style = Stroke(width = w * 0.11f, cap = StrokeCap.Round),
             )
         }
     }
@@ -1853,25 +2302,6 @@ private fun GitHubLogoBadge(size: Dp = 44.dp) {
     }
 }
 
-@Composable
-private fun AboutMetricItem(
-    value: String,
-    label: String,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
 
 @Composable
 private fun AboutFeatureRow(

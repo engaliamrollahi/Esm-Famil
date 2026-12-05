@@ -49,17 +49,21 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -73,11 +77,13 @@ import com.example.model.AppLanguage
 import com.example.model.FontScalePreset
 import com.example.model.GameSettings
 import com.example.model.ThemeMode
+import com.example.ui.localization.formatNum
 import com.example.ui.localization.subtitle
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
 import com.example.ui.theme.palettePreviewColors
 import com.example.ui.theme.resolveFontFamily
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsAccordionCard(
@@ -203,12 +209,13 @@ fun AppearanceCustomizationCard(
     onToggle: () -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetColorPalette: (AppColorPalette) -> Unit,
+    onSetCustomColors: (Long, Long) -> Unit = { _, _ -> },
     onSetCornerStyle: (AppCornerStyle) -> Unit,
 ) {
     val summary = "${settings.themeMode.title(language)} • ${settings.colorPalette.title(language)} • ${settings.cornerStyle.title(language)}"
 
     SettingsAccordionCard(
-        title = tr(language, "ظاهر، تم و پالت رنگی", "Appearance, Theme & Colors"),
+        title = tr(language, "ظاهر، تم و پالت رنگی (${formatNum(AppColorPalette.entries.size)} پالت)", "Appearance, Theme & Colors (${AppColorPalette.entries.size})"),
         summary = summary,
         icon = Icons.Rounded.Palette,
         accentColor = MaterialTheme.colorScheme.primary,
@@ -249,10 +256,14 @@ fun AppearanceCustomizationCard(
             }
         }
 
-        // Color Palette Swatches (6 distinct skins)
+        // Color Palette Swatches (11 distinct skins + live custom picker)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = tr(language, "پالت رنگی برنامه:", "Color Palette Skin:"),
+                text = tr(
+                    language,
+                    "پالت رنگی برنامه (${formatNum(AppColorPalette.entries.size)} تم متنوع و رنگ دلخواه):",
+                    "Color Palette Skin (${AppColorPalette.entries.size} Themes & Custom):",
+                ),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -263,7 +274,11 @@ fun AppearanceCustomizationCard(
             ) {
                 AppColorPalette.entries.forEach { palette ->
                     val selected = settings.colorPalette == palette
-                    val (primarySwatch, secondarySwatch) = palettePreviewColors(palette)
+                    val (primarySwatch, secondarySwatch) = palettePreviewColors(
+                        palette = palette,
+                        customPrimaryHex = settings.customPrimaryColorHex,
+                        customSecondaryHex = settings.customSecondaryColorHex,
+                    )
                     val borderColor by animateColorAsState(
                         targetValue = if (selected) primarySwatch else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
                         animationSpec = tween(180),
@@ -316,6 +331,15 @@ fun AppearanceCustomizationCard(
                     }
                 }
             }
+
+            AnimatedVisibility(visible = settings.colorPalette == AppColorPalette.CUSTOM) {
+                CustomColorPickerCard(
+                    language = language,
+                    primaryHex = settings.customPrimaryColorHex,
+                    secondaryHex = settings.customSecondaryColorHex,
+                    onUpdateColors = onSetCustomColors,
+                )
+            }
         }
 
         // Corner Shape Style
@@ -356,6 +380,151 @@ fun AppearanceCustomizationCard(
                             .testTag("settings_corner_${corner.id}"),
                     )
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CustomColorPickerCard(
+    language: AppLanguage,
+    primaryHex: Long,
+    secondaryHex: Long,
+    onUpdateColors: (Long, Long) -> Unit,
+) {
+    var editingSlot by remember { mutableIntStateOf(0) } // 0 = Primary, 1 = Secondary
+    val activeHex = if (editingSlot == 0) primaryHex else secondaryHex
+    val activeColor = Color(activeHex)
+    val red = (activeColor.red * 255f).roundToInt().coerceIn(0, 255)
+    val green = (activeColor.green * 255f).roundToInt().coerceIn(0, 255)
+    val blue = (activeColor.blue * 255f).roundToInt().coerceIn(0, 255)
+
+    val quickColorOptions = remember {
+        listOf(
+            0xFF0E7490L, 0xFF059669L, 0xFF1D4ED8L, 0xFF6D28D9L,
+            0xFFBE185DL, 0xFFB91C1CL, 0xFFD97706L, 0xFF0F766EL,
+            0xFFEA580CL, 0xFF0284C7L, 0xFF4338CAL, 0xFF3F6212L,
+        )
+    }
+
+    fun applyChannel(newR: Int, newG: Int, newB: Int) {
+        val packed = (0xFFL shl 24) or
+            ((newR.coerceIn(0, 255).toLong()) shl 16) or
+            ((newG.coerceIn(0, 255).toLong()) shl 8) or
+            (newB.coerceIn(0, 255).toLong())
+        if (editingSlot == 0) {
+            onUpdateColors(packed, secondaryHex)
+        } else {
+            onUpdateColors(primaryHex, packed)
+        }
+    }
+
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+        border = BorderStroke(1.2.dp, Color(primaryHex).copy(alpha = 0.55f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("settings_custom_color_picker"),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = tr(language, "انتخابگر رنگ دلخواه (تغییر زنده تم برنامه)", "Custom Color Picker (Live Preview)"),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = editingSlot == 0,
+                    onClick = { editingSlot = 0 },
+                    leadingIcon = {
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(Color(primaryHex))
+                                .border(1.dp, Color.White, CircleShape),
+                        )
+                    },
+                    label = { Text(tr(language, "رنگ اصلی", "Primary")) },
+                    modifier = Modifier.weight(1f),
+                )
+                FilterChip(
+                    selected = editingSlot == 1,
+                    onClick = { editingSlot = 1 },
+                    leadingIcon = {
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(Color(secondaryHex))
+                                .border(1.dp, Color.White, CircleShape),
+                        )
+                    },
+                    label = { Text(tr(language, "رنگ دوم", "Secondary")) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                quickColorOptions.forEach { hex ->
+                    val swatchColor = Color(hex)
+                    val isCurrent = (activeColor.toArgb().toLong() and 0xFFFFFFL) == (hex and 0xFFFFFFL)
+                    Surface(
+                        onClick = {
+                            if (editingSlot == 0) onUpdateColors(hex, secondaryHex)
+                            else onUpdateColors(primaryHex, hex)
+                        },
+                        shape = CircleShape,
+                        color = swatchColor,
+                        border = BorderStroke(
+                            width = if (isCurrent) 2.5.dp else 1.dp,
+                            color = if (isCurrent) MaterialTheme.colorScheme.onSurface else Color.White.copy(alpha = 0.7f),
+                        ),
+                        modifier = Modifier.size(32.dp),
+                    ) {}
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "${tr(language, "قرمز (R)", "Red")}: ${formatNum(red)}",
+                    style = MaterialTheme.typography.labelSmall,
+                )
+                Slider(
+                    value = red.toFloat(),
+                    onValueChange = { applyChannel(it.roundToInt(), green, blue) },
+                    valueRange = 0f..255f,
+                )
+                Text(
+                    text = "${tr(language, "سبز (G)", "Green")}: ${formatNum(green)}",
+                    style = MaterialTheme.typography.labelSmall,
+                )
+                Slider(
+                    value = green.toFloat(),
+                    onValueChange = { applyChannel(red, it.roundToInt(), blue) },
+                    valueRange = 0f..255f,
+                )
+                Text(
+                    text = "${tr(language, "آبی (B)", "Blue")}: ${formatNum(blue)}",
+                    style = MaterialTheme.typography.labelSmall,
+                )
+                Slider(
+                    value = blue.toFloat(),
+                    onValueChange = { applyChannel(red, green, it.roundToInt()) },
+                    valueRange = 0f..255f,
+                )
             }
         }
     }

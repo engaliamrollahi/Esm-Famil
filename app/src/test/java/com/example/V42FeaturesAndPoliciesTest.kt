@@ -1,0 +1,180 @@
+package com.example
+
+import com.example.data.LocalAccountAuthManager
+import com.example.data.RoundEvaluator
+import com.example.data.VariantTextHelper
+import com.example.model.AnimationLevel
+import com.example.model.AppColorPalette
+import com.example.model.AppLanguage
+import com.example.model.AppSpeedPreset
+import com.example.model.BotDifficulty
+import com.example.model.Category
+import com.example.model.EconomyAndEnergyEngine
+import com.example.model.EnergyPurchaseStatus
+import com.example.model.EnergyState
+import com.example.model.GameSettings
+import com.example.model.GameVariant
+import com.example.model.GraphicsQuality
+import com.example.model.ReleaseHistoryCatalog
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class V42FeaturesAndPoliciesTest {
+
+    @Test
+    fun `paid coffee costs 10 coins and paid energy drink costs 100 coins with orange 15 boost`() {
+        val lowEnergy = EnergyState(
+            currentEnergy = 4,
+            lastResetDateKey = "2026-12-05",
+            nextRecoveryAtMs = System.currentTimeMillis() + 180_000L,
+        )
+
+        // Insufficient coins rejected cleanly
+        val insufficientCoffee = EconomyAndEnergyEngine.purchaseCoffeeEnergy(
+            state = lowEnergy,
+            currentCoins = 5,
+            todayDateKey = "2026-12-05",
+        )
+        assertEquals(EnergyPurchaseStatus.INSUFFICIENT_COINS, insufficientCoffee.status)
+        assertEquals(5, insufficientCoffee.remainingCoins)
+        assertEquals(10, insufficientCoffee.requiredCoins)
+        assertEquals(4, insufficientCoffee.energyState.currentEnergy)
+
+        // Valid coffee purchase adds +1 energy and deducts 10 coins
+        val coffeeOk = EconomyAndEnergyEngine.purchaseCoffeeEnergy(
+            state = lowEnergy,
+            currentCoins = 50,
+            todayDateKey = "2026-12-05",
+        )
+        assertEquals(EnergyPurchaseStatus.SUCCESS, coffeeOk.status)
+        assertEquals(40, coffeeOk.remainingCoins)
+        assertEquals(5, coffeeOk.energyState.currentEnergy)
+
+        // Full energy blocks coffee purchase without charging coins
+        val fullEnergy = EnergyState(currentEnergy = 10, lastResetDateKey = "2026-12-05")
+        val alreadyFull = EconomyAndEnergyEngine.purchaseCoffeeEnergy(
+            state = fullEnergy,
+            currentCoins = 50,
+            todayDateKey = "2026-12-05",
+        )
+        assertEquals(EnergyPurchaseStatus.ALREADY_FULL, alreadyFull.status)
+        assertEquals(50, alreadyFull.remainingCoins)
+
+        // Exhausted energy drink insufficient vs success (100 coins -> 15 orange boost)
+        val zeroEnergy = EnergyState(currentEnergy = 0, lastResetDateKey = "2026-12-05")
+        val insufficientDrink = EconomyAndEnergyEngine.purchaseEnergyDrinkBoost(
+            state = zeroEnergy,
+            currentCoins = 99,
+            todayDateKey = "2026-12-05",
+        )
+        assertEquals(EnergyPurchaseStatus.INSUFFICIENT_COINS, insufficientDrink.status)
+        assertEquals(100, insufficientDrink.requiredCoins)
+
+        val drinkOk = EconomyAndEnergyEngine.purchaseEnergyDrinkBoost(
+            state = zeroEnergy,
+            currentCoins = 160,
+            todayDateKey = "2026-12-05",
+        )
+        assertEquals(EnergyPurchaseStatus.SUCCESS, drinkOk.status)
+        assertEquals(60, drinkOk.remainingCoins)
+        assertEquals(15, drinkOk.energyState.currentEnergy)
+        assertTrue(drinkOk.energyState.isOrangeBoosted)
+    }
+
+    @Test
+    fun `iranian plus 98 mobile normalization handles local and international inputs accurately`() {
+        assertEquals("+989123456789", LocalAccountAuthManager.normalizeMobile("09123456789"))
+        assertEquals("+989123456789", LocalAccountAuthManager.normalizeMobile("۰۹۱۲۳۴۵۶۷۸۹"))
+        assertEquals("+989123456789", LocalAccountAuthManager.normalizeMobile("9123456789"))
+        assertEquals("+989123456789", LocalAccountAuthManager.normalizeMobile("00989123456789"))
+        assertEquals("+989123456789", LocalAccountAuthManager.normalizeMobile("+989123456789"))
+
+        assertTrue(LocalAccountAuthManager.isValidMobile("09123456789"))
+        assertTrue(LocalAccountAuthManager.isValidMobile("+989123456789"))
+        assertFalse(LocalAccountAuthManager.isValidMobile("12345"))
+    }
+
+    @Test
+    fun `ai bot fill rate, pace sliders, and unbeatable online-only behavior work without local fallback`() {
+        assertEquals(0.1f, EconomyAndEnergyEngine.botFillRate(BotDifficulty.EASY, 1), 0.001f)
+        assertEquals(0.8f, EconomyAndEnergyEngine.botFillRate(BotDifficulty.MEDIUM, 8), 0.001f)
+        assertEquals(1.0f, EconomyAndEnergyEngine.botFillRate(BotDifficulty.HARD, 10), 0.001f)
+        assertEquals(1.0f, EconomyAndEnergyEngine.botFillRate(BotDifficulty.UNBEATABLE, 2), 0.001f)
+
+        assertEquals(600, EconomyAndEnergyEngine.botPaceSeconds(BotDifficulty.MEDIUM, 1))
+        assertEquals(300, EconomyAndEnergyEngine.botPaceSeconds(BotDifficulty.MEDIUM, 6))
+        assertEquals(60, EconomyAndEnergyEngine.botPaceSeconds(BotDifficulty.MEDIUM, 10))
+        assertEquals(60, EconomyAndEnergyEngine.botPaceSeconds(BotDifficulty.UNBEATABLE, 1))
+
+        // Unbeatable must NEVER pull from offline WordBank when preGeneratedBotAnswers is empty
+        val offlineFallbackCheck = RoundEvaluator.evaluateAgainstBot(
+            targetLetter = "س",
+            playerAnswers = mapOf(Category.BOY_NAME to "سهراب"),
+            difficulty = BotDifficulty.UNBEATABLE,
+            gameVariant = GameVariant.CLASSIC,
+            categories = listOf(Category.BOY_NAME, Category.GIRL_NAME, Category.CITY),
+            preGeneratedBotAnswers = emptyMap(),
+        )
+        assertTrue(offlineFallbackCheck.all { it.botAnswer.isBlank() })
+
+        // When online AI supplies answers, Unbeatable uses them directly
+        val onlineSuppliedCheck = RoundEvaluator.evaluateAgainstBot(
+            targetLetter = "س",
+            playerAnswers = mapOf(Category.BOY_NAME to "سهراب"),
+            difficulty = BotDifficulty.UNBEATABLE,
+            gameVariant = GameVariant.CLASSIC,
+            categories = listOf(Category.BOY_NAME, Category.CITY),
+            preGeneratedBotAnswers = mapOf(
+                Category.BOY_NAME to "سینا",
+                Category.CITY to "ساری",
+            ),
+        )
+        assertEquals("سینا", onlineSuppliedCheck[0].botAnswer)
+        assertEquals("ساری", onlineSuppliedCheck[1].botAnswer)
+    }
+
+    @Test
+    fun `bilingual local persian-english converter translates known entries in both directions`() {
+        val faToEn = VariantTextHelper.translateLocalBilingual("سیب", toEnglish = true)
+        assertNotNull(faToEn)
+        assertEquals("Apple", faToEn)
+
+        val enToFa = VariantTextHelper.translateLocalBilingual("Tehran", toEnglish = false)
+        assertNotNull(enToFa)
+        assertEquals("تهران", enToFa)
+
+        val catFaToEn = VariantTextHelper.translateLocalBilingual("اسم پسر", toEnglish = true)
+        assertEquals("Boy Name", catFaToEn)
+    }
+
+    @Test
+    fun `customization studio palettes, animation levels, graphics quality, and speed presets are valid`() {
+        assertEquals(11, AppColorPalette.entries.size)
+        assertTrue(AppColorPalette.CUSTOM in AppColorPalette.entries)
+
+        val fastSettings = GameSettings(
+            appSpeedPreset = AppSpeedPreset.FAST,
+            animationLevel = AnimationLevel.REDUCED,
+            graphicsQuality = GraphicsQuality.BALANCED,
+        )
+        assertTrue(fastSettings.appSpeedPreset.durationScale < 1f)
+        assertTrue(fastSettings.effectiveReduceAnimations)
+        assertFalse(fastSettings.effectiveAnimationsOff)
+
+        val batterySaverSettings = GameSettings(batterySaverEnabled = true)
+        assertTrue(batterySaverSettings.effectiveAnimationsOff)
+        assertTrue(batterySaverSettings.effectiveReduceAnimations)
+    }
+
+    @Test
+    fun `release history starts on Azar 1 and ends on Azar 14 at version 42`() {
+        val entries = ReleaseHistoryCatalog.entries
+        assertEquals(42, entries.size)
+        assertEquals("۱۴۰۵/۰۹/۰۱", entries.first().localizedDate(AppLanguage.PERSIAN))
+        assertEquals("۱۴۰۵/۰۹/۱۴", entries.last().localizedDate(AppLanguage.PERSIAN))
+        assertTrue(entries.zipWithNext().all { (a, b) -> b.releaseGregorianDate >= a.releaseGregorianDate })
+    }
+}

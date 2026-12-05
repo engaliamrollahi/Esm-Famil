@@ -151,4 +151,30 @@ class UnifiedAiRepository(
             AiProvider.CHATGPT -> openAi.judgeRoundAnswers(roundNumber, targetLetter, secondaryTargetLetter, gameVariant, evaluations, language, aiSettings)
         }
     }
+
+    suspend fun generateUnbeatableBotAnswers(
+        targetLetter: String,
+        secondaryTargetLetter: String?,
+        gameVariant: GameVariant,
+        categories: List<Category>,
+        language: AppLanguage,
+        aiSettings: GameSettings = GameSettings(),
+    ): Result<Map<Category, String>> {
+        return when (aiSettings.aiProvider) {
+            AiProvider.GEMINI -> gemini.generateUnbeatableBotAnswers(targetLetter, secondaryTargetLetter, gameVariant, categories, language, aiSettings)
+            AiProvider.CHATGPT -> openAi.generateUnbeatableBotAnswers(targetLetter, secondaryTargetLetter, gameVariant, categories, language, aiSettings)
+        }
+    }
+
+    fun streamBilingualTranslate(
+        query: String,
+        toEnglish: Boolean,
+        language: AppLanguage,
+        aiSettings: GameSettings = GameSettings(),
+    ): Flow<String> {
+        return when (aiSettings.aiProvider) {
+            AiProvider.GEMINI -> gemini.streamBilingualTranslate(query, toEnglish, language, aiSettings)
+            AiProvider.CHATGPT -> openAi.streamBilingualTranslate(query, toEnglish, language, aiSettings)
+        }
+    }
 }

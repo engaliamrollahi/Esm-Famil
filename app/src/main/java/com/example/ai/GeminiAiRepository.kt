@@ -163,6 +163,26 @@ class GeminiAiRepository {
         )
     }
 
+    private val unbeatableBotSchema by lazy {
+        Schema.obj(
+            properties = mapOf(
+                "answers" to Schema.array(
+                    items = Schema.obj(
+                        properties = mapOf(
+                            "categoryId" to Schema.string(
+                                description = "Exact categoryId from the provided list",
+                            ),
+                            "word" to Schema.string(
+                                description = "Rare, creative, valid answer fitting both the category and target letter rule",
+                            ),
+                        ),
+                    ),
+                    description = "Answers for all active categories",
+                ),
+            ),
+        )
+    }
+
     private fun createConfiguredTextModel(
         modelPreset: AiModelPreset,
         thinkingPreset: AiThinkingPreset,
@@ -690,5 +710,57 @@ class GeminiAiRepository {
             Log.e(TAG, "Gemini judging failed", e)
             Result.failure(formatFriendlyError(e, language))
         }
+    }
+
+    suspend fun generateUnbeatableBotAnswers(
+        targetLetter: String,
+        secondaryTargetLetter: String?,
+        gameVariant: GameVariant,
+        categories: List<Category>,
+        language: AppLanguage,
+        aiSettings: GameSettings = GameSettings(),
+    ): Result<Map<Category, String>> {
+        if (!aiSettings.aiEnabled) {
+            return Result.failure(AiPromptBuilder.disabledErrorResult(AiProvider.GEMINI, language))
+        }
+        val prompt = AiPromptBuilder.buildUnbeatableBotPrompt(
+            targetLetter = targetLetter,
+            secondaryTargetLetter = secondaryTargetLetter,
+            gameVariant = gameVariant,
+            categories = categories,
+            language = language,
+            aiSettings = aiSettings,
+        )
+        return try {
+            val jsonString = executeJsonStreamWithFallback(
+                operationName = "generateUnbeatableBotAnswers",
+                aiSettings = aiSettings,
+                schema = unbeatableBotSchema,
+                prompt = prompt,
+            )
+            AiPromptBuilder.parseUnbeatableBotResponse(jsonString, "Gemini")
+        } catch (e: TimeoutCancellationException) {
+            Result.failure(formatFriendlyError(e, language))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Gemini unbeatable opponent failed", e)
+            Result.failure(formatFriendlyError(e, language))
+        }
+    }
+
+    fun streamBilingualTranslate(
+        query: String,
+        toEnglish: Boolean,
+        language: AppLanguage,
+        aiSettings: GameSettings = GameSettings(),
+    ): Flow<String> {
+        val prompt = AiPromptBuilder.buildBilingualTranslatePrompt(
+            query = query,
+            toEnglish = toEnglish,
+            language = language,
+            aiSettings = aiSettings,
+        )
+        return streamPromptWithFallback("streamBilingualTranslate", prompt, language, aiSettings)
     }
 }

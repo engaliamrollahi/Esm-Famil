@@ -161,11 +161,13 @@ fun BotDifficulty.title(language: AppLanguage): String {
             BotDifficulty.EASY -> "مبتدیِ خوش‌قلب"
             BotDifficulty.MEDIUM -> "نسبتاً زرنگ"
             BotDifficulty.HARD -> "مغز کامپیوتری 🤯"
+            BotDifficulty.UNBEATABLE -> "شکست‌ناپذیر (هوش آنلاین ⚡)"
         }
         AppLanguage.ENGLISH -> when (this) {
             BotDifficulty.EASY -> "Easy"
             BotDifficulty.MEDIUM -> "Medium"
             BotDifficulty.HARD -> "Pro"
+            BotDifficulty.UNBEATABLE -> "Unbeatable (Online AI)"
         }
     }
 }
@@ -177,11 +179,13 @@ fun BotDifficulty.description(language: AppLanguage): String {
             BotDifficulty.EASY -> "حریف هی یادش می‌ره بنویسه، راحت می‌بریش!"
             BotDifficulty.MEDIUM -> "حواسشو جمع کرده ولی باز حریف تو نمیشه!"
             BotDifficulty.HARD -> "انگار لغت‌نامه دهخدا رو قورت داده، حواست باشه!"
+            BotDifficulty.UNBEATABLE -> "این یکی شوخی نداره؛ مستقیم وصل میشه به جمنای/چت‌جی‌پی‌تی و کل کلمه‌ها رو ۱۰ امتیازی میاره!"
         }
         AppLanguage.ENGLISH -> when (this) {
             BotDifficulty.EASY -> "Bot fills around 60% of categories"
             BotDifficulty.MEDIUM -> "Bot fills around 80% of categories"
             BotDifficulty.HARD -> "Bot fills almost every category"
+            BotDifficulty.UNBEATABLE -> "Powered online by your selected Gemini/ChatGPT AI at max speed & smartness"
         }
     }
 }
@@ -436,6 +440,9 @@ fun AppFontPreset.subtitle(language: AppLanguage): String = tr(language, subtitl
 fun FontScalePreset.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
 fun AppColorPalette.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
 fun AppCornerStyle.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
+fun com.example.model.AnimationLevel.title(language: AppLanguage): String = trTone(language, titleFa, titleSlangFa, titleEn)
+fun com.example.model.GraphicsQuality.title(language: AppLanguage): String = trTone(language, titleFa, titleSlangFa, titleEn)
+fun com.example.model.AppSpeedPreset.title(language: AppLanguage): String = trTone(language, titleFa, titleSlangFa, titleEn)
 
 fun AiProvider.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
 fun AiProvider.subtitle(language: AppLanguage): String = tr(language, subtitleFa, subtitleEn)

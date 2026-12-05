@@ -217,18 +217,11 @@ class AppShareAndSettingsTest {
         }
         composeRule.waitForIdle()
 
-        // Expand Report Card only -> displays wins/draws/losses and 32 letters list, NOT reset buttons
-        composeRule.onNodeWithTag("settings_stats_toggle").performScrollTo().performClick()
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithTag("report_grade_banner").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("report_total_wins").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("report_total_draws").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("report_total_losses").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("report_letters_list").performScrollTo().assertIsDisplayed()
+        // Report Card was moved into ProfileScreen in v42
+        composeRule.onNodeWithTag("settings_stats_toggle").assertDoesNotExist()
         composeRule.onNodeWithTag("settings_reset_stats_button").assertDoesNotExist()
 
-        // Expand Reset Card -> displays reset customization & reset stats buttons separately
+        // Expand Reset Card -> displays reset customization & reset stats buttons
         composeRule.onNodeWithTag("settings_reset_toggle").performScrollTo().performClick()
         composeRule.waitForIdle()
 

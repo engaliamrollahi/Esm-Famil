@@ -45,6 +45,7 @@ enum class BotDifficulty(val titleFa: String, val descriptionFa: String, val fil
     EASY("آسان", "حریف حدود ۶۰٪ بخش‌ها را پر می‌کند", 0.62f),
     MEDIUM("متوسط", "حریف حدود ۸۰٪ بخش‌ها را پر می‌کند", 0.80f),
     HARD("حرفه‌ای", "حریف تقریباً تمام بخش‌ها را پر می‌کند", 0.95f),
+    UNBEATABLE("شکست‌ناپذیر (هوش مصنوعی آنلاین)", "حریف با هوش مصنوعی آنلاین انتخاب‌شده (جمنای/چت‌جی‌پی‌تی) با حداکثر هوش و سرعت بازی می‌کند", 1.00f),
 }
 
 enum class LetterPickMode(val titleFa: String) {
@@ -238,6 +239,69 @@ enum class AppColorPalette(
     ROSE_SAFFRON("rose_saffron", "یاقوت و زعفران", "Ruby & Saffron"),
     AMETHYST_NIGHT("amethyst_night", "بنفش کهکشانی", "Royal Amethyst"),
     FOREST_OLIVE("forest_olive", "چوب و زیتون", "Warm Olivewood"),
+    OCEAN_CORAL("ocean_coral", "مرجان اقیانوس", "Ocean Coral"),
+    DESERT_AMBER("desert_amber", "کهربای کویر", "Desert Amber"),
+    MIDNIGHT_CYBER("midnight_cyber", "نئون نیمه‌شب", "Midnight Cyber"),
+    CRIMSON_VELVET("crimson_velvet", "مخمل زرشکی", "Crimson Velvet"),
+    CUSTOM("custom", "رنگ دلخواه", "Custom Color"),
+}
+
+enum class AnimationLevel(
+    val id: String,
+    val titleFa: String,
+    val titleSlangFa: String,
+    val titleEn: String,
+) {
+    FULL("full", "کامل و جذاب", "فول انیمیشن ✨", "Full Motion"),
+    REDUCED("reduced", "کاهش‌یافته", "ملایم و سبک", "Reduced"),
+    OFF("off", "کاملاً خاموش", "خاموش (فوق سریع)", "Off"),
+    ;
+
+    companion object {
+        fun fromId(raw: String?): AnimationLevel {
+            val clean = raw?.trim().orEmpty()
+            return entries.find { it.id == clean || it.name == clean } ?: FULL
+        }
+    }
+}
+
+enum class GraphicsQuality(
+    val id: String,
+    val titleFa: String,
+    val titleSlangFa: String,
+    val titleEn: String,
+) {
+    HIGH("high", "گرافیک بالا (با جزئیات و افکت)", "حداکثر گرافیک 🔥", "High Detail"),
+    BALANCED("balanced", "متعادل", "تعادل سرعت و زیبایی", "Balanced"),
+    LOW("low", "گرافیک سبک (سرعت بالا و کم‌مصرف)", "فوق سریع و سبک ⚡", "Lite / Battery"),
+    ;
+
+    companion object {
+        fun fromId(raw: String?): GraphicsQuality {
+            val clean = raw?.trim().orEmpty()
+            return entries.find { it.id == clean || it.name == clean } ?: HIGH
+        }
+    }
+}
+
+enum class AppSpeedPreset(
+    val id: String,
+    val durationScale: Float,
+    val titleFa: String,
+    val titleSlangFa: String,
+    val titleEn: String,
+) {
+    NORMAL("normal", 1.0f, "عادی", "معمولی", "Normal"),
+    FAST("fast", 0.55f, "سریع", "تند و فرز 🚀", "Fast"),
+    TURBO("turbo", 0.25f, "توربو (حداکثر سرعت)", "نورانی ⚡", "Turbo"),
+    ;
+
+    companion object {
+        fun fromId(raw: String?): AppSpeedPreset {
+            val clean = raw?.trim().orEmpty()
+            return entries.find { it.id == clean || it.name == clean } ?: NORMAL
+        }
+    }
 }
 
 enum class AppCornerStyle(
@@ -576,6 +640,8 @@ data class GameSettings(
     val timerSeconds: Int = 120,
     val roundsCount: Int = 3,
     val botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
+    val aiBotSmartnessLevel: Int = 8,
+    val aiBotSpeedLevel: Int = 7,
     val letterPickMode: LetterPickMode = LetterPickMode.RANDOM_FROM_SELECTED,
     val manualLetter: String = "م",
     val manualSecondaryLetter: String = "ب",
@@ -592,12 +658,18 @@ data class GameSettings(
     val customFontName: String = "",
     val fontScalePreset: FontScalePreset = FontScalePreset.NORMAL,
     val colorPalette: AppColorPalette = AppColorPalette.ROYAL_PERSIAN,
+    val customPrimaryColorHex: Long = 0xFF0E7490L,
+    val customSecondaryColorHex: Long = 0xFFD4AF37L,
     val cornerStyle: AppCornerStyle = AppCornerStyle.CLASSIC,
     val musicVolume: Float = 0.35f,
     val sfxVolume: Float = 0.85f,
     val hapticsEnabled: Boolean = true,
     val keepScreenOn: Boolean = true,
     val reduceAnimations: Boolean = false,
+    val animationLevel: AnimationLevel = AnimationLevel.FULL,
+    val graphicsQuality: GraphicsQuality = GraphicsQuality.HIGH,
+    val appSpeedPreset: AppSpeedPreset = AppSpeedPreset.NORMAL,
+    val batterySaverEnabled: Boolean = false,
     val confirmBeforeStop: Boolean = false,
     val aiEnabled: Boolean = true,
     val aiProvider: AiProvider = AiProvider.GEMINI,
@@ -608,7 +680,13 @@ data class GameSettings(
     val aiSpeechTone: AiSpeechTone = AiSpeechTone.FORMAL,
     val aiCreativity: Float = 0.7f,
     val aiAutoReadAloud: Boolean = false,
-)
+) {
+    val effectiveAnimationsOff: Boolean
+        get() = batterySaverEnabled || animationLevel == AnimationLevel.OFF
+
+    val effectiveReduceAnimations: Boolean
+        get() = reduceAnimations || batterySaverEnabled || animationLevel != AnimationLevel.FULL
+}
 
 enum class PlayerAvatar(
     val id: String,

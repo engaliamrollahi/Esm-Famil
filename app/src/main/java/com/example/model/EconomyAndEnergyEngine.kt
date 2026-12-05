@@ -44,6 +44,21 @@ data class EnergyState(
     }
 }
 
+enum class EnergyPurchaseStatus {
+    SUCCESS,
+    ALREADY_FULL,
+    INSUFFICIENT_COINS,
+}
+
+data class EnergyPurchaseResult(
+    val status: EnergyPurchaseStatus,
+    val energyState: EnergyState,
+    val remainingCoins: Int,
+    val requiredCoins: Int,
+) {
+    val succeeded: Boolean get() = status == EnergyPurchaseStatus.SUCCESS
+}
+
 object EconomyAndEnergyEngine {
     const val COINS_FOR_WIN = 100
     const val COINS_FOR_DRAW = 50
@@ -52,6 +67,9 @@ object EconomyAndEnergyEngine {
     const val MAX_DAILY_ENERGY = 10
     const val ENERGY_DRINK_AMOUNT = 15
     const val MAX_BOOSTED_ENERGY = 15
+    const val COFFEE_COST_COINS = 10
+    const val ENERGY_DRINK_COST_COINS = 100
+    const val REWARDED_AD_SHOWCASE_COINS = 15
 
     fun localTodayDateKey(nowMs: Long = System.currentTimeMillis()): String {
         val formatter = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -76,6 +94,27 @@ object EconomyAndEnergyEngine {
             scoreCoins = safeScoreCoins,
             achievementCoins = achievementCoins.coerceAtLeast(0),
         )
+    }
+
+    /**
+     * AI opponent answer completion rate:
+     * Unbeatable mode always uses 100% (1.0f); otherwise maps smartnessLevel 1..10 -> 10%..100%.
+     */
+    fun botFillRate(difficulty: BotDifficulty, smartnessLevel: Int): Float {
+        if (difficulty == BotDifficulty.UNBEATABLE) return 1.0f
+        val level = smartnessLevel.coerceIn(1, 10)
+        return (level / 10f).coerceIn(0.1f, 1.0f)
+    }
+
+    /**
+     * AI opponent round Stop pace in seconds:
+     * speedLevel 1 -> 10m (600s), 2 -> 9m (540s), ..., 10 -> 1m (60s).
+     * Unbeatable mode always runs at maximum speed (60s).
+     */
+    fun botPaceSeconds(difficulty: BotDifficulty, speedLevel: Int): Int {
+        if (difficulty == BotDifficulty.UNBEATABLE) return 60
+        val clamped = speedLevel.coerceIn(1, 10)
+        return (11 - clamped) * 60
     }
 
     /**
@@ -184,6 +223,62 @@ object EconomyAndEnergyEngine {
             maxEnergy = MAX_DAILY_ENERGY,
             nextRecoveryAtMs = nextTimer,
             energyDrinkBoostActive = nextBoost,
+        )
+    }
+
+    fun purchaseCoffeeEnergy(
+        state: EnergyState,
+        currentCoins: Int,
+        todayDateKey: String = localTodayDateKey(),
+        nowMs: Long = System.currentTimeMillis(),
+    ): EnergyPurchaseResult {
+        val normalized = normalizeEnergyForDate(state, todayDateKey, nowMs)
+        if (normalized.currentEnergy >= MAX_DAILY_ENERGY) {
+            return EnergyPurchaseResult(
+                status = EnergyPurchaseStatus.ALREADY_FULL,
+                energyState = normalized,
+                remainingCoins = currentCoins.coerceAtLeast(0),
+                requiredCoins = COFFEE_COST_COINS,
+            )
+        }
+        if (currentCoins < COFFEE_COST_COINS) {
+            return EnergyPurchaseResult(
+                status = EnergyPurchaseStatus.INSUFFICIENT_COINS,
+                energyState = normalized,
+                remainingCoins = currentCoins.coerceAtLeast(0),
+                requiredCoins = COFFEE_COST_COINS,
+            )
+        }
+        val upgraded = addCoffeeEnergy(normalized, todayDateKey, nowMs)
+        return EnergyPurchaseResult(
+            status = EnergyPurchaseStatus.SUCCESS,
+            energyState = upgraded,
+            remainingCoins = (currentCoins - COFFEE_COST_COINS).coerceAtLeast(0),
+            requiredCoins = COFFEE_COST_COINS,
+        )
+    }
+
+    fun purchaseEnergyDrinkBoost(
+        state: EnergyState,
+        currentCoins: Int,
+        todayDateKey: String = localTodayDateKey(),
+        nowMs: Long = System.currentTimeMillis(),
+    ): EnergyPurchaseResult {
+        val normalized = normalizeEnergyForDate(state, todayDateKey, nowMs)
+        if (currentCoins < ENERGY_DRINK_COST_COINS) {
+            return EnergyPurchaseResult(
+                status = EnergyPurchaseStatus.INSUFFICIENT_COINS,
+                energyState = normalized,
+                remainingCoins = currentCoins.coerceAtLeast(0),
+                requiredCoins = ENERGY_DRINK_COST_COINS,
+            )
+        }
+        val boosted = activateEnergyDrink(todayDateKey)
+        return EnergyPurchaseResult(
+            status = EnergyPurchaseStatus.SUCCESS,
+            energyState = boosted,
+            remainingCoins = (currentCoins - ENERGY_DRINK_COST_COINS).coerceAtLeast(0),
+            requiredCoins = ENERGY_DRINK_COST_COINS,
         )
     }
 

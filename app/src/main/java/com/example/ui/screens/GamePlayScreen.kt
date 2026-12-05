@@ -96,6 +96,7 @@ import com.example.ai.GeminiTextAssistUiState
 import com.example.data.RoundEvaluator
 import com.example.data.VariantTextHelper
 import com.example.model.ActiveRoundState
+import com.example.model.AnimationLevel
 import com.example.model.Category
 import com.example.model.GameMode
 import com.example.model.GameVariant
@@ -122,6 +123,10 @@ import com.example.ui.localization.trTone
 import com.example.ui.theme.CarvedWoodInk
 import com.example.ui.theme.CarvedWoodTop
 import com.example.ui.theme.EmeraldPlay
+import com.example.ui.theme.LapisBlue
+import com.example.ui.theme.LocalAnimationLevel
+import com.example.ui.theme.LocalAppSpeedPreset
+import com.example.ui.theme.LocalBatterySaverEnabled
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.RoyalGoldTop
 import com.example.ui.theme.RoyalNavy
@@ -165,6 +170,8 @@ fun GamePlayScreen(
     confirmBeforeStop: Boolean = false,
     hapticsEnabled: Boolean = true,
     reduceAnimations: Boolean = false,
+    isUnbeatableBotGenerating: Boolean = false,
+    isUnbeatableMode: Boolean = false,
     geminiSoloHelperState: GeminiTextAssistUiState = GeminiTextAssistUiState.Idle,
     onAskGeminiSoloHelper: () -> Unit = {},
     onClearGeminiSoloHelper: () -> Unit = {},
@@ -190,6 +197,12 @@ fun GamePlayScreen(
     val currentView = LocalView.current
     val lang = currentAppLanguage()
     val persona = currentPersonaProfile()
+    val animLevel = LocalAnimationLevel.current
+    val appSpeedPreset = LocalAppSpeedPreset.current
+    val batterySaver = LocalBatterySaverEnabled.current
+    val effectiveReduceAnimations = reduceAnimations || animLevel != AnimationLevel.FULL || batterySaver
+    val instantNoAnimations = animLevel == AnimationLevel.OFF || batterySaver
+    val animScale = if (instantNoAnimations) 0f else appSpeedPreset.durationScale
 
     DisposableEffect(currentView, keepScreenOn) {
         val prevKeepScreenOn = currentView.keepScreenOn
@@ -245,13 +258,13 @@ fun GamePlayScreen(
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "gameplay_progress",
     )
-    val stopReadyScaleState = if (filledCount == totalCount && !reduceAnimations) {
+    val stopReadyScaleState = if (filledCount == totalCount && !effectiveReduceAnimations) {
         val pulseTransition = rememberInfiniteTransition(label = "gameplay_pulse")
         pulseTransition.animateFloat(
             initialValue = 1f,
             targetValue = 1.025f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+                animation = tween(durationMillis = (700 * animScale).toInt().coerceAtLeast(180), easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "stop_ready_scale",
@@ -364,6 +377,48 @@ fun GamePlayScreen(
                                 totalDurationSeconds = roundState.totalDurationSeconds,
                                 language = lang,
                             )
+                        }
+                    }
+
+                    if (roundState.gameMode == GameMode.AI && (isUnbeatableMode || isUnbeatableBotGenerating)) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = LapisBlue.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, LapisBlue.copy(alpha = 0.48f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("gameplay_unbeatable_ai_badge"),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            ) {
+                                if (isUnbeatableBotGenerating) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(13.dp),
+                                        strokeWidth = 2.dp,
+                                        color = LapisBlue,
+                                    )
+                                    Spacer(modifier = Modifier.size(6.dp))
+                                }
+                                Text(
+                                    text = if (isUnbeatableBotGenerating) {
+                                        tr(
+                                            "هوش شکست‌ناپذیر آنلاین ⚡ در حال تولید پاسخ‌ها...",
+                                            "Unbeatable Online AI ⚡ generating answers...",
+                                        )
+                                    } else {
+                                        tr(
+                                            "هوش شکست‌ناپذیر آنلاین ⚡",
+                                            "Unbeatable Online AI ⚡",
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = LapisBlue,
+                                )
+                            }
                         }
                     }
 
@@ -491,19 +546,33 @@ fun GamePlayScreen(
                         val isNonEmpty = liveCheck.isNonEmpty
                         val startsCorrect = liveCheck.startsCorrect
 
-                        // Staggered spring card entrance on round start
-                        val entranceAlpha = remember(roundState.roundNumber) { Animatable(0f) }
-                        val entranceOffset = remember(roundState.roundNumber) { Animatable(18f) }
-                        LaunchedEffect(roundState.roundNumber, index) {
-                            delay((index.coerceAtMost(7) * 26L))
-                            entranceAlpha.animateTo(1f, tween(220))
+                        // Staggered spring card entrance on round start (honors reduced/off animation & speed settings)
+                        val entranceAlpha = remember(roundState.roundNumber, instantNoAnimations) {
+                            Animatable(if (instantNoAnimations) 1f else 0f)
                         }
-                        LaunchedEffect(roundState.roundNumber, index) {
-                            delay((index.coerceAtMost(7) * 26L))
-                            entranceOffset.animateTo(
-                                0f,
-                                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-                            )
+                        val entranceOffset = remember(roundState.roundNumber, instantNoAnimations) {
+                            Animatable(if (instantNoAnimations) 0f else 18f)
+                        }
+                        LaunchedEffect(roundState.roundNumber, index, instantNoAnimations, animScale) {
+                            if (instantNoAnimations) {
+                                entranceAlpha.snapTo(1f)
+                                entranceOffset.snapTo(0f)
+                            } else {
+                                val delayMs = ((index.coerceAtMost(7) * 26L) * animScale).toLong().coerceAtLeast(0L)
+                                val fadeMs = (220f * animScale).toInt().coerceAtLeast(50)
+                                delay(delayMs)
+                                entranceAlpha.animateTo(1f, tween(fadeMs))
+                            }
+                        }
+                        LaunchedEffect(roundState.roundNumber, index, instantNoAnimations, animScale) {
+                            if (!instantNoAnimations) {
+                                val delayMs = ((index.coerceAtMost(7) * 26L) * animScale).toLong().coerceAtLeast(0L)
+                                delay(delayMs)
+                                entranceOffset.animateTo(
+                                    0f,
+                                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+                                )
+                            }
                         }
 
                         val borderColor by animateColorAsState(
@@ -973,7 +1042,7 @@ fun GamePlayScreen(
                 .padding(top = 12.dp),
         )
 
-        if (confettiTriggerKey > 0 && !reduceAnimations) {
+        if (confettiTriggerKey > 0 && !effectiveReduceAnimations) {
             ConfettiCelebrationOverlay(
                 triggerKey = confettiTriggerKey,
                 modifier = Modifier

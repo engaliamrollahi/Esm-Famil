@@ -113,17 +113,32 @@ import com.example.ui.theme.ScoreTenGreenBg
 import com.example.ui.theme.ScoreZeroRed
 import com.example.ui.theme.ScoreZeroRedBg
 
+import com.example.model.AnimationLevel
+import com.example.ui.theme.LocalAnimationLevel
+import com.example.ui.theme.LocalAppSpeedPreset
+import com.example.ui.theme.LocalBatterySaverEnabled
+
 fun Modifier.bouncyPressScale(
     interactionSource: InteractionSource,
     pressedScale: Float = 0.94f,
 ): Modifier = composed {
+    val animationLevel = LocalAnimationLevel.current
+    val batterySaver = LocalBatterySaverEnabled.current
+    if (animationLevel == AnimationLevel.OFF || batterySaver) {
+        return@composed this
+    }
+    val speedPreset = LocalAppSpeedPreset.current
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        animationSpec = if (animationLevel == AnimationLevel.REDUCED) {
+            tween(durationMillis = (90 * speedPreset.durationScale).toInt().coerceAtLeast(30))
+        } else {
+            spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium / speedPreset.durationScale,
+            )
+        },
         label = "bouncy_press_scale",
     )
     this.graphicsLayer {
@@ -276,39 +291,47 @@ fun LetterTileBadge(
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
 ) {
-    val popScale = remember { Animatable(0.72f) }
-    val flipY = remember { Animatable(-28f) }
-    val tiltZ = remember { Animatable(-9f) }
+    val animationLevel = LocalAnimationLevel.current
+    val batterySaver = LocalBatterySaverEnabled.current
+    val speedScale = LocalAppSpeedPreset.current.durationScale
+    val popScale = remember { Animatable(if (animationLevel == AnimationLevel.OFF || batterySaver) 1f else 0.72f) }
+    val flipY = remember { Animatable(if (animationLevel == AnimationLevel.FULL && !batterySaver) -28f else 0f) }
+    val tiltZ = remember { Animatable(if (animationLevel == AnimationLevel.FULL && !batterySaver) -9f else 0f) }
 
-    LaunchedEffect(letter) {
-        popScale.snapTo(0.68f)
-        popScale.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMediumLow,
-            ),
-        )
+    LaunchedEffect(letter, animationLevel, batterySaver) {
+        if (animationLevel == AnimationLevel.OFF || batterySaver) {
+            popScale.snapTo(1f)
+            flipY.snapTo(0f)
+            tiltZ.snapTo(0f)
+        } else {
+            popScale.snapTo(0.68f)
+            popScale.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = (260 * speedScale).toInt().coerceAtLeast(60)),
+            )
+        }
     }
-    LaunchedEffect(letter) {
-        flipY.snapTo(-32f)
-        flipY.animateTo(
-            targetValue = 0f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessLow,
-            ),
-        )
+    LaunchedEffect(letter, animationLevel, batterySaver) {
+        if (animationLevel == AnimationLevel.FULL && !batterySaver) {
+            flipY.snapTo(-32f)
+            flipY.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = (320 * speedScale).toInt().coerceAtLeast(80)),
+            )
+        } else {
+            flipY.snapTo(0f)
+        }
     }
-    LaunchedEffect(letter) {
-        tiltZ.snapTo(-9f)
-        tiltZ.animateTo(
-            targetValue = 0f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessLow,
-            ),
-        )
+    LaunchedEffect(letter, animationLevel, batterySaver) {
+        if (animationLevel == AnimationLevel.FULL && !batterySaver) {
+            tiltZ.snapTo(-9f)
+            tiltZ.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = (300 * speedScale).toInt().coerceAtLeast(70)),
+            )
+        } else {
+            tiltZ.snapTo(0f)
+        }
     }
 
     val tileCorner = (size.value * 0.27f).dp

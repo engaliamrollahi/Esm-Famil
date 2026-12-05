@@ -26,14 +26,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
@@ -63,9 +67,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.model.AnimationLevel
 import com.example.model.AppLanguage
+import com.example.model.AppSpeedPreset
 import com.example.model.BotDifficulty
+import com.example.model.EconomyAndEnergyEngine
 import com.example.model.GameSettings
+import com.example.model.GraphicsQuality
 import com.example.model.LetterPickMode
 import com.example.model.MusicGenre
 import com.example.model.MusicTrack
@@ -365,16 +373,25 @@ fun LanguageAndBehaviorCard(
     onSetKeepScreenOn: (Boolean) -> Unit,
     onSetConfirmBeforeStop: (Boolean) -> Unit,
     onSetReduceAnimations: (Boolean) -> Unit,
+    onSetAppSpeedPreset: (AppSpeedPreset) -> Unit = {},
+    onSetAnimationLevel: (AnimationLevel) -> Unit = {},
+    onSetGraphicsQuality: (GraphicsQuality) -> Unit = {},
+    onSetBatterySaverEnabled: (Boolean) -> Unit = {},
 ) {
-    val summary = "${settings.language.nativeTitle} • " +
-        if (settings.keepScreenOn) {
-            trTone(language, "صفحه روشن در بازی", "صفحه همیشه بیدار", "Awake in match")
+    val speedLabel = when (settings.appSpeedPreset) {
+        AppSpeedPreset.NORMAL -> tr(language, "عادی", "Normal")
+        AppSpeedPreset.FAST -> tr(language, "سریع", "Fast")
+        AppSpeedPreset.TURBO -> tr(language, "توربو ⚡", "Turbo ⚡")
+    }
+    val summary = "${settings.language.nativeTitle} • $speedLabel" +
+        if (settings.batterySaverEnabled) {
+            " • " + tr(language, "ذخیره باتری", "Battery Saver")
         } else {
-            trTone(language, "قفل عادی صفحه", "خواب عادی گوشی", "Normal screen timeout")
+            ""
         }
 
     SettingsAccordionCard(
-        title = trTone(language, "زبان و رفتار هوشمند برنامه", "زبون و اخلاقِ برنامه 😂", "Language & App Behavior"),
+        title = trTone(language, "زبان و رفتار هوشمند برنامه", "زبون و اخلاقِ برنامه 😂", "Language & Smart Behavior"),
         summary = summary,
         icon = Icons.Rounded.Translate,
         accentColor = EmeraldPlay,
@@ -419,6 +436,114 @@ fun LanguageAndBehaviorCard(
         }
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Rounded.Speed, contentDescription = null, tint = EmeraldPlay, modifier = Modifier.size(18.dp))
+                Text(
+                    text = tr(language, "سرعت اجرا و پاسخ‌دهی برنامه:", "App Speed & Responsiveness:"),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                AppSpeedPreset.entries.forEach { preset ->
+                    FilterChip(
+                        selected = settings.appSpeedPreset == preset,
+                        onClick = { onSetAppSpeedPreset(preset) },
+                        label = {
+                            Text(
+                                text = tr(language, preset.titleFa, preset.titleEn),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        },
+                        modifier = Modifier.testTag("settings_speed_${preset.name.lowercase()}"),
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Rounded.Animation, contentDescription = null, tint = LapisBlue, modifier = Modifier.size(18.dp))
+                Text(
+                    text = tr(language, "سطح انیمیشن‌ها و افکت حرکتی:", "Animation Level:"),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                AnimationLevel.entries.forEach { level ->
+                    FilterChip(
+                        selected = settings.animationLevel == level,
+                        onClick = { onSetAnimationLevel(level) },
+                        label = {
+                            Text(
+                                text = tr(language, level.titleFa, level.titleEn),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        },
+                        modifier = Modifier.testTag("settings_anim_${level.name.lowercase()}"),
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Rounded.HighQuality, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
+                Text(
+                    text = tr(language, "کیفیت گرافیک و سایه‌ها:", "Graphics Quality & Shadows:"),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                GraphicsQuality.entries.forEach { quality ->
+                    FilterChip(
+                        selected = settings.graphicsQuality == quality,
+                        onClick = { onSetGraphicsQuality(quality) },
+                        label = {
+                            Text(
+                                text = tr(language, quality.titleFa, quality.titleEn),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        },
+                        modifier = Modifier.testTag("settings_gfx_${quality.name.lowercase()}"),
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+        SettingsSwitchRow(
+            icon = Icons.Rounded.BatterySaver,
+            title = trTone(language, "حالت ذخیره انرژی باتری", "ذخیره شارژ باتری 🔋", "Smart Battery Saver"),
+            subtitle = trTone(
+                language,
+                "کاهش انیمیشن، غیرفعال‌سازی کاغذرنگی سنگین و افت کیفیت سایه برای دوام بیشتر باتری",
+                "انیمیشن سبک، بی‌خیال کاغذرنگی و شارژ بیشتر برای راندهای طولانی!",
+                "Reduces motion, blurs, and shadows to save battery",
+            ),
+            checked = settings.batterySaverEnabled,
+            onCheckedChange = onSetBatterySaverEnabled,
+            switchTestTag = "settings_battery_saver_switch",
+        )
 
         SettingsSwitchRow(
             icon = Icons.Rounded.BrightnessHigh,
@@ -480,6 +605,8 @@ fun GameplayRulesCard(
     onSetManualSecondaryLetter: (String) -> Unit = {},
     onSelectAllLetters: () -> Unit,
     onSelectPopularLetters: () -> Unit,
+    onSetAiBotSmartnessLevel: (Int) -> Unit = {},
+    onSetAiBotSpeedLevel: (Int) -> Unit = {},
 ) {
     val summary = "${formatDuration(settings.timerSeconds, language)} • " +
         tr(language, "${formatNum(settings.roundsCount)} دور", "${settings.roundsCount}R") + " • " +
@@ -529,16 +656,25 @@ fun GameplayRulesCard(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 BotDifficulty.entries.forEach { diff ->
                     FilterChip(
                         selected = settings.botDifficulty == diff,
                         onClick = { onSetBotDifficulty(diff) },
                         label = { Text(diff.title(language)) },
-                        modifier = Modifier.weight(1f),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = if (diff == BotDifficulty.UNBEATABLE) {
+                                MaterialTheme.colorScheme.tertiary
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                        modifier = Modifier.testTag("bot_diff_${diff.name.lowercase()}"),
                     )
                 }
             }
@@ -547,6 +683,101 @@ fun GameplayRulesCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            val isUnbeatable = settings.botDifficulty == BotDifficulty.UNBEATABLE
+            val effectiveSmartness = if (isUnbeatable) 10 else settings.aiBotSmartnessLevel
+            val effectiveSpeed = if (isUnbeatable) 10 else settings.aiBotSpeedLevel
+            val fillPercent = (EconomyAndEnergyEngine.botFillRate(settings.botDifficulty, effectiveSmartness) * 100f).roundToInt()
+            val paceSeconds = EconomyAndEnergyEngine.botPaceSeconds(settings.botDifficulty, effectiveSpeed)
+
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                border = BorderStroke(
+                    1.dp,
+                    if (isUnbeatable) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(Icons.Rounded.Psychology, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = tr(language, "میزان هوش حریف (۱ تا ۱۰)", "Bot Smartness (1–10)"),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Text(
+                            text = if (isUnbeatable) {
+                                tr(language, "۱۰/۱۰ قفل (۱۰۰٪)", "10/10 Locked (100%)")
+                            } else {
+                                tr(language, "${formatNum(effectiveSmartness)}/۱۰ ($fillPercent٪ پرکردن)", "$effectiveSmartness/10 ($fillPercent% fill)")
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Slider(
+                        value = effectiveSmartness.toFloat(),
+                        onValueChange = { value ->
+                            if (!isUnbeatable) onSetAiBotSmartnessLevel(value.roundToInt().coerceIn(1, 10))
+                        },
+                        valueRange = 1f..10f,
+                        steps = 8,
+                        enabled = !isUnbeatable,
+                        modifier = Modifier.testTag("bot_smartness_slider"),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(Icons.Rounded.Speed, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = tr(language, "سرعت استاپ حریف (۱۰ تا ۱ دقیقه)", "Bot Pace (10m to 1m)"),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Text(
+                            text = "${formatNum(effectiveSpeed)}/۱۰ (${formatDuration(paceSeconds, language)})",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Slider(
+                        value = effectiveSpeed.toFloat(),
+                        onValueChange = { value ->
+                            if (!isUnbeatable) onSetAiBotSpeedLevel(value.roundToInt().coerceIn(1, 10))
+                        },
+                        valueRange = 1f..10f,
+                        steps = 8,
+                        enabled = !isUnbeatable,
+                        modifier = Modifier.testTag("bot_speed_slider"),
+                    )
+                }
+            }
         }
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))

@@ -46,6 +46,7 @@ private const val OPENAI_READ_TIMEOUT_MS = 30_000
 enum class OpenAiStructuredSchema {
     WORD_FINDER,
     ROUND_JUDGE,
+    UNBEATABLE_BOT,
 }
 
 class OpenAiHttpException(
@@ -180,11 +181,37 @@ class OpenAiChatRepository(
                         "additionalProperties" to false,
                     )
                 }
+
+                OpenAiStructuredSchema.UNBEATABLE_BOT -> {
+                    val itemProps = linkedMapOf(
+                        "categoryId" to mapOf("type" to "string"),
+                        "word" to mapOf("type" to "string"),
+                    )
+                    val itemSchema = linkedMapOf<String, Any?>(
+                        "type" to "object",
+                        "properties" to itemProps,
+                        "required" to listOf("categoryId", "word"),
+                        "additionalProperties" to false,
+                    )
+                    val rootProps = linkedMapOf<String, Any?>(
+                        "answers" to linkedMapOf(
+                            "type" to "array",
+                            "items" to itemSchema,
+                        ),
+                    )
+                    linkedMapOf<String, Any?>(
+                        "type" to "object",
+                        "properties" to rootProps,
+                        "required" to listOf("answers"),
+                        "additionalProperties" to false,
+                    )
+                }
             }
 
             val schemaName = when (schema) {
                 OpenAiStructuredSchema.WORD_FINDER -> "word_finder_response"
                 OpenAiStructuredSchema.ROUND_JUDGE -> "round_judge_response"
+                OpenAiStructuredSchema.UNBEATABLE_BOT -> "unbeatable_bot_response"
             }
 
             return linkedMapOf(
@@ -785,5 +812,58 @@ class OpenAiChatRepository(
             Log.e(TAG, "ChatGPT judging failed", e)
             Result.failure(formatFriendlyError(e, language))
         }
+    }
+
+    suspend fun generateUnbeatableBotAnswers(
+        targetLetter: String,
+        secondaryTargetLetter: String?,
+        gameVariant: GameVariant,
+        categories: List<Category>,
+        language: AppLanguage,
+        aiSettings: GameSettings = GameSettings(),
+    ): Result<Map<Category, String>> {
+        if (!aiSettings.aiEnabled) {
+            return Result.failure(AiPromptBuilder.disabledErrorResult(AiProvider.CHATGPT, language))
+        }
+        val prompt = AiPromptBuilder.buildUnbeatableBotPrompt(
+            targetLetter = targetLetter,
+            secondaryTargetLetter = secondaryTargetLetter,
+            gameVariant = gameVariant,
+            categories = categories,
+            language = language,
+            aiSettings = aiSettings,
+        )
+        return try {
+            val rawJson = executeJsonWithFallback(
+                operationName = "generateUnbeatableBotAnswers",
+                aiSettings = aiSettings,
+                schema = OpenAiStructuredSchema.UNBEATABLE_BOT,
+                prompt = prompt,
+                language = language,
+            )
+            AiPromptBuilder.parseUnbeatableBotResponse(rawJson, "ChatGPT")
+        } catch (e: TimeoutCancellationException) {
+            Result.failure(formatFriendlyError(e, language))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "ChatGPT unbeatable opponent failed", e)
+            Result.failure(formatFriendlyError(e, language))
+        }
+    }
+
+    fun streamBilingualTranslate(
+        query: String,
+        toEnglish: Boolean,
+        language: AppLanguage,
+        aiSettings: GameSettings = GameSettings(),
+    ): Flow<String> {
+        val prompt = AiPromptBuilder.buildBilingualTranslatePrompt(
+            query = query,
+            toEnglish = toEnglish,
+            language = language,
+            aiSettings = aiSettings,
+        )
+        return streamChatCompletion("streamBilingualTranslate", prompt, language, aiSettings)
     }
 }

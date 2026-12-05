@@ -53,8 +53,10 @@ class PersonalizationSettingsTest {
         assertFalse(defaults.confirmBeforeStop)
 
         assertEquals(8, AppFontPreset.entries.size)
-        assertEquals(6, AppColorPalette.entries.size)
+        assertEquals(11, AppColorPalette.entries.size)
         assertEquals(4, FontScalePreset.entries.size)
         assertEquals(3, AppCornerStyle.entries.size)
+        assertEquals(0xFF0E7490L, defaults.customPrimaryColorHex)
+        assertEquals(0xFFD4AF37L, defaults.customSecondaryColorHex)
     }
 }

@@ -82,11 +82,13 @@ import com.example.ai.AiTtsController
 import com.example.ai.GeminiTextAssistUiState
 import com.example.ai.GeminiWordFinderUiState
 import com.example.ai.rememberAiTtsController
+import com.example.viewmodel.GitHubReleaseCheckState
 import com.example.data.LocalAccountUiState
 import com.example.games.PlayGamesState
 import com.example.model.AchievementProgress
 import com.example.model.AppLanguage
 import com.example.model.AppStats
+import com.example.model.BotDifficulty
 import com.example.model.DailyChallengeUiState
 import com.example.model.EnergyState
 import com.example.model.GameMode
@@ -174,6 +176,9 @@ fun EsmFamilApp(
     val aboutFeaturesAiState by viewModel.aboutFeaturesAiState.collectAsStateWithLifecycle()
     val aboutChangelogAiState by viewModel.aboutChangelogAiState.collectAsStateWithLifecycle()
     val aboutPrivacyAiState by viewModel.aboutPrivacyAiState.collectAsStateWithLifecycle()
+    val guideTranslateState by viewModel.guideTranslateState.collectAsStateWithLifecycle()
+    val gitHubReleaseCheckState by viewModel.gitHubReleaseCheckState.collectAsStateWithLifecycle()
+    val isUnbeatableBotGenerating by viewModel.isUnbeatableBotGenerating.collectAsStateWithLifecycle()
     val energyState by viewModel.energyState.collectAsStateWithLifecycle()
     val showTiredEnergyDialog by viewModel.showTiredEnergyDialog.collectAsStateWithLifecycle()
     val localAuthUiState by viewModel.localAuthUiState.collectAsStateWithLifecycle()
@@ -227,8 +232,14 @@ fun EsmFamilApp(
         customFontPath = settings.customFontPath,
         fontScalePreset = settings.fontScalePreset,
         colorPalette = settings.colorPalette,
+        customPrimaryColorHex = settings.customPrimaryColorHex,
+        customSecondaryColorHex = settings.customSecondaryColorHex,
         cornerStyle = settings.cornerStyle,
-        reduceAnimations = settings.reduceAnimations,
+        reduceAnimations = settings.effectiveReduceAnimations,
+        animationLevel = settings.animationLevel,
+        graphicsQuality = settings.graphicsQuality,
+        appSpeedPreset = settings.appSpeedPreset,
+        batterySaverEnabled = settings.batterySaverEnabled,
         hapticsEnabled = settings.hapticsEnabled,
         aiAutoReadAloud = settings.aiAutoReadAloud,
         aiProvider = settings.aiProvider,
@@ -238,6 +249,16 @@ fun EsmFamilApp(
             roundResult != null -> AppScreenStage.RESULT
             else -> AppScreenStage.HUB
         }
+        val stageAnimDuration = if (settings.effectiveAnimationsOff) {
+            0
+        } else {
+            (240f * settings.appSpeedPreset.durationScale).toInt().coerceAtLeast(40)
+        }
+        val stageExitDuration = if (settings.effectiveAnimationsOff) {
+            0
+        } else {
+            (170f * settings.appSpeedPreset.durationScale).toInt().coerceAtLeast(30)
+        }
 
         LaunchedEffect(currentStage) {
             ttsController.stop()
@@ -246,10 +267,14 @@ fun EsmFamilApp(
         AnimatedContent(
             targetState = currentStage,
             transitionSpec = {
-                (fadeIn(animationSpec = tween(250)) + scaleIn(
-                    initialScale = 0.95f,
-                    animationSpec = tween(250),
-                )) togetherWith fadeOut(animationSpec = tween(180))
+                if (settings.effectiveAnimationsOff) {
+                    fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
+                } else {
+                    (fadeIn(animationSpec = tween(stageAnimDuration)) + scaleIn(
+                        initialScale = 0.95f,
+                        animationSpec = tween(stageAnimDuration),
+                    )) togetherWith fadeOut(animationSpec = tween(stageExitDuration))
+                }
             },
             label = "app_stage_transition",
         ) { stage ->
@@ -274,7 +299,9 @@ fun EsmFamilApp(
                             keepScreenOn = settings.keepScreenOn,
                             confirmBeforeStop = settings.confirmBeforeStop,
                             hapticsEnabled = settings.hapticsEnabled,
-                            reduceAnimations = settings.reduceAnimations,
+                            reduceAnimations = settings.effectiveReduceAnimations,
+                            isUnbeatableBotGenerating = isUnbeatableBotGenerating,
+                            isUnbeatableMode = round.gameMode == GameMode.AI && settings.botDifficulty == BotDifficulty.UNBEATABLE,
                             geminiSoloHelperState = geminiSoloHelperState,
                             onAskGeminiSoloHelper = viewModel::askGeminiSoloHelper,
                             onClearGeminiSoloHelper = viewModel::clearGeminiSoloHelper,
@@ -354,6 +381,8 @@ fun EsmFamilApp(
                         aboutFeaturesAiState = aboutFeaturesAiState,
                         aboutChangelogAiState = aboutChangelogAiState,
                         aboutPrivacyAiState = aboutPrivacyAiState,
+                        guideTranslateState = guideTranslateState,
+                        gitHubReleaseCheckState = gitHubReleaseCheckState,
                         localAuthUiState = localAuthUiState,
                         ttsController = ttsController,
                         onOpenDailyLeaderboard = {
@@ -383,6 +412,7 @@ fun EsmFamilApp(
         if (showTiredEnergyDialog) {
             TiredEnergyDialog(
                 energyState = energyState,
+                playerCoins = stats.coins,
                 playerName = stats.playerName,
                 playerGender = stats.gender,
                 onDrinkCoffee = viewModel::drinkCoffeeForEnergy,
@@ -414,6 +444,8 @@ private fun MainHubScaffold(
     aboutFeaturesAiState: GeminiTextAssistUiState,
     aboutChangelogAiState: GeminiTextAssistUiState,
     aboutPrivacyAiState: GeminiTextAssistUiState,
+    guideTranslateState: GeminiTextAssistUiState,
+    gitHubReleaseCheckState: GitHubReleaseCheckState,
     localAuthUiState: LocalAccountUiState,
     ttsController: AiTtsController,
     onOpenDailyLeaderboard: () -> Unit,
@@ -558,11 +590,21 @@ private fun MainHubScaffold(
                     }
 
                     Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                        val navEnterMs = if (settings.effectiveAnimationsOff) {
+                            0
+                        } else {
+                            (220f * settings.appSpeedPreset.durationScale).toInt().coerceAtLeast(35)
+                        }
+                        val navExitMs = if (settings.effectiveAnimationsOff) {
+                            0
+                        } else {
+                            (160f * settings.appSpeedPreset.durationScale).toInt().coerceAtLeast(25)
+                        }
                         NavHost(
                             navController = navController,
                             startDestination = MainTab.HOME.route,
-                            enterTransition = { fadeIn(animationSpec = tween(220)) },
-                            exitTransition = { fadeOut(animationSpec = tween(160)) },
+                            enterTransition = { fadeIn(animationSpec = tween(navEnterMs)) },
+                            exitTransition = { fadeOut(animationSpec = tween(navExitMs)) },
                         ) {
                             composable(MainTab.HOME.route) {
                                 HomeSetupScreen(
@@ -668,6 +710,11 @@ private fun MainHubScaffold(
                                             launchSingleTop = true
                                         }
                                     },
+                                    analytics = analytics,
+                                    geminiReportCoachState = geminiReportCoachState,
+                                    onAnalyzeReportWithGemini = viewModel::analyzeReportCardWithGemini,
+                                    onClearGeminiReportCoach = viewModel::clearGeminiReportCoach,
+                                    ttsController = ttsController,
                                 )
                             }
                             composable(MainTab.GUIDE.route) {
@@ -680,6 +727,9 @@ private fun MainHubScaffold(
                                     geminiGuideState = geminiGuideState,
                                     onAskGeminiGuide = viewModel::askGeminiGuide,
                                     onClearGeminiGuide = viewModel::clearGeminiGuide,
+                                    guideTranslateState = guideTranslateState,
+                                    onTranslateBilingualWithAi = viewModel::translatePersianEnglishWithAi,
+                                    onClearGuideTranslate = viewModel::clearGuideTranslateState,
                                     ttsController = ttsController,
                                 )
                             }
@@ -701,6 +751,7 @@ private fun MainHubScaffold(
                                     onSetLanguage = viewModel::setAppLanguage,
                                     onSetThemeMode = viewModel::setThemeMode,
                                     onSetColorPalette = viewModel::setColorPalette,
+                                    onSetCustomColors = viewModel::setCustomColors,
                                     onSetCornerStyle = viewModel::setCornerStyle,
                                     onSetFontPreset = viewModel::setFontPreset,
                                     onPickCustomFont = viewModel::installCustomFont,
@@ -712,10 +763,16 @@ private fun MainHubScaffold(
                                     onSetKeepScreenOn = viewModel::setKeepScreenOn,
                                     onSetReduceAnimations = viewModel::setReduceAnimations,
                                     onSetConfirmBeforeStop = viewModel::setConfirmBeforeStop,
+                                    onSetAppSpeedPreset = viewModel::setAppSpeedPreset,
+                                    onSetAnimationLevel = viewModel::setAnimationLevel,
+                                    onSetGraphicsQuality = viewModel::setGraphicsQuality,
+                                    onSetBatterySaverEnabled = viewModel::setBatterySaverEnabled,
                                     onResetCustomizationDefaults = viewModel::resetCustomizationDefaults,
                                     onSetTimerSeconds = viewModel::setTimerSeconds,
                                     onSetRoundsCount = viewModel::setRoundsCount,
                                     onSetBotDifficulty = viewModel::setBotDifficulty,
+                                    onSetAiBotSmartnessLevel = viewModel::setAiBotSmartnessLevel,
+                                    onSetAiBotSpeedLevel = viewModel::setAiBotSpeedLevel,
                                     onSetLetterPickMode = viewModel::setLetterPickMode,
                                     onSetManualLetter = viewModel::setManualLetter,
                                     onSetManualSecondaryLetter = viewModel::setManualSecondaryLetter,
@@ -764,6 +821,9 @@ private fun MainHubScaffold(
                                     onClearChangelogAi = viewModel::clearAboutChangelogAi,
                                     onSummarizePrivacyWithGemini = viewModel::summarizeAboutPrivacyWithGemini,
                                     onClearPrivacyAi = viewModel::clearAboutPrivacyAi,
+                                    onRewardSupportAd = viewModel::grantSupportAdReward,
+                                    gitHubReleaseCheckState = gitHubReleaseCheckState,
+                                    onCheckGitHubRelease = viewModel::checkGitHubLatestRelease,
                                     ttsController = ttsController,
                                 )
                             }

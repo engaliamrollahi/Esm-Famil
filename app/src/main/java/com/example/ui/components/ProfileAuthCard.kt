@@ -672,8 +672,17 @@ fun ProfileAuthAndGoogleCard(
                     OutlinedTextField(
                         value = mobileInput,
                         onValueChange = { mobileInput = it },
-                        label = { Text(tr("شماره موبایل (اختیاری اگر ایمیل دارید)", "Mobile Number (optional if email filled)")) },
-                        placeholder = { Text("09123456789") },
+                        label = { Text(tr("شماره موبایل ایران (+98) — اختیاری اگر ایمیل دارید", "Iran Mobile (+98) — optional if email filled")) },
+                        placeholder = { Text("+98 912 345 6789") },
+                        supportingText = {
+                            Text(
+                                text = tr(
+                                    "پیش‌شماره +98 خودکار اعمال می‌شود؛ کد تایید دو مرحله‌ای درون برنامه/پیامک شبیه‌سازی‌شده یا ایمیل ارسال می‌شود.",
+                                    "+98 prefix auto-applied; 2FA code is delivered via in-app +98 SMS preview or Email.",
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        },
                         leadingIcon = { Icon(Icons.Rounded.PhoneAndroid, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         singleLine = true,

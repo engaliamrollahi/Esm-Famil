@@ -18,7 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.FolderShared
@@ -55,14 +54,17 @@ import com.example.model.AiProvider
 import com.example.model.AiResponseStyle
 import com.example.model.AiSpeechTone
 import com.example.model.AiThinkingPreset
+import com.example.model.AnimationLevel
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
 import com.example.model.AppFontPreset
 import com.example.model.AppLanguage
+import com.example.model.AppSpeedPreset
 import com.example.model.AppStats
 import com.example.model.BotDifficulty
 import com.example.model.FontScalePreset
 import com.example.model.GameSettings
+import com.example.model.GraphicsQuality
 import com.example.model.LetterPickMode
 import com.example.model.MusicTrack
 import com.example.model.OpenAiModelPreset
@@ -72,14 +74,12 @@ import com.example.model.ThemeMode
 import com.example.network.VpnStatusInfo
 import com.example.network.rememberVpnStatus
 import com.example.ui.components.AiCustomizationCard
-import com.example.ui.components.AiVpnStatusBanner
 import com.example.ui.components.AppShareSettingsCard
 import com.example.ui.components.AppearanceCustomizationCard
 import com.example.ui.components.AudioAndHapticsCard
 import com.example.ui.components.GameplayRulesCard
 import com.example.ui.components.GeminiTextAssistCard
 import com.example.ui.components.LanguageAndBehaviorCard
-import com.example.ui.components.PlayerReportCard
 import com.example.ui.components.SettingsResetCard
 import com.example.ui.components.TypographyCustomizationCard
 import com.example.ui.localization.currentAiBrand
@@ -103,10 +103,10 @@ private enum class SettingsCategoryFilter(
     APPEARANCE("appearance", "ظاهر و فونت", "Look & Font", Icons.Rounded.Palette),
     AUDIO("audio", "صدا و لرزش", "Audio & Haptics", Icons.Rounded.LibraryMusic),
     GAMEPLAY("gameplay", "قوانین و زبان", "Rules & App", Icons.Rounded.Tune),
-    REPORT("report", "آمار و کارنامه", "Player Report", Icons.Rounded.Analytics),
     DATA("data", "اشتراک و بازنشانی", "Share & Reset", Icons.Rounded.FolderShared),
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun SettingsScreen(
     settings: GameSettings,
@@ -125,6 +125,7 @@ fun SettingsScreen(
     onSetLanguage: (AppLanguage) -> Unit = {},
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetColorPalette: (AppColorPalette) -> Unit = {},
+    onSetCustomColors: (Long, Long) -> Unit = { _, _ -> },
     onSetCornerStyle: (AppCornerStyle) -> Unit = {},
     onSetFontPreset: (AppFontPreset) -> Unit = {},
     onPickCustomFont: (Uri) -> Unit = {},
@@ -136,10 +137,16 @@ fun SettingsScreen(
     onSetKeepScreenOn: (Boolean) -> Unit = {},
     onSetReduceAnimations: (Boolean) -> Unit = {},
     onSetConfirmBeforeStop: (Boolean) -> Unit = {},
+    onSetAppSpeedPreset: (AppSpeedPreset) -> Unit = {},
+    onSetAnimationLevel: (AnimationLevel) -> Unit = {},
+    onSetGraphicsQuality: (GraphicsQuality) -> Unit = {},
+    onSetBatterySaverEnabled: (Boolean) -> Unit = {},
     onResetCustomizationDefaults: () -> Unit = {},
     onSetTimerSeconds: (Int) -> Unit,
     onSetRoundsCount: (Int) -> Unit = {},
     onSetBotDifficulty: (BotDifficulty) -> Unit,
+    onSetAiBotSmartnessLevel: (Int) -> Unit = {},
+    onSetAiBotSpeedLevel: (Int) -> Unit = {},
     onSetLetterPickMode: (LetterPickMode) -> Unit = {},
     onSetManualLetter: (String) -> Unit = {},
     onSetManualSecondaryLetter: (String) -> Unit = {},
@@ -181,7 +188,6 @@ fun SettingsScreen(
     var audioExpanded by rememberSaveable { mutableStateOf(false) }
     var behaviorExpanded by rememberSaveable { mutableStateOf(false) }
     var rulesExpanded by rememberSaveable { mutableStateOf(false) }
-    var statsExpanded by rememberSaveable { mutableStateOf(false) }
     var resetExpanded by rememberSaveable { mutableStateOf(false) }
 
     fun selectFilter(filter: SettingsCategoryFilter) {
@@ -201,9 +207,6 @@ fun SettingsScreen(
             SettingsCategoryFilter.GAMEPLAY -> {
                 rulesExpanded = true
                 behaviorExpanded = true
-            }
-            SettingsCategoryFilter.REPORT -> {
-                statsExpanded = true
             }
             SettingsCategoryFilter.DATA -> {
                 resetExpanded = true
@@ -304,15 +307,6 @@ fun SettingsScreen(
                 }
             }
 
-            // Show immediate VPN warning whenever VPN is OFF (even before expanding AI card)
-            if (!vpnStatus.isConnected) {
-                AiVpnStatusBanner(
-                    vpnStatus = vpnStatus,
-                    language = lang,
-                    onRefresh = refreshVpnStatus,
-                )
-            }
-
             // Smart Settings Advisor Card
             GeminiTextAssistCard(
                 title = tr(lang, "مشاور هوشمند تنظیمات $aiBrand", "$aiBrand Settings Advisor"),
@@ -368,6 +362,7 @@ fun SettingsScreen(
                     onToggle = { appearanceExpanded = !appearanceExpanded },
                     onSetThemeMode = onSetThemeMode,
                     onSetColorPalette = onSetColorPalette,
+                    onSetCustomColors = onSetCustomColors,
                     onSetCornerStyle = onSetCornerStyle,
                 )
 
@@ -417,6 +412,10 @@ fun SettingsScreen(
                     onSetKeepScreenOn = onSetKeepScreenOn,
                     onSetConfirmBeforeStop = onSetConfirmBeforeStop,
                     onSetReduceAnimations = onSetReduceAnimations,
+                    onSetAppSpeedPreset = onSetAppSpeedPreset,
+                    onSetAnimationLevel = onSetAnimationLevel,
+                    onSetGraphicsQuality = onSetGraphicsQuality,
+                    onSetBatterySaverEnabled = onSetBatterySaverEnabled,
                 )
 
                 GameplayRulesCard(
@@ -433,25 +432,12 @@ fun SettingsScreen(
                     onSetManualSecondaryLetter = onSetManualSecondaryLetter,
                     onSelectAllLetters = onSelectAllLetters,
                     onSelectPopularLetters = onSelectPopularLetters,
+                    onSetAiBotSmartnessLevel = onSetAiBotSmartnessLevel,
+                    onSetAiBotSpeedLevel = onSetAiBotSpeedLevel,
                 )
             }
 
-            // Category 4: Player Analytics & Behavioral Report Card (Separate from Reset)
-            if (selectedFilter == SettingsCategoryFilter.ALL || selectedFilter == SettingsCategoryFilter.REPORT) {
-                PlayerReportCard(
-                    stats = stats,
-                    analytics = analytics,
-                    language = lang,
-                    expanded = statsExpanded,
-                    onToggle = { statsExpanded = !statsExpanded },
-                    geminiCoachState = geminiReportCoachState,
-                    onAnalyzeWithGemini = onAnalyzeReportWithGemini,
-                    onClearGeminiCoach = onClearGeminiReportCoach,
-                    ttsController = ttsController,
-                )
-            }
-
-            // Category 5: App Share & Settings/Stats Reset (Separate Reset Card)
+            // Category 4: App Share & Settings/Stats Reset (Separate Reset Card)
             if (selectedFilter == SettingsCategoryFilter.ALL || selectedFilter == SettingsCategoryFilter.DATA) {
                 AppShareSettingsCard(
                     language = lang,

@@ -21,10 +21,12 @@ import com.example.model.AiProvider
 import com.example.model.AiResponseStyle
 import com.example.model.AiSpeechTone
 import com.example.model.AiThinkingPreset
+import com.example.model.AnimationLevel
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
 import com.example.model.AppFontPreset
 import com.example.model.AppLanguage
+import com.example.model.AppSpeedPreset
 import com.example.model.AppStats
 import com.example.model.BotDifficulty
 import com.example.model.CachedCategoryDescriptor
@@ -33,12 +35,15 @@ import com.example.model.CategoryEvaluation
 import com.example.model.DailyChallengeSubmission
 import com.example.model.DailyLeaderboardEntry
 import com.example.model.EconomyAndEnergyEngine
+import com.example.model.EnergyPurchaseResult
+import com.example.model.EnergyPurchaseStatus
 import com.example.model.EnergyState
 import com.example.model.FontScalePreset
 import com.example.model.GameCharacterHero
 import com.example.model.GameMode
 import com.example.model.GameSettings
 import com.example.model.GameVariant
+import com.example.model.GraphicsQuality
 import com.example.model.HonorBadge
 import com.example.model.LetterPickMode
 import com.example.model.LocalCacheStatus
@@ -103,6 +108,14 @@ class SettingsRepository(private val context: Context) {
         val AI_SPEECH_TONE = stringPreferencesKey("ai_speech_tone")
         val AI_CREATIVITY = floatPreferencesKey("ai_creativity")
         val AI_AUTO_READ_ALOUD = booleanPreferencesKey("ai_auto_read_aloud")
+        val AI_BOT_SMARTNESS_LEVEL = intPreferencesKey("ai_bot_smartness_level")
+        val AI_BOT_SPEED_LEVEL = intPreferencesKey("ai_bot_speed_level")
+        val CUSTOM_PRIMARY_COLOR_HEX = longPreferencesKey("custom_primary_color_hex")
+        val CUSTOM_SECONDARY_COLOR_HEX = longPreferencesKey("custom_secondary_color_hex")
+        val ANIMATION_LEVEL = stringPreferencesKey("animation_level")
+        val GRAPHICS_QUALITY = stringPreferencesKey("graphics_quality")
+        val APP_SPEED_PRESET = stringPreferencesKey("app_speed_preset")
+        val BATTERY_SAVER_ENABLED = booleanPreferencesKey("battery_saver_enabled")
 
         val PLAYER_NAME = stringPreferencesKey("player_name")
         val PLAYER_AVATAR = stringPreferencesKey("player_avatar")
@@ -235,6 +248,14 @@ class SettingsRepository(private val context: Context) {
             aiSpeechTone = AiSpeechTone.fromId(prefs[Keys.AI_SPEECH_TONE]),
             aiCreativity = (prefs[Keys.AI_CREATIVITY] ?: 0.7f).coerceIn(0.2f, 1.2f),
             aiAutoReadAloud = prefs[Keys.AI_AUTO_READ_ALOUD] ?: false,
+            aiBotSmartnessLevel = (prefs[Keys.AI_BOT_SMARTNESS_LEVEL] ?: 7).coerceIn(1, 10),
+            aiBotSpeedLevel = (prefs[Keys.AI_BOT_SPEED_LEVEL] ?: 6).coerceIn(1, 10),
+            customPrimaryColorHex = prefs[Keys.CUSTOM_PRIMARY_COLOR_HEX] ?: 0xFF0E7490L,
+            customSecondaryColorHex = prefs[Keys.CUSTOM_SECONDARY_COLOR_HEX] ?: 0xFFD97706L,
+            animationLevel = AnimationLevel.fromId(prefs[Keys.ANIMATION_LEVEL]),
+            graphicsQuality = GraphicsQuality.fromId(prefs[Keys.GRAPHICS_QUALITY]),
+            appSpeedPreset = AppSpeedPreset.fromId(prefs[Keys.APP_SPEED_PRESET]),
+            batterySaverEnabled = prefs[Keys.BATTERY_SAVER_ENABLED] ?: false,
         )
     }
 
@@ -420,9 +441,18 @@ class SettingsRepository(private val context: Context) {
                 aiSpeechTone = AiSpeechTone.fromId(prefs[Keys.AI_SPEECH_TONE]),
                 aiCreativity = (prefs[Keys.AI_CREATIVITY] ?: 0.7f).coerceIn(0.2f, 1.2f),
                 aiAutoReadAloud = prefs[Keys.AI_AUTO_READ_ALOUD] ?: false,
+                aiBotSmartnessLevel = (prefs[Keys.AI_BOT_SMARTNESS_LEVEL] ?: 7).coerceIn(1, 10),
+                aiBotSpeedLevel = (prefs[Keys.AI_BOT_SPEED_LEVEL] ?: 6).coerceIn(1, 10),
+                customPrimaryColorHex = prefs[Keys.CUSTOM_PRIMARY_COLOR_HEX] ?: 0xFF0E7490L,
+                customSecondaryColorHex = prefs[Keys.CUSTOM_SECONDARY_COLOR_HEX] ?: 0xFFD97706L,
+                animationLevel = AnimationLevel.fromId(prefs[Keys.ANIMATION_LEVEL]),
+                graphicsQuality = GraphicsQuality.fromId(prefs[Keys.GRAPHICS_QUALITY]),
+                appSpeedPreset = AppSpeedPreset.fromId(prefs[Keys.APP_SPEED_PRESET]),
+                batterySaverEnabled = prefs[Keys.BATTERY_SAVER_ENABLED] ?: false,
             )
 
             val updated = transform(current)
+            val effectiveReduce = updated.reduceAnimations || updated.batterySaverEnabled || updated.animationLevel != AnimationLevel.FULL
             prefs[Keys.SELECTED_LETTERS] = updated.selectedLetters.ifEmpty { PERSIAN_ALPHABET.toSet() }
             prefs[Keys.TIMER_SECONDS] = updated.timerSeconds
             prefs[Keys.ROUNDS_COUNT] = updated.roundsCount.coerceIn(1, 5)
@@ -448,7 +478,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SFX_VOLUME] = updated.sfxVolume.coerceIn(0f, 1f)
             prefs[Keys.HAPTICS_ENABLED] = updated.hapticsEnabled
             prefs[Keys.KEEP_SCREEN_ON] = updated.keepScreenOn
-            prefs[Keys.REDUCE_ANIMATIONS] = updated.reduceAnimations
+            prefs[Keys.REDUCE_ANIMATIONS] = effectiveReduce
             prefs[Keys.CONFIRM_BEFORE_STOP] = updated.confirmBeforeStop
             prefs[Keys.AI_ENABLED] = updated.aiEnabled
             prefs[Keys.AI_PROVIDER] = updated.aiProvider.id
@@ -459,6 +489,14 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.AI_SPEECH_TONE] = updated.aiSpeechTone.id
             prefs[Keys.AI_CREATIVITY] = updated.aiCreativity.coerceIn(0.2f, 1.2f)
             prefs[Keys.AI_AUTO_READ_ALOUD] = updated.aiAutoReadAloud
+            prefs[Keys.AI_BOT_SMARTNESS_LEVEL] = updated.aiBotSmartnessLevel.coerceIn(1, 10)
+            prefs[Keys.AI_BOT_SPEED_LEVEL] = updated.aiBotSpeedLevel.coerceIn(1, 10)
+            prefs[Keys.CUSTOM_PRIMARY_COLOR_HEX] = updated.customPrimaryColorHex
+            prefs[Keys.CUSTOM_SECONDARY_COLOR_HEX] = updated.customSecondaryColorHex
+            prefs[Keys.ANIMATION_LEVEL] = updated.animationLevel.id
+            prefs[Keys.GRAPHICS_QUALITY] = updated.graphicsQuality.id
+            prefs[Keys.APP_SPEED_PRESET] = updated.appSpeedPreset.id
+            prefs[Keys.BATTERY_SAVER_ENABLED] = updated.batterySaverEnabled
         }
     }
 
@@ -664,7 +702,7 @@ class SettingsRepository(private val context: Context) {
                 MatchOutcome.LOSS -> 0
             }
             val nextBestStreak = maxOf(oldStats.bestWinStreak, nextStreak)
-            val nextHardWins = if (isWin && gameMode == GameMode.AI && difficulty == BotDifficulty.HARD) {
+            val nextHardWins = if (isWin && gameMode == GameMode.AI && (difficulty == BotDifficulty.HARD || difficulty == BotDifficulty.UNBEATABLE)) {
                 oldStats.hardWins + 1
             } else {
                 oldStats.hardWins
@@ -881,7 +919,7 @@ class SettingsRepository(private val context: Context) {
 
             val easyWin = if (won && gameMode == GameMode.AI && difficulty == BotDifficulty.EASY) 1 else 0
             val mediumWin = if (won && gameMode == GameMode.AI && difficulty == BotDifficulty.MEDIUM) 1 else 0
-            val hardWin = if (won && gameMode == GameMode.AI && difficulty == BotDifficulty.HARD) 1 else 0
+            val hardWin = if (won && gameMode == GameMode.AI && (difficulty == BotDifficulty.HARD || difficulty == BotDifficulty.UNBEATABLE)) 1 else 0
             val localGame = if (gameMode == GameMode.LOCAL_NETWORK) 1 else 0
             val localWin = if (won && gameMode == GameMode.LOCAL_NETWORK) 1 else 0
 
@@ -977,6 +1015,88 @@ class SettingsRepository(private val context: Context) {
             consumed = canStart
         }
         return consumed
+    }
+
+    suspend fun drinkCoffeeForOneEnergyWithPayment(): EnergyPurchaseResult {
+        val nowMs = System.currentTimeMillis()
+        val todayKey = EconomyAndEnergyEngine.localTodayDateKey(nowMs)
+        var outcome = EnergyPurchaseResult(
+            status = EnergyPurchaseStatus.ALREADY_FULL,
+            energyState = EnergyState(),
+            remainingCoins = 0,
+            requiredCoins = EconomyAndEnergyEngine.COFFEE_COST_COINS,
+        )
+        context.dataStore.edit { prefs ->
+            val currentState = EnergyState(
+                currentEnergy = prefs[Keys.ENERGY_REMAINING] ?: EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+                maxEnergy = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+                lastResetDateKey = prefs[Keys.ENERGY_DATE_KEY].orEmpty(),
+                nextRecoveryAtMs = prefs[Keys.ENERGY_NEXT_RECOVERY_MS] ?: 0L,
+                energyDrinkBoostActive = prefs[Keys.ENERGY_DRINK_BOOST_ACTIVE] ?: false,
+            )
+            val currentCoins = (prefs[Keys.PLAYER_COINS] ?: 0).coerceAtLeast(0)
+            outcome = EconomyAndEnergyEngine.purchaseCoffeeEnergy(
+                state = currentState,
+                currentCoins = currentCoins,
+                todayDateKey = todayKey,
+                nowMs = nowMs,
+            )
+            if (outcome.status == EnergyPurchaseStatus.SUCCESS) {
+                prefs[Keys.ENERGY_REMAINING] = outcome.energyState.currentEnergy
+                prefs[Keys.ENERGY_DATE_KEY] = outcome.energyState.lastResetDateKey
+                prefs[Keys.ENERGY_NEXT_RECOVERY_MS] = outcome.energyState.nextRecoveryAtMs
+                prefs[Keys.ENERGY_DRINK_BOOST_ACTIVE] = outcome.energyState.energyDrinkBoostActive
+                prefs[Keys.PLAYER_COINS] = outcome.remainingCoins
+            }
+        }
+        return outcome
+    }
+
+    suspend fun drinkEnergyDrinkForBoostWithPayment(): EnergyPurchaseResult {
+        val nowMs = System.currentTimeMillis()
+        val todayKey = EconomyAndEnergyEngine.localTodayDateKey(nowMs)
+        var outcome = EnergyPurchaseResult(
+            status = EnergyPurchaseStatus.INSUFFICIENT_COINS,
+            energyState = EnergyState(),
+            remainingCoins = 0,
+            requiredCoins = EconomyAndEnergyEngine.ENERGY_DRINK_COST_COINS,
+        )
+        context.dataStore.edit { prefs ->
+            val currentState = EnergyState(
+                currentEnergy = prefs[Keys.ENERGY_REMAINING] ?: EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+                maxEnergy = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+                lastResetDateKey = prefs[Keys.ENERGY_DATE_KEY].orEmpty(),
+                nextRecoveryAtMs = prefs[Keys.ENERGY_NEXT_RECOVERY_MS] ?: 0L,
+                energyDrinkBoostActive = prefs[Keys.ENERGY_DRINK_BOOST_ACTIVE] ?: false,
+            )
+            val currentCoins = (prefs[Keys.PLAYER_COINS] ?: 0).coerceAtLeast(0)
+            outcome = EconomyAndEnergyEngine.purchaseEnergyDrinkBoost(
+                state = currentState,
+                currentCoins = currentCoins,
+                todayDateKey = todayKey,
+                nowMs = nowMs,
+            )
+            if (outcome.status == EnergyPurchaseStatus.SUCCESS) {
+                prefs[Keys.ENERGY_REMAINING] = outcome.energyState.currentEnergy
+                prefs[Keys.ENERGY_DATE_KEY] = outcome.energyState.lastResetDateKey
+                prefs[Keys.ENERGY_NEXT_RECOVERY_MS] = outcome.energyState.nextRecoveryAtMs
+                prefs[Keys.ENERGY_DRINK_BOOST_ACTIVE] = outcome.energyState.energyDrinkBoostActive
+                prefs[Keys.PLAYER_COINS] = outcome.remainingCoins
+            }
+        }
+        return outcome
+    }
+
+    suspend fun grantAdShowcaseSupportCoins(
+        amount: Int = EconomyAndEnergyEngine.REWARDED_AD_SHOWCASE_COINS,
+    ): Int {
+        var newBalance = 0
+        context.dataStore.edit { prefs ->
+            val current = (prefs[Keys.PLAYER_COINS] ?: 0).coerceAtLeast(0)
+            newBalance = current + amount.coerceAtLeast(0)
+            prefs[Keys.PLAYER_COINS] = newBalance
+        }
+        return newBalance
     }
 
     suspend fun drinkCoffeeForOneEnergy(): EnergyState {
