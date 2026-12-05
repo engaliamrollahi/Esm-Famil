@@ -27,7 +27,10 @@ import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VpnKey
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -49,12 +52,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ai.AiTtsController
 import com.example.ai.OpenAiChatRepository
 import com.example.model.AiModelPreset
 import com.example.model.AiProvider
 import com.example.model.AiResponseStyle
 import com.example.model.AiSpeechTone
 import com.example.model.AiThinkingPreset
+import com.example.model.AiTtsGender
+import com.example.model.AiTtsLanguage
 import com.example.model.AppLanguage
 import com.example.model.GameSettings
 import com.example.model.OpenAiModelPreset
@@ -206,6 +212,9 @@ fun AiCustomizationCard(
     onSetAiSpeechTone: (AiSpeechTone) -> Unit = {},
     onSetAiCreativity: (Float) -> Unit,
     onSetAiAutoReadAloud: (Boolean) -> Unit,
+    onSetAiTtsLanguage: (AiTtsLanguage) -> Unit = {},
+    onSetAiTtsGender: (AiTtsGender) -> Unit = {},
+    ttsController: AiTtsController? = null,
     onResetAiDefaults: () -> Unit,
 ) {
     val vpnLabel = if (vpnStatus.isConnected) {
@@ -802,47 +811,292 @@ fun AiCustomizationCard(
             }
         }
 
-        // Auto Read-Aloud Switch
+        // Built-in Cloud AI Voice & Accent Studio (No Device Persian TTS Required)
         Surface(
             shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
-            modifier = Modifier.fillMaxWidth(),
+            color = PersianTeal.copy(alpha = 0.06f),
+            border = BorderStroke(1.1.dp, PersianTeal.copy(alpha = 0.32f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("settings_ai_tts_studio_card"),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                    contentDescription = null,
-                    tint = PersianTeal,
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = tr(language, "روخوانی خودکار پاسخ‌های $brandLabel", "Auto Read-Aloud $brandLabel Replies"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Translate,
+                        contentDescription = null,
+                        tint = PersianTeal,
+                        modifier = Modifier.size(19.dp),
                     )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = trTone(
+                                language,
+                                "گوینده داخلی هوش مصنوعی (بدون نیاز به TTS گوشی)",
+                                "گوینده داخلی خفن (حتی اگه گوشیت TTS فارسی نداره!)",
+                                "Built-in AI Voice (No Device TTS Needed)",
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = PersianTeal,
+                        )
+                        Text(
+                            text = tr(
+                                language,
+                                "پخش خودکار صدای فارسی و لهجه‌های انگلیسی مستقیماً با جمنای بدون وابستگی به تنظیمات TTS گوشی.",
+                                "Synthesizes natural Persian & English voices directly in-app, even on phones missing Persian TTS.",
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                // Voice Language & Accent Selection
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = tr(
-                            language,
-                            "پس از تکمیل هر پاسخ، متن به‌صورت خودکار با صدا خوانده شود",
-                            "Automatically read new AI responses aloud once completed",
-                        ),
+                        text = tr(language, "زبان و لهجه گوینده:", "Voice Language & Accent:"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        AiTtsLanguage.entries.forEach { ttsLang ->
+                            val selected = settings.aiTtsLanguage == ttsLang
+                            FilterChip(
+                                selected = selected,
+                                enabled = settings.aiEnabled,
+                                onClick = { onSetAiTtsLanguage(ttsLang) },
+                                label = {
+                                    Text(
+                                        text = ttsLang.title(language),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                },
+                                leadingIcon = if (selected) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp),
+                                            tint = PersianTeal,
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = PersianTeal.copy(alpha = 0.16f),
+                                    selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+                                ),
+                                modifier = Modifier.testTag("settings_ai_tts_lang_${ttsLang.id}"),
+                            )
+                        }
+                    }
+                    Text(
+                        text = settings.aiTtsLanguage.subtitle(language),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(
-                    checked = settings.aiAutoReadAloud,
-                    onCheckedChange = onSetAiAutoReadAloud,
-                    enabled = settings.aiEnabled,
-                    modifier = Modifier.testTag("settings_ai_auto_tts_switch"),
-                )
+
+                // Voice Gender Selection (Male vs Female)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = tr(language, "جنسیت صدای گوینده:", "Narrator Voice Gender:"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AiTtsGender.entries.forEach { gender ->
+                            val selected = settings.aiTtsGender == gender
+                            val accent = if (gender == AiTtsGender.FEMALE) PersianTeal else LapisBlue
+                            val resolvedVoice = AiTtsController.resolveVoiceName(gender, settings.aiSpeechTone)
+                            Surface(
+                                onClick = { onSetAiTtsGender(gender) },
+                                enabled = settings.aiEnabled,
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (selected) {
+                                    accent.copy(alpha = 0.14f)
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                },
+                                border = BorderStroke(
+                                    if (selected) 1.5.dp else 1.dp,
+                                    if (selected) accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("settings_ai_tts_gender_${gender.id}"),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(
+                                            text = gender.title(language),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                            color = if (selected) accent else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        if (selected) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.CheckCircle,
+                                                contentDescription = null,
+                                                tint = accent,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = "${gender.subtitle(language)} ($resolvedVoice)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Live Test Voice Preview Button
+                if (ttsController != null) {
+                    val previewId = "settings_tts_preview"
+                    val isSpeakingPreview = ttsController.isSpeakingId(previewId)
+                    val isSynthesizingPreview = ttsController.isSynthesizingId(previewId)
+                    val isActivePreview = isSpeakingPreview || isSynthesizingPreview
+
+                    OutlinedButton(
+                        onClick = {
+                            ttsController.toggleSpeak(
+                                utteranceId = previewId,
+                                rawText = settings.aiTtsLanguage.sampleTestPhrase,
+                                appLanguage = language,
+                                ttsLanguage = settings.aiTtsLanguage,
+                                ttsGender = settings.aiTtsGender,
+                                speechTone = settings.aiSpeechTone,
+                            )
+                        },
+                        enabled = settings.aiEnabled,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(
+                            1.1.dp,
+                            if (isActivePreview) ScoreZeroRed.copy(alpha = 0.65f) else PersianTeal.copy(alpha = 0.6f),
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_ai_tts_test_button"),
+                    ) {
+                        if (isSynthesizingPreview) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                color = PersianTeal,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (isSpeakingPreview) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
+                                contentDescription = null,
+                                tint = if (isSpeakingPreview) ScoreZeroRed else PersianTeal,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = when {
+                                isSynthesizingPreview -> tr(language, "در حال ساخت صدای گوینده...", "Preparing AI voice preview...")
+                                isSpeakingPreview -> tr(language, "توقف پخش نمونه", "Stop Voice Preview")
+                                else -> tr(
+                                    language,
+                                    "تست صدای ${settings.aiTtsLanguage.title(language)} (${settings.aiTtsGender.title(language)})",
+                                    "Test ${settings.aiTtsLanguage.title(language)} (${settings.aiTtsGender.title(language)})",
+                                )
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSpeakingPreview) ScoreZeroRed else PersianTeal,
+                        )
+                    }
+
+                    val ttsStatusMsg = ttsController.statusMessage
+                    if (!ttsStatusMsg.isNullOrBlank()) {
+                        Text(
+                            text = ttsStatusMsg,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ScoreZeroRed,
+                        )
+                    }
+                }
+
+                // Auto Read-Aloud Switch
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                            contentDescription = null,
+                            tint = PersianTeal,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = tr(language, "روخوانی خودکار پاسخ‌های $brandLabel", "Auto Read-Aloud $brandLabel Replies"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = tr(
+                                    language,
+                                    "پس از تکمیل هر پاسخ، متن به‌صورت خودکار با گوینده داخلی خوانده شود",
+                                    "Automatically read new AI responses aloud using the built-in voice",
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = settings.aiAutoReadAloud,
+                            onCheckedChange = onSetAiAutoReadAloud,
+                            enabled = settings.aiEnabled,
+                            modifier = Modifier.testTag("settings_ai_auto_tts_switch"),
+                        )
+                    }
+                }
             }
         }
 

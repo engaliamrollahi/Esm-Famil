@@ -264,9 +264,9 @@ class ReportCardProAndReleaseTest {
     @Test
     fun `release history catalog provides localized Jalali and Gregorian dates plus next version forecast`() {
         val entries = ReleaseHistoryCatalog.entries
-        assertEquals(42, entries.size)
+        assertEquals(47, entries.size)
         assertEquals(1, entries.first().version)
-        assertEquals(42, entries.last().version)
+        assertEquals(47, entries.last().version)
         assertEquals("2026-11-22", entries.first().releaseGregorianDate)
         assertEquals("۱۴۰۵/۰۹/۰۱", entries.first().localizedDate(AppLanguage.PERSIAN))
 
@@ -276,7 +276,7 @@ class ReportCardProAndReleaseTest {
         assertEquals("۱۴۰۵/۰۹/۱۴", latest.localizedDate(AppLanguage.PERSIAN_SLANG))
 
         val cadence = ReleaseHistoryCatalog.computeCadenceStats()
-        assertEquals(42, cadence.latestVersion)
+        assertEquals(47, cadence.latestVersion)
         assertEquals(14, cadence.activeDaysCount)
         assertTrue(cadence.avgUpdatesPerDay >= 2f)
         assertTrue(cadence.avgHoursBetweenUpdates in 4f..12f)

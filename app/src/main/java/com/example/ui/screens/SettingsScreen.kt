@@ -54,6 +54,8 @@ import com.example.model.AiProvider
 import com.example.model.AiResponseStyle
 import com.example.model.AiSpeechTone
 import com.example.model.AiThinkingPreset
+import com.example.model.AiTtsGender
+import com.example.model.AiTtsLanguage
 import com.example.model.AnimationLevel
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
@@ -170,6 +172,8 @@ fun SettingsScreen(
     onSetAiSpeechTone: (AiSpeechTone) -> Unit = {},
     onSetAiCreativity: (Float) -> Unit = {},
     onSetAiAutoReadAloud: (Boolean) -> Unit = {},
+    onSetAiTtsLanguage: (AiTtsLanguage) -> Unit = {},
+    onSetAiTtsGender: (AiTtsGender) -> Unit = {},
     onResetAiSettingsDefaults: () -> Unit = {},
     ttsController: AiTtsController? = null,
     modifier: Modifier = Modifier,
@@ -349,6 +353,9 @@ fun SettingsScreen(
                     onSetAiSpeechTone = onSetAiSpeechTone,
                     onSetAiCreativity = onSetAiCreativity,
                     onSetAiAutoReadAloud = onSetAiAutoReadAloud,
+                    onSetAiTtsLanguage = onSetAiTtsLanguage,
+                    onSetAiTtsGender = onSetAiTtsGender,
+                    ttsController = ttsController,
                     onResetAiDefaults = onResetAiSettingsDefaults,
                 )
             }

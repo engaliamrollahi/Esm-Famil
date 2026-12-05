@@ -8,6 +8,8 @@ import com.example.model.AiProvider
 import com.example.model.AiResponseStyle
 import com.example.model.AiSpeechTone
 import com.example.model.AiThinkingPreset
+import com.example.model.AiTtsGender
+import com.example.model.AiTtsLanguage
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
 import com.example.model.AppFontPreset
@@ -459,6 +461,11 @@ fun AiResponseStyle.title(language: AppLanguage): String = tr(language, titleFa,
 fun AiSpeechTone.title(language: AppLanguage): String = trTone(language, titleFa, titleSlangFa, titleEn)
 fun AiSpeechTone.subtitle(language: AppLanguage): String = tr(language, subtitleFa, subtitleEn)
 fun AiSpeechTone.sample(language: AppLanguage): String = tr(language, sampleFa, sampleEn)
+
+fun AiTtsLanguage.title(language: AppLanguage): String = trTone(language, titleFa, titleSlangFa, titleEn)
+fun AiTtsLanguage.subtitle(language: AppLanguage): String = tr(language, subtitleFa, subtitleEn)
+fun AiTtsGender.title(language: AppLanguage): String = trTone(language, titleFa, titleSlangFa, titleEn)
+fun AiTtsGender.subtitle(language: AppLanguage): String = tr(language, subtitleFa, subtitleEn)
 
 @Composable
 @ReadOnlyComposable

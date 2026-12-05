@@ -40,6 +40,8 @@ import com.example.model.AiProvider
 import com.example.model.AiResponseStyle
 import com.example.model.AiSpeechTone
 import com.example.model.AiThinkingPreset
+import com.example.model.AiTtsGender
+import com.example.model.AiTtsLanguage
 import com.example.model.AnimationLevel
 import com.example.model.OpenAiModelPreset
 import com.example.model.AppColorPalette
@@ -2037,6 +2039,20 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setAiTtsLanguage(ttsLanguage: AiTtsLanguage) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(aiTtsLanguage = ttsLanguage) }
+        }
+    }
+
+    fun setAiTtsGender(ttsGender: AiTtsGender) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(aiTtsGender = ttsGender) }
+        }
+    }
+
     fun resetAiSettingsDefaults() {
         soundManager.playTap()
         val lang = settings.value.language
@@ -2052,6 +2068,8 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     aiSpeechTone = AiSpeechTone.FORMAL,
                     aiCreativity = 0.7f,
                     aiAutoReadAloud = false,
+                    aiTtsLanguage = AiTtsLanguage.AUTO,
+                    aiTtsGender = AiTtsGender.FEMALE,
                 )
             }
             _syncNotice.value = trTone(
@@ -2082,8 +2100,11 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     openAiModelPreset = current.openAiModelPreset,
                     aiThinkingPreset = current.aiThinkingPreset,
                     aiResponseStyle = current.aiResponseStyle,
+                    aiSpeechTone = current.aiSpeechTone,
                     aiCreativity = current.aiCreativity,
                     aiAutoReadAloud = current.aiAutoReadAloud,
+                    aiTtsLanguage = current.aiTtsLanguage,
+                    aiTtsGender = current.aiTtsGender,
                 )
             }
             _syncNotice.value = tr(

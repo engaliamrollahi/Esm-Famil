@@ -7,6 +7,7 @@ import com.example.model.GameAvatarGenre
 import com.example.model.GameCharacterCatalog
 import com.example.model.GameFranchise
 import com.example.model.PlayerAvatar
+import com.example.ui.components.heroDrawableRes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -47,6 +48,19 @@ class GameAvatarAndLocalAuthTest {
     }
 
     @Test
+    fun `all 93 game character heroes resolve to distinct studio portrait drawables`() {
+        val heroes = GameCharacterCatalog.allCharacters
+        assertEquals(93, heroes.size)
+        val resolvedDrawables = heroes.mapNotNull { hero ->
+            val resId = heroDrawableRes(hero)
+            assertNotNull("Missing studio portrait drawable for ${hero.id}", resId)
+            resId
+        }
+        assertEquals(93, resolvedDrawables.size)
+        assertEquals("Every hero should have a distinct portrait drawable", 93, resolvedDrawables.toSet().size)
+    }
+
+    @Test
     fun `registration requires username, password, and at least one of mobile or email`() {
         val missingContact = LocalAccountAuthManager.validateRegistration(
             usernameRaw = "hero_player1",
@@ -66,7 +80,7 @@ class GameAvatarAndLocalAuthTest {
             existingAccounts = emptyList(),
         )
         assertTrue(mobileOnly is RegistrationValidationResult.Valid)
-        assertEquals("09123456789", (mobileOnly as RegistrationValidationResult.Valid).cleanMobile)
+        assertEquals("+989123456789", (mobileOnly as RegistrationValidationResult.Valid).cleanMobile)
 
         val emailOnly = LocalAccountAuthManager.validateRegistration(
             usernameRaw = "hero_email",
@@ -140,7 +154,7 @@ class GameAvatarAndLocalAuthTest {
         assertTrue(emailChallenge.issuedCode.all { it.isDigit() })
         assertTrue(emailChallenge.availableChannels.containsAll(listOf(OtpDeliveryChannel.EMAIL, OtpDeliveryChannel.MOBILE)))
         assertEquals("gh***@taskforce.io", emailChallenge.maskedEmail)
-        assertEquals("0912****543", emailChallenge.maskedMobile)
+        assertEquals("+98 912****543", emailChallenge.maskedMobile)
 
         val mobileChallenge = LocalAccountAuthManager.createTwoFactorChallenge(
             account = account,
@@ -148,7 +162,7 @@ class GameAvatarAndLocalAuthTest {
             nowMs = 1_000_500L,
         )
         assertEquals(OtpDeliveryChannel.MOBILE, mobileChallenge.selectedChannel)
-        assertEquals("0912****543", mobileChallenge.codeSentToDisplay)
+        assertEquals("+98 912****543", mobileChallenge.codeSentToDisplay)
         assertNotEquals(0L, mobileChallenge.expiresAtMs)
 
         val encoded = LocalAccountAuthManager.encodeAccounts(listOf(account))

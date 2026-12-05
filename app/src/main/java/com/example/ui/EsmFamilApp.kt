@@ -243,6 +243,9 @@ fun EsmFamilApp(
         hapticsEnabled = settings.hapticsEnabled,
         aiAutoReadAloud = settings.aiAutoReadAloud,
         aiProvider = settings.aiProvider,
+        aiTtsLanguage = settings.aiTtsLanguage,
+        aiTtsGender = settings.aiTtsGender,
+        aiSpeechTone = settings.aiSpeechTone,
     ) {
         val currentStage = when {
             activeRound != null -> AppScreenStage.GAMEPLAY
@@ -800,6 +803,8 @@ private fun MainHubScaffold(
                                     onSetAiSpeechTone = viewModel::setAiSpeechTone,
                                     onSetAiCreativity = viewModel::setAiCreativity,
                                     onSetAiAutoReadAloud = viewModel::setAiAutoReadAloud,
+                                    onSetAiTtsLanguage = viewModel::setAiTtsLanguage,
+                                    onSetAiTtsGender = viewModel::setAiTtsGender,
                                     onResetAiSettingsDefaults = viewModel::resetAiSettingsDefaults,
                                     ttsController = ttsController,
                                 )

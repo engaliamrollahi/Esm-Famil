@@ -1,11 +1,14 @@
 package com.example
 
 import com.example.ai.AiPromptBuilder
+import com.example.ai.AiTtsController
 import com.example.ai.GeminiAiRepository
 import com.example.model.AiModelPreset
 import com.example.model.AiResponseStyle
 import com.example.model.AiSpeechTone
 import com.example.model.AiThinkingPreset
+import com.example.model.AiTtsGender
+import com.example.model.AiTtsLanguage
 import com.example.model.AppLanguage
 import com.example.model.Category
 import com.example.model.GameSettings
@@ -97,6 +100,71 @@ class AiSettingsAndVpnV33Test {
         assertEquals("2026-11-22", ReleaseHistoryCatalog.entries.first().releaseGregorianDate)
         assertEquals("2026-12-05", ReleaseHistoryCatalog.entries.last().releaseGregorianDate)
         val versions = ReleaseHistoryCatalog.entries.map { it.version }
-        assertEquals((1..42).toList(), versions)
+        assertEquals((1..47).toList(), versions)
+    }
+
+    @Test
+    fun `built in AI TTS supports Persian plus US GB IN English accents and Male Female voices`() {
+        val defaults = GameSettings()
+        assertEquals(AiTtsLanguage.AUTO, defaults.aiTtsLanguage)
+        assertEquals(AiTtsGender.FEMALE, defaults.aiTtsGender)
+
+        assertEquals(
+            setOf("auto", "fa-IR", "en-US", "en-GB", "en-IN"),
+            AiTtsLanguage.entries.map { it.id }.toSet(),
+        )
+        assertEquals(setOf(AiTtsGender.FEMALE, AiTtsGender.MALE), AiTtsGender.entries.toSet())
+
+        // AUTO detects Persian text even if app UI is English, and English text cleanly
+        assertEquals(
+            "fa-IR",
+            AiTtsController.resolveLanguageCode(AiTtsLanguage.AUTO, "سلام دنیا", AppLanguage.ENGLISH),
+        )
+        assertEquals(
+            "en-US",
+            AiTtsController.resolveLanguageCode(AiTtsLanguage.AUTO, "Hello world", AppLanguage.PERSIAN),
+        )
+        assertEquals(
+            "en-GB",
+            AiTtsController.resolveLanguageCode(AiTtsLanguage.ENGLISH_GB, "سلام", AppLanguage.PERSIAN),
+        )
+        assertEquals(
+            "en-IN",
+            AiTtsController.resolveLanguageCode(AiTtsLanguage.ENGLISH_IN, "سلام", AppLanguage.PERSIAN),
+        )
+        assertEquals(
+            "fa-IR",
+            AiTtsController.resolveLanguageCode(AiTtsLanguage.PERSIAN, "Hello", AppLanguage.ENGLISH),
+        )
+
+        // Male & Female prebuilt voices remain distinct per tone
+        AiSpeechTone.entries.forEach { tone ->
+            val femaleVoice = AiTtsController.resolveVoiceName(AiTtsGender.FEMALE, tone)
+            val maleVoice = AiTtsController.resolveVoiceName(AiTtsGender.MALE, tone)
+            assertNotEquals(femaleVoice, maleVoice)
+            assertTrue(femaleVoice.isNotBlank())
+            assertTrue(maleVoice.isNotBlank())
+        }
+
+        // Standard 44-byte RIFF/WAVE header is cleanly stripped while headerless L16 PCM stays untouched
+        val fakeWav = ByteArray(48) { idx -> idx.toByte() }
+        fakeWav[0] = 'R'.code.toByte()
+        fakeWav[1] = 'I'.code.toByte()
+        fakeWav[2] = 'F'.code.toByte()
+        fakeWav[3] = 'F'.code.toByte()
+        fakeWav[8] = 'W'.code.toByte()
+        fakeWav[9] = 'A'.code.toByte()
+        fakeWav[10] = 'V'.code.toByte()
+        fakeWav[11] = 'E'.code.toByte()
+        fakeWav[36] = 'd'.code.toByte()
+        fakeWav[37] = 'a'.code.toByte()
+        fakeWav[38] = 't'.code.toByte()
+        fakeWav[39] = 'a'.code.toByte()
+        val stripped = AiTtsController.stripWavHeaderIfPresent(fakeWav, "audio/wav")
+        assertEquals(4, stripped.size)
+
+        val rawPcm = ByteArray(48) { 7 }
+        val untouched = AiTtsController.stripWavHeaderIfPresent(rawPcm, "audio/l16")
+        assertEquals(48, untouched.size)
     }
 }

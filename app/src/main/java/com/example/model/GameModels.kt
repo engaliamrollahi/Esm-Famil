@@ -631,6 +631,118 @@ enum class AiSpeechTone(
     }
 }
 
+enum class AiTtsLanguage(
+    val id: String,
+    val bcp47Code: String?,
+    val titleFa: String,
+    val titleSlangFa: String,
+    val titleEn: String,
+    val subtitleFa: String,
+    val subtitleEn: String,
+    val accentStyleHint: String,
+    val sampleTestPhrase: String,
+) {
+    AUTO(
+        id = "auto",
+        bcp47Code = null,
+        titleFa = "خودکار (هوشمند)",
+        titleSlangFa = "خودکار (تشخیص هوشمند 🤖)",
+        titleEn = "Auto Detect",
+        subtitleFa = "تشخیص خودکار فارسی یا انگلیسی بر اساس متن و زبان برنامه",
+        subtitleEn = "Automatically selects Persian (fa-IR) or English based on text",
+        accentStyleHint = "natural native pronunciation",
+        sampleTestPhrase = "سلام! من گوینده هوشمند بازی اسم فامیل هستم و بدون نیاز به TTS گوشی شما متن‌ها را به زیبایی می‌خوانم.",
+    ),
+    PERSIAN(
+        id = "fa-IR",
+        bcp47Code = "fa-IR",
+        titleFa = "فارسی (ایران)",
+        titleSlangFa = "فارسیِ شیک (ایران 🇮🇷)",
+        titleEn = "Persian (Iran)",
+        subtitleFa = "تلفظ اصیل فارسی معیار حتی روی گوشی‌های بدون TTS فارسی",
+        subtitleEn = "Native Iranian Persian voice even without device Persian TTS",
+        accentStyleHint = "Speak in fluent, warm, natural native Iranian Persian",
+        sampleTestPhrase = "درود بر شما! این صدای اختصاصی هوش مصنوعی برنامه است و روی تمام گوشی‌ها بدون نیاز به بسته صوتی فارسی کار می‌کند.",
+    ),
+    ENGLISH_US(
+        id = "en-US",
+        bcp47Code = "en-US",
+        titleFa = "انگلیسی آمریکایی",
+        titleSlangFa = "انگلیسی آمریکایی (🇺🇸)",
+        titleEn = "American English (US)",
+        subtitleFa = "لهجه استاندارد و روان انگلیسی آمریکایی (en-US)",
+        subtitleEn = "Clear General American English accent (en-US)",
+        accentStyleHint = "Speak with a crisp, natural General American English accent",
+        sampleTestPhrase = "Hey there! You are listening to the built-in American English AI voice inside Esm Famil.",
+    ),
+    ENGLISH_GB(
+        id = "en-GB",
+        bcp47Code = "en-GB",
+        titleFa = "انگلیسی بریتانیایی",
+        titleSlangFa = "انگلیسی بریتانیایی (🇬🇧)",
+        titleEn = "British English (UK)",
+        subtitleFa = "لهجه اصیل و شیک انگلیسی بریتانیایی (en-GB)",
+        subtitleEn = "Refined British Received Pronunciation accent (en-GB)",
+        accentStyleHint = "Speak with a refined, articulate British English RP accent",
+        sampleTestPhrase = "Good day! You are listening to the built-in British English voice studio inside Esm Famil.",
+    ),
+    ENGLISH_IN(
+        id = "en-IN",
+        bcp47Code = "en-IN",
+        titleFa = "انگلیسی هندی",
+        titleSlangFa = "انگلیسی هندی (🇮🇳)",
+        titleEn = "Indian English (IN)",
+        subtitleFa = "لهجه واضح و گرم انگلیسی هندی (en-IN)",
+        subtitleEn = "Warm, expressive Indian English accent (en-IN)",
+        accentStyleHint = "Speak with a warm, clear, natural Indian English accent",
+        sampleTestPhrase = "Namaste and hello! This is the built-in Indian English AI voice ready for your next round.",
+    );
+
+    companion object {
+        fun fromId(raw: String?): AiTtsLanguage {
+            val clean = raw?.trim().orEmpty()
+            return entries.find {
+                it.id.equals(clean, ignoreCase = true) || it.name.equals(clean, ignoreCase = true)
+            } ?: AUTO
+        }
+    }
+}
+
+enum class AiTtsGender(
+    val id: String,
+    val titleFa: String,
+    val titleSlangFa: String,
+    val titleEn: String,
+    val subtitleFa: String,
+    val subtitleEn: String,
+) {
+    FEMALE(
+        id = "female",
+        titleFa = "زن (صدای بانو)",
+        titleSlangFa = "بانو (صدای خانوم 👩)",
+        titleEn = "Female",
+        subtitleFa = "گوینده خانم با صدای گرم و شفاف",
+        subtitleEn = "Warm, clear female narrator",
+    ),
+    MALE(
+        id = "male",
+        titleFa = "مرد (صدای آقا)",
+        titleSlangFa = "آقا (صدای مردونه 👨)",
+        titleEn = "Male",
+        subtitleFa = "گوینده آقا با صدای رسا و پرانرژی",
+        subtitleEn = "Rich, expressive male narrator",
+    );
+
+    companion object {
+        fun fromId(raw: String?): AiTtsGender {
+            val clean = raw?.trim().orEmpty()
+            return entries.find {
+                it.id.equals(clean, ignoreCase = true) || it.name.equals(clean, ignoreCase = true)
+            } ?: FEMALE
+        }
+    }
+}
+
 const val REFEREE_AUTO = "AUTO"
 const val REFEREE_SELF = "SELF"
 const val MAX_MULTIPLAYER_PLAYERS = 12
@@ -680,6 +792,8 @@ data class GameSettings(
     val aiSpeechTone: AiSpeechTone = AiSpeechTone.FORMAL,
     val aiCreativity: Float = 0.7f,
     val aiAutoReadAloud: Boolean = false,
+    val aiTtsLanguage: AiTtsLanguage = AiTtsLanguage.AUTO,
+    val aiTtsGender: AiTtsGender = AiTtsGender.FEMALE,
 ) {
     val effectiveAnimationsOff: Boolean
         get() = batterySaverEnabled || animationLevel == AnimationLevel.OFF

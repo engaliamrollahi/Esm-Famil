@@ -71,6 +71,9 @@ import com.example.ui.localization.tr
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.LapisBlue
 import com.example.ui.theme.LocalAiAutoReadAloud
+import com.example.ui.theme.LocalAiSpeechTone
+import com.example.ui.theme.LocalAiTtsGender
+import com.example.ui.theme.LocalAiTtsLanguage
 import com.example.ui.theme.PersianTeal
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.RoyalGoldLip
@@ -88,8 +91,11 @@ fun AutoReadAloudEffect(
 ) {
     val autoRead = LocalAiAutoReadAloud.current
     val lang = currentAppLanguage()
+    val ttsLanguage = LocalAiTtsLanguage.current
+    val ttsGender = LocalAiTtsGender.current
+    val speechTone = LocalAiSpeechTone.current
     var lastSpokenText by rememberSaveable(utteranceId) { mutableStateOf("") }
-    LaunchedEffect(autoRead, ttsController.isReady, utteranceId, completedText) {
+    LaunchedEffect(autoRead, ttsController.isReady, utteranceId, completedText, ttsLanguage, ttsGender, speechTone) {
         val candidate = completedText?.trim().orEmpty()
         if (autoRead && ttsController.isReady && candidate.isNotEmpty() && candidate != lastSpokenText) {
             lastSpokenText = candidate
@@ -97,6 +103,9 @@ fun AutoReadAloudEffect(
                 utteranceId = utteranceId,
                 rawText = candidate,
                 appLanguage = lang,
+                ttsLanguage = ttsLanguage,
+                ttsGender = ttsGender,
+                speechTone = speechTone,
             )
         }
     }
@@ -110,7 +119,12 @@ fun AiReadAloudButton(
     modifier: Modifier = Modifier,
 ) {
     val lang = currentAppLanguage()
+    val ttsLanguage = LocalAiTtsLanguage.current
+    val ttsGender = LocalAiTtsGender.current
+    val speechTone = LocalAiSpeechTone.current
     val speaking = ttsController.isSpeakingId(utteranceId)
+    val synthesizing = ttsController.isSynthesizingId(utteranceId)
+    val active = speaking || synthesizing
     val cleanable = textToRead.isNotBlank()
     if (!cleanable) return
 
@@ -121,34 +135,45 @@ fun AiReadAloudButton(
                     utteranceId = utteranceId,
                     rawText = textToRead,
                     appLanguage = lang,
+                    ttsLanguage = ttsLanguage,
+                    ttsGender = ttsGender,
+                    speechTone = speechTone,
                 )
             },
             shape = RoundedCornerShape(12.dp),
             border = BorderStroke(
                 1.dp,
-                if (speaking) ScoreZeroRed.copy(alpha = 0.65f) else PersianTeal.copy(alpha = 0.55f),
+                if (active) ScoreZeroRed.copy(alpha = 0.65f) else PersianTeal.copy(alpha = 0.55f),
             ),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             modifier = modifier
                 .minimumInteractiveComponentSize()
                 .testTag("ai_tts_button_$utteranceId"),
         ) {
-            Icon(
-                imageVector = if (speaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
-                contentDescription = if (speaking) {
-                    tr("توقف خواندن متن", "Stop reading aloud")
-                } else {
-                    tr("خواندن متن هوش مصنوعی", "Read AI response aloud")
-                },
-                tint = if (speaking) ScoreZeroRed else PersianTeal,
-                modifier = Modifier.size(17.dp),
-            )
+            if (synthesizing) {
+                CircularProgressIndicator(
+                    strokeWidth = 2.dp,
+                    color = PersianTeal,
+                    modifier = Modifier.size(15.dp),
+                )
+            } else {
+                Icon(
+                    imageVector = if (speaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
+                    contentDescription = if (speaking) {
+                        tr("توقف خواندن متن", "Stop reading aloud")
+                    } else {
+                        tr("خواندن متن هوش مصنوعی", "Read AI response aloud")
+                    },
+                    tint = if (speaking) ScoreZeroRed else PersianTeal,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = if (speaking) {
-                    tr("توقف صدا", "Stop Voice")
-                } else {
-                    tr("خواندن متن", "Read Aloud")
+                text = when {
+                    synthesizing -> tr("در حال ساخت صدا...", "Preparing voice...")
+                    speaking -> tr("توقف صدا", "Stop Voice")
+                    else -> tr("خواندن متن", "Read Aloud")
                 },
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,

@@ -21,6 +21,8 @@ import com.example.model.AiProvider
 import com.example.model.AiResponseStyle
 import com.example.model.AiSpeechTone
 import com.example.model.AiThinkingPreset
+import com.example.model.AiTtsGender
+import com.example.model.AiTtsLanguage
 import com.example.model.AnimationLevel
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
@@ -108,6 +110,8 @@ class SettingsRepository(private val context: Context) {
         val AI_SPEECH_TONE = stringPreferencesKey("ai_speech_tone")
         val AI_CREATIVITY = floatPreferencesKey("ai_creativity")
         val AI_AUTO_READ_ALOUD = booleanPreferencesKey("ai_auto_read_aloud")
+        val AI_TTS_LANGUAGE = stringPreferencesKey("ai_tts_language")
+        val AI_TTS_GENDER = stringPreferencesKey("ai_tts_gender")
         val AI_BOT_SMARTNESS_LEVEL = intPreferencesKey("ai_bot_smartness_level")
         val AI_BOT_SPEED_LEVEL = intPreferencesKey("ai_bot_speed_level")
         val CUSTOM_PRIMARY_COLOR_HEX = longPreferencesKey("custom_primary_color_hex")
@@ -248,6 +252,8 @@ class SettingsRepository(private val context: Context) {
             aiSpeechTone = AiSpeechTone.fromId(prefs[Keys.AI_SPEECH_TONE]),
             aiCreativity = (prefs[Keys.AI_CREATIVITY] ?: 0.7f).coerceIn(0.2f, 1.2f),
             aiAutoReadAloud = prefs[Keys.AI_AUTO_READ_ALOUD] ?: false,
+            aiTtsLanguage = AiTtsLanguage.fromId(prefs[Keys.AI_TTS_LANGUAGE]),
+            aiTtsGender = AiTtsGender.fromId(prefs[Keys.AI_TTS_GENDER]),
             aiBotSmartnessLevel = (prefs[Keys.AI_BOT_SMARTNESS_LEVEL] ?: 7).coerceIn(1, 10),
             aiBotSpeedLevel = (prefs[Keys.AI_BOT_SPEED_LEVEL] ?: 6).coerceIn(1, 10),
             customPrimaryColorHex = prefs[Keys.CUSTOM_PRIMARY_COLOR_HEX] ?: 0xFF0E7490L,
@@ -441,6 +447,8 @@ class SettingsRepository(private val context: Context) {
                 aiSpeechTone = AiSpeechTone.fromId(prefs[Keys.AI_SPEECH_TONE]),
                 aiCreativity = (prefs[Keys.AI_CREATIVITY] ?: 0.7f).coerceIn(0.2f, 1.2f),
                 aiAutoReadAloud = prefs[Keys.AI_AUTO_READ_ALOUD] ?: false,
+                aiTtsLanguage = AiTtsLanguage.fromId(prefs[Keys.AI_TTS_LANGUAGE]),
+                aiTtsGender = AiTtsGender.fromId(prefs[Keys.AI_TTS_GENDER]),
                 aiBotSmartnessLevel = (prefs[Keys.AI_BOT_SMARTNESS_LEVEL] ?: 7).coerceIn(1, 10),
                 aiBotSpeedLevel = (prefs[Keys.AI_BOT_SPEED_LEVEL] ?: 6).coerceIn(1, 10),
                 customPrimaryColorHex = prefs[Keys.CUSTOM_PRIMARY_COLOR_HEX] ?: 0xFF0E7490L,
@@ -489,6 +497,8 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.AI_SPEECH_TONE] = updated.aiSpeechTone.id
             prefs[Keys.AI_CREATIVITY] = updated.aiCreativity.coerceIn(0.2f, 1.2f)
             prefs[Keys.AI_AUTO_READ_ALOUD] = updated.aiAutoReadAloud
+            prefs[Keys.AI_TTS_LANGUAGE] = updated.aiTtsLanguage.id
+            prefs[Keys.AI_TTS_GENDER] = updated.aiTtsGender.id
             prefs[Keys.AI_BOT_SMARTNESS_LEVEL] = updated.aiBotSmartnessLevel.coerceIn(1, 10)
             prefs[Keys.AI_BOT_SPEED_LEVEL] = updated.aiBotSpeedLevel.coerceIn(1, 10)
             prefs[Keys.CUSTOM_PRIMARY_COLOR_HEX] = updated.customPrimaryColorHex

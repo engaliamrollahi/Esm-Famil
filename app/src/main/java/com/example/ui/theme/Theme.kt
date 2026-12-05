@@ -17,6 +17,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.lerp
 import com.example.model.AiProvider
+import com.example.model.AiSpeechTone
+import com.example.model.AiTtsGender
+import com.example.model.AiTtsLanguage
 import com.example.model.AnimationLevel
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
@@ -33,6 +36,9 @@ val LocalReduceAnimations = staticCompositionLocalOf { false }
 val LocalHapticsEnabled = staticCompositionLocalOf { true }
 val LocalAiAutoReadAloud = staticCompositionLocalOf { false }
 val LocalAiProvider = staticCompositionLocalOf { AiProvider.GEMINI }
+val LocalAiTtsLanguage = staticCompositionLocalOf { AiTtsLanguage.AUTO }
+val LocalAiTtsGender = staticCompositionLocalOf { AiTtsGender.FEMALE }
+val LocalAiSpeechTone = staticCompositionLocalOf { AiSpeechTone.FORMAL }
 val LocalPersonaProfile = staticCompositionLocalOf { PersonaProfile() }
 val LocalAnimationLevel = staticCompositionLocalOf { AnimationLevel.FULL }
 val LocalGraphicsQuality = staticCompositionLocalOf { GraphicsQuality.HIGH }
@@ -492,6 +498,9 @@ fun EsmFamilTheme(
     hapticsEnabled: Boolean = true,
     aiAutoReadAloud: Boolean = false,
     aiProvider: AiProvider = AiProvider.GEMINI,
+    aiTtsLanguage: AiTtsLanguage = AiTtsLanguage.AUTO,
+    aiTtsGender: AiTtsGender = AiTtsGender.FEMALE,
+    aiSpeechTone: AiSpeechTone = AiSpeechTone.FORMAL,
     persona: PersonaProfile = PersonaProfile(),
     content: @Composable () -> Unit,
 ) {
@@ -533,6 +542,9 @@ fun EsmFamilTheme(
         LocalHapticsEnabled provides hapticsEnabled,
         LocalAiAutoReadAloud provides aiAutoReadAloud,
         LocalAiProvider provides aiProvider,
+        LocalAiTtsLanguage provides aiTtsLanguage,
+        LocalAiTtsGender provides aiTtsGender,
+        LocalAiSpeechTone provides aiSpeechTone,
         LocalPersonaProfile provides persona,
     ) {
         MaterialTheme(
