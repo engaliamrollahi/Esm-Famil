@@ -83,9 +83,12 @@ import com.example.ai.GeminiTextAssistUiState
 import com.example.ai.GeminiWordFinderUiState
 import com.example.ai.rememberAiTtsController
 import com.example.viewmodel.GitHubReleaseCheckState
+import com.example.viewmodel.WelcomeSpeechEvent
 import com.example.data.LocalAccountUiState
+import com.example.data.VariantTextHelper
 import com.example.games.PlayGamesState
 import com.example.model.AchievementProgress
+import com.example.model.AiTtsLanguage
 import com.example.model.AppLanguage
 import com.example.model.AppStats
 import com.example.model.BotDifficulty
@@ -183,6 +186,8 @@ fun EsmFamilApp(
     val energyState by viewModel.energyState.collectAsStateWithLifecycle()
     val showTiredEnergyDialog by viewModel.showTiredEnergyDialog.collectAsStateWithLifecycle()
     val localAuthUiState by viewModel.localAuthUiState.collectAsStateWithLifecycle()
+    val welcomeSpeechEvent by viewModel.welcomeSpeechEvent.collectAsStateWithLifecycle()
+    val localizedWelcomeName by viewModel.localizedWelcomeName.collectAsStateWithLifecycle()
     var showDailyLeaderboardDialog by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
@@ -246,6 +251,8 @@ fun EsmFamilApp(
         aiProvider = settings.aiProvider,
         aiTtsLanguage = settings.aiTtsLanguage,
         aiTtsGender = settings.aiTtsGender,
+        aiTtsSpeed = settings.aiTtsSpeed,
+        aiTtsPauseBetweenLines = settings.aiTtsPauseBetweenLines,
         aiSpeechTone = settings.aiSpeechTone,
     ) {
         val currentStage = when {
@@ -264,8 +271,41 @@ fun EsmFamilApp(
             (170f * settings.appSpeedPreset.durationScale).toInt().coerceAtLeast(30)
         }
 
+        var previousStage by remember { mutableStateOf(currentStage) }
         LaunchedEffect(currentStage) {
-            ttsController.stop()
+            if (previousStage != currentStage) {
+                previousStage = currentStage
+                ttsController.stop()
+            }
+        }
+
+        LaunchedEffect(welcomeSpeechEvent?.id, currentStage, settings.soundEnabled) {
+            val event = welcomeSpeechEvent ?: return@LaunchedEffect
+            if (currentStage != AppScreenStage.HUB) {
+                viewModel.consumeWelcomeSpeech(event.id)
+                return@LaunchedEffect
+            }
+            viewModel.consumeWelcomeSpeech(event.id)
+            if (!settings.soundEnabled) return@LaunchedEffect
+            if (!event.forceReplay && (ttsController.isSpeaking || ttsController.isSynthesizing)) {
+                return@LaunchedEffect
+            }
+            val resolvedTtsLang = if (VariantTextHelper.containsPersianLetters(event.spokenMessage)) {
+                AiTtsLanguage.PERSIAN
+            } else {
+                settings.aiTtsLanguage
+            }
+            ttsController.speak(
+                utteranceId = "welcome_${event.id}",
+                rawText = event.spokenMessage,
+                appLanguage = settings.language,
+                ttsLanguage = resolvedTtsLang,
+                ttsGender = settings.aiTtsGender,
+                speechTone = settings.aiSpeechTone,
+                speed = settings.aiTtsSpeed,
+                pauseBetweenLines = settings.aiTtsPauseBetweenLines,
+                suppressErrors = !event.forceReplay,
+            )
         }
 
         AnimatedContent(
@@ -389,6 +429,7 @@ fun EsmFamilApp(
                         guideTranslateState = guideTranslateState,
                         gitHubReleaseCheckState = gitHubReleaseCheckState,
                         localAuthUiState = localAuthUiState,
+                        localizedWelcomeName = localizedWelcomeName,
                         ttsController = ttsController,
                         onOpenDailyLeaderboard = {
                             viewModel.refreshDailyLeaderboard(showLoading = true)
@@ -453,6 +494,7 @@ private fun MainHubScaffold(
     guideTranslateState: GeminiTextAssistUiState,
     gitHubReleaseCheckState: GitHubReleaseCheckState,
     localAuthUiState: LocalAccountUiState,
+    localizedWelcomeName: String,
     ttsController: AiTtsController,
     onOpenDailyLeaderboard: () -> Unit,
     activity: Activity?,
@@ -462,8 +504,12 @@ private fun MainHubScaffold(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: MainTab.HOME.route
 
+    var previousRoute by remember { mutableStateOf(currentRoute) }
     LaunchedEffect(currentRoute) {
-        ttsController.stop()
+        if (previousRoute != currentRoute) {
+            previousRoute = currentRoute
+            ttsController.stop()
+        }
     }
 
     val scope = rememberCoroutineScope()
@@ -721,6 +767,8 @@ private fun MainHubScaffold(
                                     onAnalyzeReportWithGemini = viewModel::analyzeReportCardWithGemini,
                                     onClearGeminiReportCoach = viewModel::clearGeminiReportCoach,
                                     ttsController = ttsController,
+                                    localizedWelcomeName = localizedWelcomeName,
+                                    onReplayWelcome = viewModel::replayWelcomeGreeting,
                                 )
                             }
                             composable(MainTab.GUIDE.route) {
@@ -808,6 +856,8 @@ private fun MainHubScaffold(
                                     onSetAiAutoReadAloud = viewModel::setAiAutoReadAloud,
                                     onSetAiTtsLanguage = viewModel::setAiTtsLanguage,
                                     onSetAiTtsGender = viewModel::setAiTtsGender,
+                                    onSetAiTtsSpeed = viewModel::setAiTtsSpeed,
+                                    onSetAiTtsPauseBetweenLines = viewModel::setAiTtsPauseBetweenLines,
                                     onResetAiSettingsDefaults = viewModel::resetAiSettingsDefaults,
                                     ttsController = ttsController,
                                 )

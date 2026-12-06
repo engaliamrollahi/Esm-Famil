@@ -38,6 +38,8 @@ val LocalAiAutoReadAloud = staticCompositionLocalOf { false }
 val LocalAiProvider = staticCompositionLocalOf { AiProvider.GEMINI }
 val LocalAiTtsLanguage = staticCompositionLocalOf { AiTtsLanguage.AUTO }
 val LocalAiTtsGender = staticCompositionLocalOf { AiTtsGender.FEMALE }
+val LocalAiTtsSpeed = staticCompositionLocalOf { 1.0f }
+val LocalAiTtsPauseBetweenLines = staticCompositionLocalOf { true }
 val LocalAiSpeechTone = staticCompositionLocalOf { AiSpeechTone.FORMAL }
 val LocalPersonaProfile = staticCompositionLocalOf { PersonaProfile() }
 val LocalAnimationLevel = staticCompositionLocalOf { AnimationLevel.FULL }
@@ -500,6 +502,8 @@ fun EsmFamilTheme(
     aiProvider: AiProvider = AiProvider.GEMINI,
     aiTtsLanguage: AiTtsLanguage = AiTtsLanguage.AUTO,
     aiTtsGender: AiTtsGender = AiTtsGender.FEMALE,
+    aiTtsSpeed: Float = 1.0f,
+    aiTtsPauseBetweenLines: Boolean = true,
     aiSpeechTone: AiSpeechTone = AiSpeechTone.FORMAL,
     persona: PersonaProfile = PersonaProfile(),
     content: @Composable () -> Unit,
@@ -544,6 +548,8 @@ fun EsmFamilTheme(
         LocalAiProvider provides aiProvider,
         LocalAiTtsLanguage provides aiTtsLanguage,
         LocalAiTtsGender provides aiTtsGender,
+        LocalAiTtsSpeed provides aiTtsSpeed,
+        LocalAiTtsPauseBetweenLines provides aiTtsPauseBetweenLines,
         LocalAiSpeechTone provides aiSpeechTone,
         LocalPersonaProfile provides persona,
     ) {

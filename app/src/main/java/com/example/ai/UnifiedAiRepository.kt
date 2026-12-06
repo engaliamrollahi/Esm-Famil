@@ -189,4 +189,16 @@ class UnifiedAiRepository(
             AiProvider.CHATGPT -> openAi.streamBilingualTranslate(query, toEnglish, language, aiSettings)
         }
     }
+
+    suspend fun localizePlayerNameToPersian(
+        rawName: String,
+        finglishBaseline: String,
+        language: AppLanguage,
+        aiSettings: GameSettings = GameSettings(),
+    ): Result<String> {
+        return when (aiSettings.aiProvider) {
+            AiProvider.GEMINI -> gemini.localizePlayerNameToPersian(rawName, finglishBaseline, language, aiSettings)
+            AiProvider.CHATGPT -> openAi.localizePlayerNameToPersian(rawName, finglishBaseline, language, aiSettings)
+        }
+    }
 }

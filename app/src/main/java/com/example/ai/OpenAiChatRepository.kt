@@ -1016,4 +1016,77 @@ class OpenAiChatRepository(
         )
         return streamChatCompletion("streamBilingualTranslate", prompt, language, aiSettings)
     }
+
+    suspend fun localizePlayerNameToPersian(
+        rawName: String,
+        finglishBaseline: String,
+        language: AppLanguage,
+        aiSettings: GameSettings = GameSettings(),
+    ): Result<String> {
+        if (!aiSettings.aiEnabled) {
+            return Result.failure(AiPromptBuilder.disabledErrorResult(AiProvider.CHATGPT, language))
+        }
+        val prompt = AiPromptBuilder.buildPlayerNameLocalizationPrompt(
+            rawName = rawName,
+            finglishBaseline = finglishBaseline,
+        )
+        return try {
+            val apiKey = requireConfiguredKey(language)
+            val primaryPreset = aiSettings.openAiModelPreset
+            val primaryPayload = buildChatRequestJson(
+                modelPreset = primaryPreset,
+                thinkingPreset = AiThinkingPreset.FAST,
+                creativity = 0.25f,
+                prompt = prompt,
+                stream = false,
+            )
+            val raw = try {
+                withTimeout(8_000L) {
+                    executeJsonCompletion(apiKey, primaryPayload)
+                }
+            } catch (e: CancellationException) {
+                if (e !is TimeoutCancellationException) throw e
+                currentCoroutineContext().ensureActive()
+                val fallbackPayload = buildChatRequestJson(
+                    modelPreset = OpenAiModelPreset.GPT_4O_MINI,
+                    thinkingPreset = AiThinkingPreset.FAST,
+                    creativity = 0.25f,
+                    prompt = prompt,
+                    stream = false,
+                    modelNameOverride = FALLBACK_MODEL_NAME,
+                    supportsTemperatureOverride = true,
+                )
+                withTimeout(8_000L) {
+                    executeJsonCompletion(apiKey, fallbackPayload)
+                }
+            } catch (primaryErr: Exception) {
+                currentCoroutineContext().ensureActive()
+                if (!isFailoverEligible(primaryErr) || primaryPreset.modelName == FALLBACK_MODEL_NAME) {
+                    throw primaryErr
+                }
+                val fallbackPayload = buildChatRequestJson(
+                    modelPreset = OpenAiModelPreset.GPT_4O_MINI,
+                    thinkingPreset = AiThinkingPreset.FAST,
+                    creativity = 0.25f,
+                    prompt = prompt,
+                    stream = false,
+                    modelNameOverride = FALLBACK_MODEL_NAME,
+                    supportsTemperatureOverride = true,
+                )
+                withTimeout(8_000L) {
+                    executeJsonCompletion(apiKey, fallbackPayload)
+                }
+            }
+            Result.success(AiPromptBuilder.sanitizeLocalizedPlayerName(raw, finglishBaseline))
+        } catch (e: CancellationException) {
+            if (e is TimeoutCancellationException) {
+                Result.failure(formatFriendlyError(e, language))
+            } else {
+                throw e
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "ChatGPT player-name localization fell back locally", e)
+            Result.failure(formatFriendlyError(e, language))
+        }
+    }
 }

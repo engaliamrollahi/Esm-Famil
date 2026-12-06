@@ -651,7 +651,7 @@ enum class AiTtsLanguage(
         subtitleFa = "تشخیص خودکار فارسی یا انگلیسی بر اساس متن و زبان برنامه",
         subtitleEn = "Automatically selects Persian (fa-IR) or English based on text",
         accentStyleHint = "natural native pronunciation",
-        sampleTestPhrase = "سلام! من گوینده هوشمند بازی اسم فامیل هستم و بدون نیاز به TTS گوشی شما متن‌ها را به زیبایی می‌خوانم.",
+        sampleTestPhrase = "سلام! من گوینده هوشمند بازی اسم فامیل هستم.\nاین خط دوم تست صدا برای بررسی مکث و سرعت خواندن است.\nامیدوارم در این دور از بازی امتیاز کامل بگیرید!",
     ),
     PERSIAN(
         id = "fa-IR",
@@ -662,7 +662,7 @@ enum class AiTtsLanguage(
         subtitleFa = "تلفظ اصیل فارسی معیار حتی روی گوشی‌های بدون TTS فارسی",
         subtitleEn = "Native Iranian Persian voice even without device Persian TTS",
         accentStyleHint = "Speak in fluent, warm, natural native Iranian Persian",
-        sampleTestPhrase = "درود بر شما! این صدای اختصاصی هوش مصنوعی برنامه است و روی تمام گوشی‌ها بدون نیاز به بسته صوتی فارسی کار می‌کند.",
+        sampleTestPhrase = "درود بر شما! این صدای اختصاصی هوش مصنوعی برنامه است.\nتمام خط‌های متن بدون بریدگی و با سرعت دلخواه شما خوانده می‌شوند.\nآماده رقابت در بازی اسم فامیل هستید؟",
     ),
     ENGLISH_US(
         id = "en-US",
@@ -673,7 +673,7 @@ enum class AiTtsLanguage(
         subtitleFa = "لهجه استاندارد و روان انگلیسی آمریکایی (en-US)",
         subtitleEn = "Clear General American English accent (en-US)",
         accentStyleHint = "Speak with a crisp, natural General American English accent",
-        sampleTestPhrase = "Hey there! You are listening to the built-in American English AI voice inside Esm Famil.",
+        sampleTestPhrase = "Hey there! You are listening to the built-in American English AI voice.\nLine two checks your preferred reading speed and line-pause setting.\nGood luck scoring big in Esm Famil!",
     ),
     ENGLISH_GB(
         id = "en-GB",
@@ -684,7 +684,7 @@ enum class AiTtsLanguage(
         subtitleFa = "لهجه اصیل و شیک انگلیسی بریتانیایی (en-GB)",
         subtitleEn = "Refined British Received Pronunciation accent (en-GB)",
         accentStyleHint = "Speak with a refined, articulate British English RP accent",
-        sampleTestPhrase = "Good day! You are listening to the built-in British English voice studio inside Esm Famil.",
+        sampleTestPhrase = "Good day! You are listening to the built-in British English voice studio.\nThis second line previews your chosen reading pace and pause flow.\nBest of luck in your next round!",
     ),
     ENGLISH_IN(
         id = "en-IN",
@@ -695,7 +695,7 @@ enum class AiTtsLanguage(
         subtitleFa = "لهجه واضح و گرم انگلیسی هندی (en-IN)",
         subtitleEn = "Warm, expressive Indian English accent (en-IN)",
         accentStyleHint = "Speak with a warm, clear, natural Indian English accent",
-        sampleTestPhrase = "Namaste and hello! This is the built-in Indian English AI voice ready for your next round.",
+        sampleTestPhrase = "Namaste and hello! This is the built-in Indian English AI voice.\nThis second line previews your custom reading speed and line pauses.\nEnjoy playing Esm Famil!",
     );
 
     companion object {
@@ -794,6 +794,8 @@ data class GameSettings(
     val aiAutoReadAloud: Boolean = false,
     val aiTtsLanguage: AiTtsLanguage = AiTtsLanguage.AUTO,
     val aiTtsGender: AiTtsGender = AiTtsGender.FEMALE,
+    val aiTtsSpeed: Float = 1.0f,
+    val aiTtsPauseBetweenLines: Boolean = true,
 ) {
     val effectiveAnimationsOff: Boolean
         get() = batterySaverEnabled || animationLevel == AnimationLevel.OFF

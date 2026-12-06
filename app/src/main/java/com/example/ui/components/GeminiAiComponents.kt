@@ -74,6 +74,8 @@ import com.example.ui.theme.LocalAiAutoReadAloud
 import com.example.ui.theme.LocalAiSpeechTone
 import com.example.ui.theme.LocalAiTtsGender
 import com.example.ui.theme.LocalAiTtsLanguage
+import com.example.ui.theme.LocalAiTtsPauseBetweenLines
+import com.example.ui.theme.LocalAiTtsSpeed
 import com.example.ui.theme.PersianTeal
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.RoyalGoldLip
@@ -93,9 +95,21 @@ fun AutoReadAloudEffect(
     val lang = currentAppLanguage()
     val ttsLanguage = LocalAiTtsLanguage.current
     val ttsGender = LocalAiTtsGender.current
+    val ttsSpeed = LocalAiTtsSpeed.current
+    val pauseBetweenLines = LocalAiTtsPauseBetweenLines.current
     val speechTone = LocalAiSpeechTone.current
     var lastSpokenText by rememberSaveable(utteranceId) { mutableStateOf("") }
-    LaunchedEffect(autoRead, ttsController.isReady, utteranceId, completedText, ttsLanguage, ttsGender, speechTone) {
+    LaunchedEffect(
+        autoRead,
+        ttsController.isReady,
+        utteranceId,
+        completedText,
+        ttsLanguage,
+        ttsGender,
+        ttsSpeed,
+        pauseBetweenLines,
+        speechTone,
+    ) {
         val candidate = completedText?.trim().orEmpty()
         if (autoRead && ttsController.isReady && candidate.isNotEmpty() && candidate != lastSpokenText) {
             lastSpokenText = candidate
@@ -106,6 +120,8 @@ fun AutoReadAloudEffect(
                 ttsLanguage = ttsLanguage,
                 ttsGender = ttsGender,
                 speechTone = speechTone,
+                speed = ttsSpeed,
+                pauseBetweenLines = pauseBetweenLines,
             )
         }
     }
@@ -121,6 +137,8 @@ fun AiReadAloudButton(
     val lang = currentAppLanguage()
     val ttsLanguage = LocalAiTtsLanguage.current
     val ttsGender = LocalAiTtsGender.current
+    val ttsSpeed = LocalAiTtsSpeed.current
+    val pauseBetweenLines = LocalAiTtsPauseBetweenLines.current
     val speechTone = LocalAiSpeechTone.current
     val speaking = ttsController.isSpeakingId(utteranceId)
     val synthesizing = ttsController.isSynthesizingId(utteranceId)
@@ -138,6 +156,8 @@ fun AiReadAloudButton(
                     ttsLanguage = ttsLanguage,
                     ttsGender = ttsGender,
                     speechTone = speechTone,
+                    speed = ttsSpeed,
+                    pauseBetweenLines = pauseBetweenLines,
                 )
             },
             shape = RoundedCornerShape(12.dp),

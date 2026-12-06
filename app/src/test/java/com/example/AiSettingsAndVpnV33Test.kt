@@ -100,7 +100,7 @@ class AiSettingsAndVpnV33Test {
         assertEquals("2026-11-22", ReleaseHistoryCatalog.entries.first().releaseGregorianDate)
         assertEquals("2026-12-06", ReleaseHistoryCatalog.entries.last().releaseGregorianDate)
         val versions = ReleaseHistoryCatalog.entries.map { it.version }
-        assertEquals((1..54).toList(), versions)
+        assertEquals((1..57).toList(), versions)
     }
 
     @Test
@@ -166,5 +166,33 @@ class AiSettingsAndVpnV33Test {
         val rawPcm = ByteArray(48) { 7 }
         val untouched = AiTtsController.stripWavHeaderIfPresent(rawPcm, "audio/l16")
         assertEquals(48, untouched.size)
+
+        // New defaults for speed & line-pause
+        assertEquals(1.0f, defaults.aiTtsSpeed)
+        assertTrue(defaults.aiTtsPauseBetweenLines)
+        assertEquals(0.6f, AiTtsController.clampTtsSpeed(0.1f))
+        assertEquals(1.75f, AiTtsController.clampTtsSpeed(3.0f))
+
+        // Female formal voice uses authentic warm female voice Aoede instead of firm/masculine-leaning voices
+        assertEquals("Aoede", AiTtsController.resolveVoiceName(AiTtsGender.FEMALE, AiSpeechTone.FORMAL))
+        assertFalse(
+            AiSpeechTone.entries.any { tone ->
+                AiTtsController.resolveVoiceName(AiTtsGender.FEMALE, tone) == "Pulcherrima"
+            },
+        )
+
+        // Multi-line responses preserve every single line (no 3-line cutoff) in both pause and continuous modes
+        val sixLineText = (1..6).joinToString("\n") { idx -> "خط شماره $idx برای تست کامل متن هوش مصنوعی است." }
+        val pausedChunks = AiTtsController.splitIntoSpeechChunks(sixLineText, pauseBetweenLines = true)
+        assertEquals(6, pausedChunks.size)
+        assertTrue(pausedChunks.dropLast(1).all { it.pauseAfterMs > 0L })
+        assertEquals(0L, pausedChunks.last().pauseAfterMs)
+
+        val continuousChunks = AiTtsController.splitIntoSpeechChunks(sixLineText, pauseBetweenLines = false)
+        assertTrue(continuousChunks.all { it.pauseAfterMs == 0L })
+        val joinedContinuous = continuousChunks.joinToString(" ") { it.text }
+        (1..6).forEach { idx ->
+            assertTrue(joinedContinuous.contains("خط شماره $idx"))
+        }
     }
 }

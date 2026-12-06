@@ -27,6 +27,7 @@ import com.example.data.ProfilePhotoHelper
 import com.example.data.RegistrationValidationResult
 import com.example.data.RoundEvaluator
 import com.example.data.SettingsRepository
+import com.example.data.VariantTextHelper
 import com.example.data.WordBank
 import com.example.games.PlayGamesManager
 import com.example.games.PlayGamesState
@@ -138,6 +139,14 @@ sealed interface GitHubReleaseCheckState {
     data class UpdateAvailable(val currentVersion: String, val latestTag: String, val htmlUrl: String, val releaseNotes: String) : GitHubReleaseCheckState
     data class Error(val message: String) : GitHubReleaseCheckState
 }
+
+data class WelcomeSpeechEvent(
+    val id: Long,
+    val rawName: String,
+    val localizedName: String,
+    val spokenMessage: String,
+    val forceReplay: Boolean = false,
+)
 
 class EsmFamilViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -292,6 +301,17 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     private var aboutPrivacyAiJob: Job? = null
     private var guideTranslateJob: Job? = null
     private var unbeatableBotJob: Job? = null
+    private var welcomeGreetingJob: Job? = null
+    private var hasTriggeredStartupWelcome = false
+    private var welcomeEventCounter = 0L
+    private val localizedNameCache = mutableMapOf<String, String>()
+
+    private val _localizedWelcomeName = MutableStateFlow("")
+    val localizedWelcomeName: StateFlow<String> = _localizedWelcomeName.asStateFlow()
+
+    private val _welcomeSpeechEvent = MutableStateFlow<WelcomeSpeechEvent?>(null)
+    val welcomeSpeechEvent: StateFlow<WelcomeSpeechEvent?> = _welcomeSpeechEvent.asStateFlow()
+
     private val _isSubmittingDailyScore = MutableStateFlow(false)
     private val _isDailyOfflineFallback = MutableStateFlow(false)
     private val _dailyLeaderboardError = MutableStateFlow<String?>(null)
@@ -416,11 +436,13 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
         viewModelScope.launch {
             val savedStats = repository.statsFlow.first()
-            if (savedStats.googleUid.isNotBlank() || authHelper.currentSignedInProfile() != null) {
+            val effectiveStartupName = if (savedStats.googleUid.isNotBlank() || authHelper.currentSignedInProfile() != null) {
                 restoreFirebaseGoogleSession(savedStats)
             } else {
                 refreshDailyLeaderboard(showLoading = false)
+                savedStats.playerName
             }
+            triggerWelcomeGreeting(rawName = effectiveStartupName, forceReplay = false)
         }
         viewModelScope.launch {
             repository.tickEnergyRecoveryIfDue()
@@ -437,7 +459,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    private suspend fun restoreFirebaseGoogleSession(savedStats: AppStats = stats.value) {
+    private suspend fun restoreFirebaseGoogleSession(savedStats: AppStats = stats.value): String {
         val currentUser = authHelper.currentSignedInProfile()
         if (currentUser != null) {
             val resolvedEmail = currentUser.email.ifBlank { savedStats.googleEmail }
@@ -449,6 +471,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 email = resolvedEmail,
                 photoUrl = resolvedPhoto,
             )
+            val updatedPlayerName = repository.statsFlow.first().playerName
             _onlineLobbyState.update {
                 it.copy(
                     isSignedIn = true,
@@ -458,6 +481,8 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     photoUrl = resolvedPhoto,
                 )
             }
+            // Start welcome greeting promptly without waiting for remote leaderboard/profile network round-trips
+            triggerWelcomeGreeting(rawName = updatedPlayerName, forceReplay = false)
             onlineRepository.fetchUserProfile(currentUser.uid).onSuccess { remoteProfile ->
                 if (remoteProfile != null) {
                     repository.mergeRemoteProfileProgress(
@@ -468,6 +493,67 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             }
             syncPendingOfflineProgressInternal(showNotice = false)
             refreshDailyLeaderboard(showLoading = false)
+            return updatedPlayerName
+        }
+        return savedStats.playerName
+    }
+
+    fun consumeWelcomeSpeech(eventId: Long) {
+        if (_welcomeSpeechEvent.value?.id == eventId) {
+            _welcomeSpeechEvent.value = null
+        }
+    }
+
+    fun replayWelcomeGreeting() {
+        soundManager.playTap()
+        val currentName = stats.value.playerName
+        triggerWelcomeGreeting(rawName = currentName, forceReplay = true, showNoticeOnComplete = true)
+    }
+
+    private fun triggerWelcomeGreeting(
+        rawName: String,
+        forceReplay: Boolean,
+        showNoticeOnComplete: Boolean = false,
+    ) {
+        if (!forceReplay && hasTriggeredStartupWelcome) return
+        hasTriggeredStartupWelcome = true
+        welcomeGreetingJob?.cancel()
+        welcomeGreetingJob = viewModelScope.launch {
+            val currentSettings = repository.settingsFlow.first()
+            val cleanRaw = rawName.trim().ifBlank { "بازیکن" }
+            val localBaseline = VariantTextHelper.localizePlayerNameLocally(cleanRaw)
+            _localizedWelcomeName.value = localBaseline
+
+            val resolvedName = if (VariantTextHelper.needsAiNameLocalization(cleanRaw) && currentSettings.aiEnabled) {
+                val cacheKey = "$cleanRaw|${currentSettings.aiProvider.name}"
+                localizedNameCache[cacheKey] ?: geminiRepository.localizePlayerNameToPersian(
+                    rawName = cleanRaw,
+                    finglishBaseline = localBaseline,
+                    language = currentSettings.language,
+                    aiSettings = currentSettings,
+                ).getOrNull()?.takeIf { it.isNotBlank() }?.also { aiName ->
+                    localizedNameCache[cacheKey] = aiName
+                } ?: localBaseline
+            } else {
+                localBaseline
+            }
+
+            _localizedWelcomeName.value = resolvedName
+            val spokenMessage = VariantTextHelper.buildWelcomeGreetingMessage(
+                localizedName = resolvedName,
+                language = currentSettings.language,
+            )
+            if (showNoticeOnComplete) {
+                _syncNotice.value = spokenMessage
+            }
+            welcomeEventCounter += 1L
+            _welcomeSpeechEvent.value = WelcomeSpeechEvent(
+                id = welcomeEventCounter,
+                rawName = cleanRaw,
+                localizedName = resolvedName,
+                spokenMessage = spokenMessage,
+                forceReplay = forceReplay,
+            )
         }
     }
 
@@ -505,6 +591,10 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                             ageYears = p.ageYears,
                         )
                     }
+                    val signedInName = repository.statsFlow.first().playerName
+                        .takeUnless { it.isBlank() || it == "بازیکن" || it == "Player" }
+                        ?: p.displayName.ifBlank { "بازیکن" }
+                    triggerWelcomeGreeting(rawName = signedInName, forceReplay = true)
                     _onlineLobbyState.update {
                         it.copy(
                             isSignedIn = true,
@@ -575,6 +665,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             if (photoUrl.isNotBlank()) {
                 repository.updateCustomPhoto("")
             }
+            triggerWelcomeGreeting(rawName = name, forceReplay = true)
             val latest = stats.value
             if (uid.isNotBlank()) {
                 onlineRepository.syncUserProfile(
@@ -733,6 +824,10 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                         activeUsername = newAccount.username,
                         applyUsernameToEmptyName = true,
                     )
+                    val resolvedName = repository.statsFlow.first().playerName
+                        .takeUnless { it.isBlank() || it == "بازیکن" || it == "Player" }
+                        ?: newAccount.username
+                    triggerWelcomeGreeting(rawName = resolvedName, forceReplay = true)
                     _pendingTwoFactorChallenge.value = null
                     _localAuthError.value = null
                     _localAuthInfo.value = LocalAccountAuthManager.pickLocalized(
@@ -795,6 +890,10 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     activeUsername = record.username,
                     applyUsernameToEmptyName = true,
                 )
+                val resolvedName = repository.statsFlow.first().playerName
+                    .takeUnless { it.isBlank() || it == "بازیکن" || it == "Player" }
+                    ?: record.username
+                triggerWelcomeGreeting(rawName = resolvedName, forceReplay = true)
                 _pendingTwoFactorChallenge.value = null
                 _localAuthError.value = null
                 _localAuthInfo.value = LocalAccountAuthManager.pickLocalized(
@@ -901,6 +1000,10 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 activeUsername = record.username,
                 applyUsernameToEmptyName = true,
             )
+            val resolvedName = repository.statsFlow.first().playerName
+                .takeUnless { it.isBlank() || it == "بازیکن" || it == "Player" }
+                ?: record.username
+            triggerWelcomeGreeting(rawName = resolvedName, forceReplay = true)
             _pendingTwoFactorChallenge.value = null
             _localAuthError.value = null
             _localAuthInfo.value = LocalAccountAuthManager.pickLocalized(
@@ -2064,6 +2167,20 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setAiTtsSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.6f, 1.75f)
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(aiTtsSpeed = clamped) }
+        }
+    }
+
+    fun setAiTtsPauseBetweenLines(pauseBetweenLines: Boolean) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(aiTtsPauseBetweenLines = pauseBetweenLines) }
+        }
+    }
+
     fun resetAiSettingsDefaults() {
         soundManager.playTap()
         val lang = settings.value.language
@@ -2081,6 +2198,8 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     aiAutoReadAloud = false,
                     aiTtsLanguage = AiTtsLanguage.AUTO,
                     aiTtsGender = AiTtsGender.FEMALE,
+                    aiTtsSpeed = 1.0f,
+                    aiTtsPauseBetweenLines = true,
                 )
             }
             _syncNotice.value = trTone(
@@ -2116,6 +2235,8 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     aiAutoReadAloud = current.aiAutoReadAloud,
                     aiTtsLanguage = current.aiTtsLanguage,
                     aiTtsGender = current.aiTtsGender,
+                    aiTtsSpeed = current.aiTtsSpeed,
+                    aiTtsPauseBetweenLines = current.aiTtsPauseBetweenLines,
                 )
             }
             _syncNotice.value = tr(
@@ -2137,6 +2258,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     ) {
         soundManager.playTap()
         viewModelScope.launch {
+            val previousName = stats.value.playerName.trim()
             repository.updateProfile(
                 playerName = playerName,
                 avatar = avatar,
@@ -2146,7 +2268,14 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 ageYears = ageYears,
                 selectedGameCharacterId = selectedGameCharacterId,
             )
-            val latest = stats.value
+            val latest = repository.statsFlow.first()
+            if (latest.playerName.trim() != previousName) {
+                triggerWelcomeGreeting(
+                    rawName = latest.playerName,
+                    forceReplay = true,
+                    showNoticeOnComplete = true,
+                )
+            }
             if (latest.isGoogleSignedIn) {
                 onlineRepository.syncUserProfile(
                     uid = latest.googleUid,

@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.ai.AiPromptBuilder
 import com.example.data.LocalAccountAuthManager
 import com.example.data.RoundEvaluator
 import com.example.data.VariantTextHelper
@@ -170,11 +171,60 @@ class V42FeaturesAndPoliciesTest {
     }
 
     @Test
-    fun `release history starts on Azar 1 and ends on Azar 15 at version 54`() {
+    fun `release history starts on Azar 1 and ends on Azar 15 at version 57`() {
         val entries = ReleaseHistoryCatalog.entries
-        assertEquals(54, entries.size)
+        assertEquals(57, entries.size)
         assertEquals("۱۴۰۵/۰۹/۰۱", entries.first().localizedDate(AppLanguage.PERSIAN))
         assertEquals("۱۴۰۵/۰۹/۱۵", entries.last().localizedDate(AppLanguage.PERSIAN))
         assertTrue(entries.zipWithNext().all { (a, b) -> b.releaseGregorianDate >= a.releaseGregorianDate })
+    }
+
+    @Test
+    fun `english and finglish player names expand abbreviations and convert cleanly for voice welcome`() {
+        assertEquals("مهندس علی امراللهی", VariantTextHelper.localizePlayerNameLocally("Eng Ali Amrollahi"))
+        assertEquals("مهندس علی امراللهی", VariantTextHelper.localizePlayerNameLocally("EngAliAmrollahi"))
+        assertEquals("مهندس علی امراللهی", VariantTextHelper.localizePlayerNameLocally("eng.ali_amrollahi"))
+        assertEquals("دکتر سارا", VariantTextHelper.localizePlayerNameLocally("Dr. Sara"))
+        assertEquals("توسعه‌دهنده رضا", VariantTextHelper.localizePlayerNameLocally("DevReza"))
+        assertEquals("پروفسور کیان", VariantTextHelper.localizePlayerNameLocally("Prof. Kian"))
+        assertEquals("آقای حسین", VariantTextHelper.localizePlayerNameLocally("Mr Hossein"))
+        assertEquals("خانم مریم", VariantTextHelper.localizePlayerNameLocally("Mrs. Maryam"))
+
+        val formalGreeting = VariantTextHelper.buildWelcomeGreetingMessage(
+            localizedName = VariantTextHelper.localizePlayerNameLocally("Eng Ali Amrollahi"),
+            language = AppLanguage.PERSIAN,
+        )
+        assertEquals("سلام مهندس علی امراللهی، خوش آمدید.", formalGreeting)
+
+        val slangGreeting = VariantTextHelper.buildWelcomeGreetingMessage(
+            localizedName = VariantTextHelper.localizePlayerNameLocally("Dr. Sara"),
+            language = AppLanguage.PERSIAN_SLANG,
+        )
+        assertEquals("سلام دکتر سارا، خیلی خوش اومدی!", slangGreeting)
+
+        assertTrue(VariantTextHelper.needsAiNameLocalization("Eng Ali Amrollahi"))
+        assertFalse(VariantTextHelper.needsAiNameLocalization("علی امراللهی"))
+        assertFalse(VariantTextHelper.needsAiNameLocalization("بازیکن"))
+
+        val prompt = AiPromptBuilder.buildPlayerNameLocalizationPrompt(
+            rawName = "Eng Ali Amrollahi",
+            finglishBaseline = "مهندس علی امراللهی",
+        )
+        assertTrue(prompt.contains("Eng Ali Amrollahi"))
+        assertTrue(prompt.contains("مهندس"))
+        assertTrue(prompt.contains("دکتر"))
+        assertTrue(prompt.contains("توسعه‌دهنده"))
+
+        val sanitized = AiPromptBuilder.sanitizeLocalizedPlayerName(
+            rawOutput = "\"سلام مهندس علی امراللهی خوش آمدید\"",
+            fallbackBaseline = "مهندس علی امراللهی",
+        )
+        assertEquals("مهندس علی امراللهی", sanitized)
+
+        val invalidFallback = AiPromptBuilder.sanitizeLocalizedPlayerName(
+            rawOutput = "Eng Ali Amrollahi",
+            fallbackBaseline = "مهندس علی امراللهی",
+        )
+        assertEquals("مهندس علی امراللهی", invalidFallback)
     }
 }

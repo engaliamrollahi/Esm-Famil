@@ -18,12 +18,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -572,33 +575,48 @@ fun AboutScreen(
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
-                        CoffeeTeSupportCard(
-                            displayUrl = COFFEETE_DISPLAY_HANDLE,
-                            onClick = { openExternalLink(COFFEETE_SUPPORT_URL) },
-                        )
-                        OutlinedButton(
-                            onClick = { showSupportPromoDialog = true },
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.3.dp, PersianTeal),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .minimumInteractiveComponentSize()
-                                .testTag("about_support_watch_ad_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Campaign,
-                                contentDescription = null,
-                                tint = PersianTeal,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = tr("دیدن تبلیغ", "Watch Promo"),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = PersianTeal,
-                            )
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val sideBySide = maxWidth >= 280.dp
+                            if (sideBySide) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min),
+                                ) {
+                                    CoffeeTeSupportCard(
+                                        displayUrl = COFFEETE_DISPLAY_HANDLE,
+                                        compact = true,
+                                        onClick = { openExternalLink(COFFEETE_SUPPORT_URL) },
+                                        modifier = Modifier
+                                            .weight(1.45f)
+                                            .fillMaxHeight(),
+                                    )
+                                    CreatorPromoShowcaseTile(
+                                        onClick = { showSupportPromoDialog = true },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
+                                    )
+                                }
+                            } else {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    CoffeeTeSupportCard(
+                                        displayUrl = COFFEETE_DISPLAY_HANDLE,
+                                        compact = false,
+                                        onClick = { openExternalLink(COFFEETE_SUPPORT_URL) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    CreatorPromoShowcaseTile(
+                                        onClick = { showSupportPromoDialog = true },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -2655,7 +2673,9 @@ private fun GitHubLogoBadge(size: Dp = 44.dp) {
 @Composable
 private fun CoffeeTeSupportCard(
     displayUrl: String,
+    compact: Boolean = false,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val espressoDark = Color(0xFF3E1F14)
@@ -2672,17 +2692,16 @@ private fun CoffeeTeSupportCard(
         color = Color.Transparent,
         border = BorderStroke(1.4.dp, caramelBorder),
         shadowElevation = 5.dp,
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .minimumInteractiveComponentSize()
             .bouncyPressScale(interaction, pressedScale = 0.97f)
             .testTag("about_support_coffeete_button"),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 9.dp else 12.dp),
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .background(
                     Brush.linearGradient(
                         colors = listOf(espressoDark, roastMid, caramelWarm),
@@ -2700,56 +2719,129 @@ private fun CoffeeTeSupportCard(
                         center = Offset(x = size.width * 0.12f, y = size.height * 0.85f),
                     )
                 }
-                .padding(horizontal = 12.dp, vertical = 11.dp),
+                .padding(horizontal = if (compact) 10.dp else 12.dp, vertical = 10.dp),
         ) {
-            CoffeeTeLogoBadge(size = 46.dp)
+            CoffeeTeLogoBadge(size = if (compact) 38.dp else 46.dp)
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = tr("کافه‌تی • حمایت با یک قهوه", "CoffeeTe • Buy Me a Coffee"),
-                    style = MaterialTheme.typography.titleSmall,
+                    text = if (compact) {
+                        tr("کافه‌تی", "CoffeeTe")
+                    } else {
+                        tr("کافه‌تی • حمایت با یک قهوه", "CoffeeTe • Buy Me a Coffee")
+                    },
+                    style = if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = creamText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                if (compact) {
                     Text(
-                        text = displayUrl,
+                        text = tr("حمایت با یک قهوه", "Buy Me a Coffee"),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = latteSub,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                } else {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Text(
+                            text = displayUrl,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = latteSub,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = Color(0xFFFFD180),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+            if (!compact) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFFFFD180),
                 ) {
-                    Text(
-                        text = tr("حمایت", "Treat"),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF3A1C10),
-                        maxLines = 1,
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                        contentDescription = null,
-                        tint = Color(0xFF3A1C10),
-                        modifier = Modifier.size(14.dp),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = tr("حمایت", "Treat"),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF3A1C10),
+                            maxLines = 1,
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                            contentDescription = null,
+                            tint = Color(0xFF3A1C10),
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CreatorPromoShowcaseTile(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Surface(
+        onClick = onClick,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(18.dp),
+        color = PersianTeal.copy(alpha = 0.11f),
+        border = BorderStroke(1.3.dp, PersianTeal),
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .bouncyPressScale(interaction, pressedScale = 0.97f)
+            .testTag("about_support_watch_ad_button"),
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Campaign,
+                    contentDescription = null,
+                    tint = PersianTeal,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = tr("تبلیغ حمایتی", "Creator Promo"),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = PersianTeal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = tr("بدون SDK • +۱۵ سکه", "Safe • +15 Coins"),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

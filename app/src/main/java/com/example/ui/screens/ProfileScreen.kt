@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Cake
@@ -88,6 +89,7 @@ import com.example.ai.AiTtsController
 import com.example.ai.GeminiTextAssistUiState
 import com.example.data.LocalAccountUiState
 import com.example.data.OtpDeliveryChannel
+import com.example.data.VariantTextHelper
 import com.example.model.AppLanguage
 import com.example.model.AppStats
 import com.example.model.GameCharacterCatalog
@@ -159,6 +161,8 @@ fun ProfileScreen(
     onAnalyzeReportWithGemini: () -> Unit = {},
     onClearGeminiReportCoach: () -> Unit = {},
     ttsController: AiTtsController? = null,
+    localizedWelcomeName: String = "",
+    onReplayWelcome: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showAvatarPickerDialog by remember { mutableStateOf(false) }
@@ -276,38 +280,80 @@ fun ProfileScreen(
                             }
 
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                // Player Name with small Pencil Icon -> opens Account, Auth, Age & Gender Dialog
+                                // Player Name with small Pencil Icon + Voice Welcome Replay button
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier
-                                        .clickable { showAccountInfoDialog = true }
-                                        .testTag("edit_name_pencil_button"),
                                 ) {
-                                    Text(
-                                        text = localizedPlayerName(stats.playerName, lang),
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false),
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier
+                                            .weight(1f, fill = false)
+                                            .clickable { showAccountInfoDialog = true }
+                                            .testTag("edit_name_pencil_button"),
+                                    ) {
+                                        Text(
+                                            text = localizedPlayerName(stats.playerName, lang),
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false),
+                                        )
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = Color.White.copy(alpha = 0.16f),
+                                            border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.65f)),
+                                            modifier = Modifier.size(22.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Edit,
+                                                    contentDescription = tr("ویرایش نام، حساب، سن و جنسیت", "Edit name, account, age & gender"),
+                                                    tint = RoyalGoldTop,
+                                                    modifier = Modifier.size(12.dp),
+                                                )
+                                            }
+                                        }
+                                    }
                                     Surface(
+                                        onClick = onReplayWelcome,
                                         shape = CircleShape,
-                                        color = Color.White.copy(alpha = 0.16f),
-                                        border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.65f)),
-                                        modifier = Modifier.size(22.dp),
+                                        color = RoyalGold.copy(alpha = 0.22f),
+                                        border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.72f)),
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .testTag("replay_welcome_voice_button"),
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                imageVector = Icons.Rounded.Edit,
-                                                contentDescription = tr("ویرایش نام، حساب، سن و جنسیت", "Edit name, account, age & gender"),
+                                                imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                                contentDescription = tr("پخش صدای خوش‌آمدگویی", "Play voice welcome greeting"),
                                                 tint = RoyalGoldTop,
-                                                modifier = Modifier.size(12.dp),
+                                                modifier = Modifier.size(15.dp),
                                             )
                                         }
                                     }
+                                }
+                                val displayLocalizedWelcome = remember(stats.playerName, localizedWelcomeName) {
+                                    localizedWelcomeName.ifBlank {
+                                        VariantTextHelper.localizePlayerNameLocally(stats.playerName)
+                                    }
+                                }
+                                if (VariantTextHelper.needsAiNameLocalization(stats.playerName) && displayLocalizedWelcome.isNotBlank()) {
+                                    Text(
+                                        text = VariantTextHelper.buildWelcomeGreetingMessage(
+                                            localizedName = displayLocalizedWelcome,
+                                            language = lang,
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = RoyalGoldTop.copy(alpha = 0.95f),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("profile_localized_welcome_caption"),
+                                    )
                                 }
 
                                 val heroSubtitle = remember(stats.selectedGameCharacterId, stats.avatar, lang) {

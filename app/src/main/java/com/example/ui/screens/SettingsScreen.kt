@@ -174,6 +174,8 @@ fun SettingsScreen(
     onSetAiAutoReadAloud: (Boolean) -> Unit = {},
     onSetAiTtsLanguage: (AiTtsLanguage) -> Unit = {},
     onSetAiTtsGender: (AiTtsGender) -> Unit = {},
+    onSetAiTtsSpeed: (Float) -> Unit = {},
+    onSetAiTtsPauseBetweenLines: (Boolean) -> Unit = {},
     onResetAiSettingsDefaults: () -> Unit = {},
     ttsController: AiTtsController? = null,
     modifier: Modifier = Modifier,
@@ -355,6 +357,8 @@ fun SettingsScreen(
                     onSetAiAutoReadAloud = onSetAiAutoReadAloud,
                     onSetAiTtsLanguage = onSetAiTtsLanguage,
                     onSetAiTtsGender = onSetAiTtsGender,
+                    onSetAiTtsSpeed = onSetAiTtsSpeed,
+                    onSetAiTtsPauseBetweenLines = onSetAiTtsPauseBetweenLines,
                     ttsController = ttsController,
                     onResetAiDefaults = onResetAiSettingsDefaults,
                 )

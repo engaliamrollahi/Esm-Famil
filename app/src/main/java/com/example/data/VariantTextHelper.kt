@@ -259,6 +259,342 @@ object VariantTextHelper {
         return transliterateFinglishRuleBased(trimmed, preferred)
     }
 
+    private val latinCharRegex = Regex("[A-Za-z]")
+    private val persianCharRegex = Regex("[\\u0600-\\u06FF]")
+    private val nameSeparatorRegex = Regex("[._\\-/+|,]+")
+    private val camelBoundaryRegex = Regex("(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+    private val playerTitleAbbreviationsEnToFa: Map<String, String> = mapOf(
+        "eng" to "مهندس",
+        "engr" to "مهندس",
+        "dr" to "دکتر",
+        "doc" to "دکتر",
+        "dev" to "توسعه‌دهنده",
+        "swe" to "توسعه‌دهنده نرم‌افزار",
+        "prog" to "برنامه‌نویس",
+        "coder" to "برنامه‌نویس",
+        "prof" to "پروفسور",
+        "arch" to "معمار",
+        "mr" to "آقای",
+        "sir" to "جناب",
+        "ms" to "خانم",
+        "mrs" to "خانم",
+        "miss" to "خانم",
+        "ceo" to "مدیرعامل",
+        "cto" to "مدیر فنی",
+        "mgr" to "مدیر",
+        "mngr" to "مدیر",
+        "pm" to "مدیر پروژه",
+        "ui" to "طراح رابط کاربری",
+        "ux" to "طراح تجربه کاربری",
+        "uiux" to "طراح رابط کاربری",
+        "ai" to "متخصص هوش مصنوعی",
+        "it" to "متخصص فناوری اطلاعات",
+        "qa" to "تستر",
+        "stu" to "دانشجو",
+        "std" to "دانشجو",
+        "adv" to "وکیل",
+        "atty" to "وکیل",
+        "capt" to "کاپیتان",
+        "cpt" to "کاپیتان",
+        "vip" to "کاربر ویژه",
+        "admin" to "ادمین",
+        "pro" to "حرفه‌ای",
+    )
+
+    private val commonPlayerNamesEnToFa: Map<String, String> = mapOf(
+        "ali" to "علی",
+        "amrollahi" to "امراللهی",
+        "amrollah" to "امرالله",
+        "mohammad" to "محمد",
+        "muhammad" to "محمد",
+        "mahdi" to "مهدی",
+        "mehdi" to "مهدی",
+        "hossein" to "حسین",
+        "hosein" to "حسین",
+        "hussein" to "حسین",
+        "hassan" to "حسن",
+        "hasan" to "حسن",
+        "reza" to "رضا",
+        "amir" to "امیر",
+        "alireza" to "علیرضا",
+        "mohammadreza" to "محمدرضا",
+        "amirali" to "امیرعلی",
+        "amirhossein" to "امیرحسین",
+        "amirmohammad" to "امیرمحمد",
+        "mohammadali" to "محمدعلی",
+        "mohammadmahdi" to "محمدمهدی",
+        "hosseini" to "حسینی",
+        "mohammadi" to "محمدی",
+        "rezaei" to "رضایی",
+        "ahmadi" to "احمدی",
+        "karimi" to "کریمی",
+        "moradi" to "مرادی",
+        "rahimi" to "رحیمی",
+        "mousavi" to "موسوی",
+        "jafari" to "جعفری",
+        "ghasemi" to "قاسمی",
+        "sadeghi" to "صادقی",
+        "hashemi" to "هاشمی",
+        "soleimani" to "سلیمانی",
+        "taheri" to "طاهری",
+        "amiri" to "امیری",
+        "shakeri" to "شاکری",
+        "naseri" to "ناصری",
+        "heidari" to "حیدری",
+        "ebrahimi" to "ابراهیمی",
+        "azizi" to "عزیزی",
+        "nikzad" to "نیکزاد",
+        "farahani" to "فراهانی",
+        "tehrani" to "تهرانی",
+        "shirazi" to "شیرازی",
+        "esfahani" to "اصفهانی",
+        "tabrizi" to "تبریزی",
+        "mashhadi" to "مشهدی",
+        "sara" to "سارا",
+        "fatemeh" to "فاطمه",
+        "fateme" to "فاطمه",
+        "zahra" to "زهرا",
+        "maryam" to "مریم",
+        "narges" to "نرگس",
+        "mina" to "مینا",
+        "parisa" to "پریسا",
+        "mahsa" to "مهسا",
+        "shirin" to "شیرین",
+        "neda" to "ندا",
+        "elham" to "الهام",
+        "setareh" to "ستاره",
+        "hasti" to "هستی",
+        "niloufar" to "نیلوفر",
+        "negar" to "نگار",
+        "bahar" to "بهار",
+        "baran" to "باران",
+        "yasamin" to "یاسمن",
+        "kimia" to "کیمیا",
+        "mobina" to "مبینا",
+        "reyhaneh" to "ریحانه",
+        "zeinab" to "زینب",
+        "leila" to "لیلا",
+        "samira" to "سمیرا",
+        "roya" to "رویا",
+        "tina" to "تینا",
+        "donya" to "دنیا",
+        "ava" to "آوا",
+        "arash" to "آرش",
+        "kian" to "کیان",
+        "dariush" to "داریوش",
+        "pouya" to "پویا",
+        "puya" to "پویا",
+        "sina" to "سینا",
+        "omid" to "امید",
+        "milad" to "میلاد",
+        "farhad" to "فرهاد",
+        "navid" to "نوید",
+        "bahram" to "بهرام",
+        "sohrab" to "سهراب",
+        "rostam" to "رستم",
+        "taha" to "طاها",
+        "yasin" to "یاسین",
+        "parsa" to "پارسا",
+        "mobin" to "مبین",
+        "erfan" to "عرفان",
+        "radin" to "رادین",
+        "soheil" to "سهیل",
+        "hamed" to "حامد",
+        "saeed" to "سعید",
+        "saeid" to "سعید",
+        "majid" to "مجید",
+        "hamid" to "حمید",
+        "karim" to "کریم",
+        "javad" to "جواد",
+        "ehsan" to "احسان",
+        "arman" to "آرمان",
+        "ashkan" to "اشکان",
+        "shayan" to "شایان",
+        "soroush" to "سروش",
+        "kaveh" to "کاوه",
+        "babak" to "بابک",
+        "mani" to "مانی",
+        "kamyar" to "کامیار",
+        "payam" to "پیام",
+        "peyman" to "پیمان",
+        "behnam" to "بهنام",
+        "behzad" to "بهزاد",
+        "shahab" to "شهاب",
+        "shahin" to "شاهین",
+        "ahmad" to "احمد",
+        "vahid" to "وحید",
+        "farid" to "فرید",
+        "nima" to "نیما",
+        "ramin" to "رامین",
+        "saman" to "سامان",
+        "siavash" to "سیاوش",
+        "pouria" to "پوریا",
+        "keyvan" to "کیوان",
+        "meisam" to "میثم",
+        "mostafa" to "مصطفی",
+        "morteza" to "مرتضی",
+        "mojtaba" to "مجتبی",
+        "akbar" to "اکبر",
+        "asghar" to "اصغر",
+        "sadegh" to "صادق",
+        "kazem" to "کاظم",
+        "ghasem" to "قاسم",
+        "abbas" to "عباس",
+        "ebrahim" to "ابراهیم",
+        "yousef" to "یوسف",
+        "younes" to "یونس",
+        "danial" to "دانیال",
+        "daniel" to "دانیال",
+        "kourosh" to "کوروش",
+        "khashayar" to "خشایار",
+        "seyed" to "سید",
+        "player" to "بازیکن",
+        "guest" to "مهمان",
+        "user" to "کاربر",
+        "john" to "جان",
+        "david" to "دیوید",
+        "alex" to "الکس",
+        "mike" to "مایک",
+        "michael" to "مایکل",
+        "jack" to "جک",
+        "sam" to "سام",
+        "emma" to "اما",
+        "sophia" to "سوفیا",
+        "olivia" to "اولیویا",
+    )
+
+    fun containsLatinLetters(input: String): Boolean = latinCharRegex.containsMatchIn(input)
+
+    fun containsPersianLetters(input: String): Boolean = persianCharRegex.containsMatchIn(input)
+
+    /**
+     * Returns true when a player name contains Latin letters or known short abbreviations
+     * that benefit from Finglish-to-Persian conversion and title expansion via AI.
+     */
+    fun needsAiNameLocalization(rawName: String): Boolean {
+        val trimmed = rawName.trim()
+        if (trimmed.isEmpty() || trimmed == "بازیکن" || trimmed == "Player") return false
+        return containsLatinLetters(trimmed)
+    }
+
+    internal fun splitPlayerNameTokens(rawName: String): List<String> {
+        val withSpaces = rawName.trim().replace(nameSeparatorRegex, " ")
+        if (withSpaces.isBlank()) return emptyList()
+        val initialTokens = withSpaces.split(Regex("\\s+")).filter { it.isNotBlank() }
+        val result = mutableListOf<String>()
+        for (rawTok in initialTokens) {
+            if (!containsLatinLetters(rawTok)) {
+                result.add(rawTok)
+                continue
+            }
+            val camelParts = rawTok
+                .replace(camelBoundaryRegex, " ")
+                .replace(Regex("(?<=[A-Za-z])(?=[0-9])|(?<=[0-9])(?=[A-Za-z])"), " ")
+                .split(Regex("\\s+"))
+                .filter { it.isNotBlank() && !it.all(Char::isDigit) }
+
+            for (part in camelParts) {
+                val lower = part.lowercase()
+                if (playerTitleAbbreviationsEnToFa.containsKey(lower) || commonPlayerNamesEnToFa.containsKey(lower)) {
+                    result.add(part)
+                    continue
+                }
+                // Check glued title prefixes on lowercase tokens like "engali" or "devreza"
+                val gluedTitleMatch = playerTitleAbbreviationsEnToFa.keys
+                    .sortedByDescending { it.length }
+                    .firstOrNull { prefix ->
+                        lower.length >= prefix.length + 3 &&
+                            lower.startsWith(prefix) &&
+                            commonPlayerNamesEnToFa.containsKey(lower.substring(prefix.length))
+                    }
+                if (gluedTitleMatch != null) {
+                    result.add(lower.substring(0, gluedTitleMatch.length))
+                    result.add(lower.substring(gluedTitleMatch.length))
+                    continue
+                }
+                // Check concatenated two known names like "aliamrollahi"
+                val splitPair = if (lower.length >= 6) {
+                    (3..(lower.length - 3)).firstNotNullOfOrNull { idx ->
+                        val left = lower.substring(0, idx)
+                        val right = lower.substring(idx)
+                        if (commonPlayerNamesEnToFa.containsKey(left) && commonPlayerNamesEnToFa.containsKey(right)) {
+                            left to right
+                        } else {
+                            null
+                        }
+                    }
+                } else {
+                    null
+                }
+                if (splitPair != null) {
+                    result.add(splitPair.first)
+                    result.add(splitPair.second)
+                } else {
+                    result.add(part)
+                }
+            }
+        }
+        return result
+    }
+
+    /**
+     * Deterministic Finglish-to-Persian + abbreviation expander used both offline and as a
+     * structured phonetic baseline passed to AI when localizing English/Google player names.
+     */
+    fun localizePlayerNameLocally(rawName: String): String {
+        val trimmed = rawName.trim()
+        if (trimmed.isEmpty() || trimmed == "بازیکن" || trimmed == "Player") return "بازیکن"
+        if (!containsLatinLetters(trimmed)) return trimmed.replace(Regex("\\s+"), " ")
+
+        val tokens = splitPlayerNameTokens(trimmed)
+        if (tokens.isEmpty()) return trimmed
+
+        val converted = tokens.mapNotNull { token ->
+            val lower = token.lowercase().replace(nonLatinAlnumRegex, "")
+            when {
+                !containsLatinLetters(token) -> token
+                lower.isEmpty() -> null
+                else -> {
+                    playerTitleAbbreviationsEnToFa[lower]
+                        ?: commonPlayerNamesEnToFa[lower]
+                        ?: translateLocalBilingual(lower, toEnglish = false)?.substringBefore('/')?.trim()
+                        ?: finglishToPersianAnyLetter(lower)
+                }
+            }
+        }.filter { it.isNotBlank() }
+
+        return converted.joinToString(" ").ifBlank { trimmed }
+    }
+
+    /**
+     * Builds the final spoken welcome greeting using the localized player name.
+     */
+    fun buildWelcomeGreetingMessage(
+        localizedName: String,
+        language: com.example.model.AppLanguage,
+    ): String {
+        val cleanName = localizedName.trim()
+        if (cleanName.isBlank() || cleanName == "بازیکن" || cleanName == "Player") {
+            return when (language) {
+                com.example.model.AppLanguage.PERSIAN -> "سلام بازیکن عزیز، خوش آمدید."
+                com.example.model.AppLanguage.PERSIAN_SLANG -> "سلام رفیق، خیلی خوش اومدی!"
+                com.example.model.AppLanguage.ENGLISH -> "Welcome, Player!"
+            }
+        }
+        return when (language) {
+            com.example.model.AppLanguage.PERSIAN -> "سلام $cleanName، خوش آمدید."
+            com.example.model.AppLanguage.PERSIAN_SLANG -> "سلام $cleanName، خیلی خوش اومدی!"
+            com.example.model.AppLanguage.ENGLISH -> {
+                if (containsPersianLetters(cleanName)) {
+                    "سلام $cleanName، خوش آمدید."
+                } else {
+                    "Hello $cleanName, welcome!"
+                }
+            }
+        }
+    }
+
     fun reverseText(input: String): String = input.trim().reversed()
 
     private val curatedFaToEnDictionary: Map<String, String> = mapOf(

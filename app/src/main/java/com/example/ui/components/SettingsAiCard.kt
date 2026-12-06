@@ -214,6 +214,8 @@ fun AiCustomizationCard(
     onSetAiAutoReadAloud: (Boolean) -> Unit,
     onSetAiTtsLanguage: (AiTtsLanguage) -> Unit = {},
     onSetAiTtsGender: (AiTtsGender) -> Unit = {},
+    onSetAiTtsSpeed: (Float) -> Unit = {},
+    onSetAiTtsPauseBetweenLines: (Boolean) -> Unit = {},
     ttsController: AiTtsController? = null,
     onResetAiDefaults: () -> Unit,
 ) {
@@ -983,6 +985,163 @@ fun AiCustomizationCard(
                     }
                 }
 
+                // Reading Speed Slider + Quick Presets
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val speedValue = settings.aiTtsSpeed.coerceIn(0.6f, 1.75f)
+                    val speedPercentLabel = formatDigits("%.2fx".format(speedValue).replace(".00x", ".0x"), language)
+                    val speedMoodLabel = when {
+                        speedValue < 0.85f -> tr(language, "آرام و شمرده", "Slow & Clear")
+                        speedValue > 1.25f -> tr(language, "تند و سریع", "Fast")
+                        else -> tr(language, "سرعت عادی", "Normal")
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = tr(language, "سرعت خواندن متن:", "Reading Speed:"),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "$speedPercentLabel • $speedMoodLabel",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = PersianTeal,
+                        )
+                    }
+                    Slider(
+                        value = speedValue,
+                        onValueChange = onSetAiTtsSpeed,
+                        enabled = settings.aiEnabled,
+                        valueRange = 0.6f..1.75f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = PersianTeal,
+                            activeTrackColor = PersianTeal,
+                        ),
+                        modifier = Modifier.testTag("settings_ai_tts_speed_slider"),
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        val speedPresets = listOf(
+                            0.75f to tr(language, "۰.۷۵x آرام", "0.75x Slow"),
+                            1.0f to tr(language, "۱.۰x عادی", "1.0x Normal"),
+                            1.25f to tr(language, "۱.۲۵x تند", "1.25x Brisk"),
+                            1.5f to tr(language, "۱.۵x سریع", "1.5x Fast"),
+                        )
+                        speedPresets.forEach { (presetSpeed, label) ->
+                            val isSelected = kotlin.math.abs(speedValue - presetSpeed) < 0.06f
+                            FilterChip(
+                                selected = isSelected,
+                                enabled = settings.aiEnabled,
+                                onClick = { onSetAiTtsSpeed(presetSpeed) },
+                                label = {
+                                    Text(
+                                        text = label,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = PersianTeal.copy(alpha = 0.16f),
+                                    selectedLabelColor = PersianTeal,
+                                ),
+                                modifier = Modifier.testTag("settings_ai_tts_speed_${(presetSpeed * 100).toInt()}"),
+                            )
+                        }
+                    }
+                }
+
+                // Line Reading Flow: Pause After Each Line vs Continuous
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = tr(language, "نحوه خواندن خط‌های متن:", "Line Reading Flow:"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val lineFlowOptions = listOf(
+                            Triple(
+                                true,
+                                tr(language, "وقفه بعد از هر خط", "Pause Per Line"),
+                                tr(language, "بعد از خواندن هر خط مکث کوتاه می‌کند", "Brief pause after reading each line"),
+                            ),
+                            Triple(
+                                false,
+                                tr(language, "پشت سر هم (پیوسته)", "Continuous Flow"),
+                                tr(language, "بدون مکث و پشت سر هم می‌خواند", "Reads continuously without line pauses"),
+                            ),
+                        )
+                        lineFlowOptions.forEach { (pauseOption, titleText, subtitleText) ->
+                            val selected = settings.aiTtsPauseBetweenLines == pauseOption
+                            val accent = if (pauseOption) PersianTeal else LapisBlue
+                            Surface(
+                                onClick = { onSetAiTtsPauseBetweenLines(pauseOption) },
+                                enabled = settings.aiEnabled,
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (selected) {
+                                    accent.copy(alpha = 0.14f)
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                },
+                                border = BorderStroke(
+                                    if (selected) 1.5.dp else 1.dp,
+                                    if (selected) accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag(
+                                        if (pauseOption) "settings_ai_tts_flow_pause" else "settings_ai_tts_flow_continuous",
+                                    ),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(
+                                            text = titleText,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                            color = if (selected) accent else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        if (selected) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.CheckCircle,
+                                                contentDescription = null,
+                                                tint = accent,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = subtitleText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Live Test Voice Preview Button
                 if (ttsController != null) {
                     val previewId = "settings_tts_preview"
@@ -999,6 +1158,8 @@ fun AiCustomizationCard(
                                 ttsLanguage = settings.aiTtsLanguage,
                                 ttsGender = settings.aiTtsGender,
                                 speechTone = settings.aiSpeechTone,
+                                speed = settings.aiTtsSpeed,
+                                pauseBetweenLines = settings.aiTtsPauseBetweenLines,
                             )
                         },
                         enabled = settings.aiEnabled,

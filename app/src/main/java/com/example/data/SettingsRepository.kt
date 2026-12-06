@@ -112,6 +112,8 @@ class SettingsRepository(private val context: Context) {
         val AI_AUTO_READ_ALOUD = booleanPreferencesKey("ai_auto_read_aloud")
         val AI_TTS_LANGUAGE = stringPreferencesKey("ai_tts_language")
         val AI_TTS_GENDER = stringPreferencesKey("ai_tts_gender")
+        val AI_TTS_SPEED = floatPreferencesKey("ai_tts_speed")
+        val AI_TTS_PAUSE_BETWEEN_LINES = booleanPreferencesKey("ai_tts_pause_between_lines")
         val AI_BOT_SMARTNESS_LEVEL = intPreferencesKey("ai_bot_smartness_level")
         val AI_BOT_SPEED_LEVEL = intPreferencesKey("ai_bot_speed_level")
         val CUSTOM_PRIMARY_COLOR_HEX = longPreferencesKey("custom_primary_color_hex")
@@ -254,6 +256,8 @@ class SettingsRepository(private val context: Context) {
             aiAutoReadAloud = prefs[Keys.AI_AUTO_READ_ALOUD] ?: false,
             aiTtsLanguage = AiTtsLanguage.fromId(prefs[Keys.AI_TTS_LANGUAGE]),
             aiTtsGender = AiTtsGender.fromId(prefs[Keys.AI_TTS_GENDER]),
+            aiTtsSpeed = (prefs[Keys.AI_TTS_SPEED] ?: 1.0f).coerceIn(0.6f, 1.75f),
+            aiTtsPauseBetweenLines = prefs[Keys.AI_TTS_PAUSE_BETWEEN_LINES] ?: true,
             aiBotSmartnessLevel = (prefs[Keys.AI_BOT_SMARTNESS_LEVEL] ?: 7).coerceIn(1, 10),
             aiBotSpeedLevel = (prefs[Keys.AI_BOT_SPEED_LEVEL] ?: 6).coerceIn(1, 10),
             customPrimaryColorHex = prefs[Keys.CUSTOM_PRIMARY_COLOR_HEX] ?: 0xFF0E7490L,
@@ -449,6 +453,8 @@ class SettingsRepository(private val context: Context) {
                 aiAutoReadAloud = prefs[Keys.AI_AUTO_READ_ALOUD] ?: false,
                 aiTtsLanguage = AiTtsLanguage.fromId(prefs[Keys.AI_TTS_LANGUAGE]),
                 aiTtsGender = AiTtsGender.fromId(prefs[Keys.AI_TTS_GENDER]),
+                aiTtsSpeed = (prefs[Keys.AI_TTS_SPEED] ?: 1.0f).coerceIn(0.6f, 1.75f),
+                aiTtsPauseBetweenLines = prefs[Keys.AI_TTS_PAUSE_BETWEEN_LINES] ?: true,
                 aiBotSmartnessLevel = (prefs[Keys.AI_BOT_SMARTNESS_LEVEL] ?: 7).coerceIn(1, 10),
                 aiBotSpeedLevel = (prefs[Keys.AI_BOT_SPEED_LEVEL] ?: 6).coerceIn(1, 10),
                 customPrimaryColorHex = prefs[Keys.CUSTOM_PRIMARY_COLOR_HEX] ?: 0xFF0E7490L,
@@ -499,6 +505,8 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.AI_AUTO_READ_ALOUD] = updated.aiAutoReadAloud
             prefs[Keys.AI_TTS_LANGUAGE] = updated.aiTtsLanguage.id
             prefs[Keys.AI_TTS_GENDER] = updated.aiTtsGender.id
+            prefs[Keys.AI_TTS_SPEED] = updated.aiTtsSpeed.coerceIn(0.6f, 1.75f)
+            prefs[Keys.AI_TTS_PAUSE_BETWEEN_LINES] = updated.aiTtsPauseBetweenLines
             prefs[Keys.AI_BOT_SMARTNESS_LEVEL] = updated.aiBotSmartnessLevel.coerceIn(1, 10)
             prefs[Keys.AI_BOT_SPEED_LEVEL] = updated.aiBotSpeedLevel.coerceIn(1, 10)
             prefs[Keys.CUSTOM_PRIMARY_COLOR_HEX] = updated.customPrimaryColorHex

@@ -598,6 +598,62 @@ internal object AiPromptBuilder {
         """.trimIndent()
     }
 
+    fun buildPlayerNameLocalizationPrompt(
+        rawName: String,
+        finglishBaseline: String,
+    ): String {
+        val cleanRaw = rawName.trim()
+        val cleanBaseline = finglishBaseline.trim()
+        return """
+            You are a Persian name & title localization helper for a voice welcome greeting in an Iranian Android game.
+            Input name (may be English, Finglish, camelCase, Google display name, or contain abbreviations): "$cleanRaw"
+            Local Finglish-to-Persian tool suggestion: "$cleanBaseline"
+
+            Task:
+            1. Convert all Latin/Finglish words and names into natural, accurate Persian script (e.g. "Ali Amrollahi" -> "علی امراللهی", "Sara" -> "سارا", "Mohammad" -> "محمد").
+            2. Split joined or camelCase words cleanly (e.g. "EngAliAmrollahi" -> "مهندس علی امراللهی", "DevReza" -> "توسعه‌دهنده رضا").
+            3. Recognize and expand professional/honorific abbreviations into natural Persian titles:
+               - eng / engr -> مهندس
+               - dr / doc -> دکتر
+               - dev / swe / prog -> توسعه‌دهنده
+               - prof -> پروفسور
+               - arch -> معمار
+               - mr -> آقای
+               - ms / mrs / miss -> خانم
+               - ceo -> مدیرعامل
+               - mgr / pm -> مدیر
+               - stu -> دانشجو
+               - adv -> وکیل
+            4. Refine any awkward phonetic syllables in the local tool suggestion into genuine Persian spelling.
+
+            CRITICAL OUTPUT RULE:
+            Return ONLY the final Persian title + name on a single line (for example: مهندس علی امراللهی).
+            Do NOT include greeting words like "سلام" or "خوش آمدید", quotes, emojis, bullets, or explanations.
+        """.trimIndent()
+    }
+
+    fun sanitizeLocalizedPlayerName(
+        rawOutput: String,
+        fallbackBaseline: String,
+    ): String {
+        val cleaned = stripCodeFences(rawOutput)
+            .lineSequence()
+            .map { it.trim() }
+            .firstOrNull { it.isNotBlank() }
+            .orEmpty()
+            .trim('"', '\'', '«', '»', '`', '.', '،', '!', ':', '؛', '-', '*')
+            .removePrefix("سلام")
+            .removeSuffix("خوش آمدید")
+            .trim('"', '\'', '«', '»', '.', '،', '!', ':', ' ')
+            .replace(Regex("\\s+"), " ")
+        val hasPersian = cleaned.any { it in '\u0600'..'\u06FF' }
+        return if (hasPersian && cleaned.length in 2..64) {
+            cleaned
+        } else {
+            fallbackBaseline.trim().ifBlank { cleaned }
+        }
+    }
+
     internal fun stripCodeFences(raw: String): String {
         val trimmed = raw.trim()
         if (!trimmed.startsWith("```")) return trimmed

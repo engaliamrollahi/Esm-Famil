@@ -778,4 +778,55 @@ class GeminiAiRepository {
         )
         return streamPromptWithFallback("streamBilingualTranslate", prompt, language, aiSettings)
     }
+
+    suspend fun localizePlayerNameToPersian(
+        rawName: String,
+        finglishBaseline: String,
+        language: AppLanguage,
+        aiSettings: GameSettings = GameSettings(),
+    ): Result<String> {
+        if (!aiSettings.aiEnabled) {
+            return Result.failure(AiPromptBuilder.disabledErrorResult(AiProvider.GEMINI, language))
+        }
+        val prompt = AiPromptBuilder.buildPlayerNameLocalizationPrompt(
+            rawName = rawName,
+            finglishBaseline = finglishBaseline,
+        )
+        val primaryModel = createConfiguredTextModel(
+            modelPreset = aiSettings.aiModelPreset,
+            thinkingPreset = AiThinkingPreset.FAST,
+            temperature = 0.25f,
+        )
+        return try {
+            val raw = try {
+                withTimeout(8_000L) {
+                    primaryModel.generateContent(prompt).text.orEmpty()
+                }
+            } catch (e: CancellationException) {
+                if (e !is TimeoutCancellationException) throw e
+                currentCoroutineContext().ensureActive()
+                val fallbackModel = createFallbackTextModel(0.25f)
+                withTimeout(8_000L) {
+                    fallbackModel.generateContent(prompt).text.orEmpty()
+                }
+            } catch (primaryErr: Exception) {
+                currentCoroutineContext().ensureActive()
+                if (!isTransientDemandError(primaryErr)) throw primaryErr
+                val fallbackModel = createFallbackTextModel(0.25f)
+                withTimeout(8_000L) {
+                    fallbackModel.generateContent(prompt).text.orEmpty()
+                }
+            }
+            Result.success(AiPromptBuilder.sanitizeLocalizedPlayerName(raw, finglishBaseline))
+        } catch (e: CancellationException) {
+            if (e is TimeoutCancellationException) {
+                Result.failure(formatFriendlyError(e, language))
+            } else {
+                throw e
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Gemini player-name localization fell back locally", e)
+            Result.failure(formatFriendlyError(e, language))
+        }
+    }
 }
