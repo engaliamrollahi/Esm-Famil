@@ -5,6 +5,8 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -13,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import java.net.NetworkInterface
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class VpnStatusInfo(
     val isConnected: Boolean,
@@ -84,51 +87,64 @@ object VpnStatusMonitor {
     }
 }
 
+private fun createVpnRefreshCallback(onChange: () -> Unit): ConnectivityManager.NetworkCallback {
+    return object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = onChange()
+        override fun onLost(network: Network) = onChange()
+        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) = onChange()
+    }
+}
+
 @Composable
 fun rememberVpnStatus(): Pair<VpnStatusInfo, () -> Unit> {
     val context = LocalContext.current
-    var status by remember(context) {
-        mutableStateOf(VpnStatusMonitor.checkVpnStatus(context))
+    val appContext = remember(context) { context.applicationContext }
+    var status by remember(appContext) {
+        mutableStateOf(VpnStatusMonitor.checkVpnStatus(appContext))
     }
 
-    val refresh: () -> Unit = remember(context) {
-        { status = VpnStatusMonitor.checkVpnStatus(context) }
+    val refresh: () -> Unit = remember(appContext) {
+        { status = VpnStatusMonitor.checkVpnStatus(appContext) }
     }
 
-    DisposableEffect(context) {
-        val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    DisposableEffect(appContext) {
+        val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         if (cm == null) {
             onDispose { }
         } else {
-            val callback = object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) {
-                    status = VpnStatusMonitor.checkVpnStatus(context)
-                }
-
-                override fun onLost(network: Network) {
-                    status = VpnStatusMonitor.checkVpnStatus(context)
-                }
-
-                override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-                    status = VpnStatusMonitor.checkVpnStatus(context)
+            val mainHandler = Handler(Looper.getMainLooper())
+            val disposed = AtomicBoolean(false)
+            val notifyOnMain: () -> Unit = {
+                mainHandler.post {
+                    if (!disposed.get()) {
+                        status = VpnStatusMonitor.checkVpnStatus(appContext)
+                    }
                 }
             }
+            // ConnectivityManager forbids registering the same NetworkCallback instance more than once.
+            val vpnCallback = createVpnRefreshCallback(notifyOnMain)
+            val defaultCallback = createVpnRefreshCallback(notifyOnMain)
             val vpnRequest = NetworkRequest.Builder()
                 .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
                 .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
                 .build()
             val registeredVpn = runCatching {
-                cm.registerNetworkCallback(vpnRequest, callback)
+                cm.registerNetworkCallback(vpnRequest, vpnCallback)
                 true
             }.getOrDefault(false)
             val registeredDefault = runCatching {
-                cm.registerDefaultNetworkCallback(callback)
+                cm.registerDefaultNetworkCallback(defaultCallback)
                 true
             }.getOrDefault(false)
 
             onDispose {
-                if (registeredVpn || registeredDefault) {
-                    runCatching { cm.unregisterNetworkCallback(callback) }
+                disposed.set(true)
+                mainHandler.removeCallbacksAndMessages(null)
+                if (registeredVpn) {
+                    runCatching { cm.unregisterNetworkCallback(vpnCallback) }
+                }
+                if (registeredDefault) {
+                    runCatching { cm.unregisterNetworkCallback(defaultCallback) }
                 }
             }
         }

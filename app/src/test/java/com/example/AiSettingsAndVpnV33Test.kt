@@ -100,7 +100,7 @@ class AiSettingsAndVpnV33Test {
         assertEquals("2026-11-22", ReleaseHistoryCatalog.entries.first().releaseGregorianDate)
         assertEquals("2026-12-06", ReleaseHistoryCatalog.entries.last().releaseGregorianDate)
         val versions = ReleaseHistoryCatalog.entries.map { it.version }
-        assertEquals((1..52).toList(), versions)
+        assertEquals((1..54).toList(), versions)
     }
 
     @Test
