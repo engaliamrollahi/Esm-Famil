@@ -96,11 +96,11 @@ class AiSettingsAndVpnV33Test {
     @Test
     fun `release history spans accurately across active build days`() {
         val uniqueDates = ReleaseHistoryCatalog.entries.map { it.releaseGregorianDate }.toSet()
-        assertEquals(14, uniqueDates.size)
+        assertEquals(15, uniqueDates.size)
         assertEquals("2026-11-22", ReleaseHistoryCatalog.entries.first().releaseGregorianDate)
-        assertEquals("2026-12-05", ReleaseHistoryCatalog.entries.last().releaseGregorianDate)
+        assertEquals("2026-12-06", ReleaseHistoryCatalog.entries.last().releaseGregorianDate)
         val versions = ReleaseHistoryCatalog.entries.map { it.version }
-        assertEquals((1..47).toList(), versions)
+        assertEquals((1..52).toList(), versions)
     }
 
     @Test

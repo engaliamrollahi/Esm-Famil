@@ -8,6 +8,7 @@ import com.example.model.AppLanguage
 import com.example.model.AppStats
 import com.example.model.Category
 import com.example.model.CategoryEvaluation
+import com.example.model.ChangelogBatch
 import com.example.model.GameSettings
 import com.example.model.GameVariant
 import com.example.model.LetterReportRow
@@ -277,6 +278,29 @@ internal object AiPromptBuilder {
             Summarize the rapid ${cadence.activeDaysCount}-day evolution of Esm Famil Notebook from version 1 ($firstDate) to version ${entries.last().version} ($lastDate) strictly in $langLabel without markdown headings.${styleAndToneInstruction(aiSettings)}
             Use the exact ${if (language.isPersian) "Solar Hijri / شمسی" else "Gregorian"} dates shown below (all updates happened across these ${cadence.activeDaysCount} active days).${dialogueAddressingNote(stats, language)}
             Full changelog:
+            $digest
+        """.trimIndent()
+    }
+
+    fun buildAboutChangelogBatchSummaryPrompt(
+        batch: ChangelogBatch,
+        language: AppLanguage,
+        stats: AppStats,
+        aiSettings: GameSettings,
+    ): String {
+        val langLabel = promptLanguageInstruction(language)
+        val chronologicalEntries = batch.entries.sortedBy { it.version }
+        val firstDate = chronologicalEntries.firstOrNull()?.localizedDate(language).orEmpty()
+        val lastDate = chronologicalEntries.lastOrNull()?.localizedDate(language).orEmpty()
+        val digest = chronologicalEntries.joinToString("\n") { e ->
+            val dt = e.localizedDate(language)
+            "v${e.version} ($dt): ${if (language.isPersian) e.titleFa else e.titleEn} — ${if (language.isPersian) e.summaryFa else e.summaryEn}"
+        }
+        return """
+            You are an expert product storyteller inside Esm Famil Notebook (دفترچه اسم فامیل).
+            Explain and summarize builds v${batch.startVersion} through v${batch.endVersion} ($firstDate to $lastDate) in $langLabel with rich, clear, meaningful prose (no markdown headings or bullet asterisks).${styleAndToneInstruction(aiSettings)}
+            Highlight how these ${chronologicalEntries.size} updates fit together, what major capabilities were unlocked for players, and why this milestone mattered in the app's evolution.${dialogueAddressingNote(stats, language)}
+            Builds in this group:
             $digest
         """.trimIndent()
     }

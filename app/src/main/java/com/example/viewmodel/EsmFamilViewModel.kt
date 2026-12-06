@@ -53,6 +53,7 @@ import com.example.model.AppStats
 import com.example.model.BotDifficulty
 import com.example.model.CachedCategoryDescriptor
 import com.example.model.Category
+import com.example.model.ChangelogBatch
 import com.example.model.DailyChallengeSubmission
 import com.example.model.DailyChallengeUiState
 import com.example.model.DailyLeaderboardEntry
@@ -128,7 +129,12 @@ import java.nio.charset.StandardCharsets
 sealed interface GitHubReleaseCheckState {
     data object Idle : GitHubReleaseCheckState
     data object Checking : GitHubReleaseCheckState
-    data class UpToDate(val currentVersion: String, val latestTag: String, val htmlUrl: String) : GitHubReleaseCheckState
+    data class UpToDate(
+        val currentVersion: String,
+        val latestTag: String,
+        val htmlUrl: String,
+        val noPublishedReleaseYet: Boolean = false,
+    ) : GitHubReleaseCheckState
     data class UpdateAvailable(val currentVersion: String, val latestTag: String, val htmlUrl: String, val releaseNotes: String) : GitHubReleaseCheckState
     data class Error(val message: String) : GitHubReleaseCheckState
 }
@@ -227,6 +233,10 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     private val _aboutChangelogAiState = MutableStateFlow<GeminiTextAssistUiState>(GeminiTextAssistUiState.Idle)
     val aboutChangelogAiState: StateFlow<GeminiTextAssistUiState> = _aboutChangelogAiState.asStateFlow()
 
+    private val _aboutChangelogBatchAiStates = MutableStateFlow<Map<String, GeminiTextAssistUiState>>(emptyMap())
+    val aboutChangelogBatchAiStates: StateFlow<Map<String, GeminiTextAssistUiState>> =
+        _aboutChangelogBatchAiStates.asStateFlow()
+
     private val _aboutPrivacyAiState = MutableStateFlow<GeminiTextAssistUiState>(GeminiTextAssistUiState.Idle)
     val aboutPrivacyAiState: StateFlow<GeminiTextAssistUiState> = _aboutPrivacyAiState.asStateFlow()
 
@@ -278,6 +288,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     private var geminiSoloHelperJob: Job? = null
     private var aboutFeaturesAiJob: Job? = null
     private var aboutChangelogAiJob: Job? = null
+    private val aboutChangelogBatchAiJobs = mutableMapOf<String, Job>()
     private var aboutPrivacyAiJob: Job? = null
     private var guideTranslateJob: Job? = null
     private var unbeatableBotJob: Job? = null
@@ -3891,6 +3902,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
         geminiWordJob = viewModelScope.launch {
             _geminiWordFinderState.value = GeminiWordFinderUiState.Loading
+            var latestText = ""
             try {
                 geminiRepository.streamLetterCoach(
                     targetLetter = targetLetter,
@@ -3899,7 +3911,13 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                     language = lang,
                     aiSettings = currentSettings,
                 ).collect { partialText ->
+                    latestText = partialText
                     _geminiWordFinderState.value = GeminiWordFinderUiState.Streaming(partialText)
+                }
+                if (latestText.isBlank()) {
+                    _geminiWordFinderState.value = GeminiWordFinderUiState.Error(
+                        tr(lang, "پاسخی از $brandFa دریافت نشد.", "No response returned by $brandEn.")
+                    )
                 }
             } catch (e: TimeoutCancellationException) {
                 _geminiWordFinderState.value = GeminiWordFinderUiState.Error(
@@ -4219,6 +4237,84 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         _aboutChangelogAiState.value = GeminiTextAssistUiState.Idle
     }
 
+    fun summarizeChangelogBatchWithAi(batch: ChangelogBatch) {
+        soundManager.playTap()
+        val key = batch.key
+        aboutChangelogBatchAiJobs[key]?.cancel()
+        val currentSettings = settings.value
+        val lang = currentSettings.language
+        val currentStats = stats.value
+        val brandFa = currentSettings.aiProvider.shortFa
+        val brandEn = currentSettings.aiProvider.shortEn
+        fun setBatchState(state: GeminiTextAssistUiState) {
+            _aboutChangelogBatchAiStates.update { it + (key to state) }
+        }
+        if (!currentSettings.aiEnabled) {
+            setBatchState(
+                GeminiTextAssistUiState.Error(
+                    tr(
+                        lang,
+                        "هوش مصنوعی در تنظیمات خاموش است. از بخش «تنظیمات ← هوش مصنوعی» آن را روشن کنید.",
+                        "$brandEn AI is turned off in Settings. Enable it under Settings → AI Studio.",
+                    )
+                )
+            )
+            return
+        }
+        val job = viewModelScope.launch {
+            setBatchState(GeminiTextAssistUiState.Loading)
+            var latestText = ""
+            try {
+                geminiRepository.streamAboutChangelogBatchSummary(
+                    batch = batch,
+                    language = lang,
+                    stats = currentStats,
+                    aiSettings = currentSettings,
+                ).collect { partial ->
+                    latestText = partial
+                    setBatchState(GeminiTextAssistUiState.Streaming(partial))
+                }
+                if (latestText.isNotBlank()) {
+                    setBatchState(GeminiTextAssistUiState.Success(latestText))
+                } else {
+                    setBatchState(
+                        GeminiTextAssistUiState.Error(
+                            tr(lang, "پاسخی از $brandFa دریافت نشد.", "No response returned by $brandEn.")
+                        )
+                    )
+                }
+            } catch (e: TimeoutCancellationException) {
+                setBatchState(
+                    GeminiTextAssistUiState.Error(
+                        tr(
+                            lang,
+                            "زمان ارتباط با $brandFa تمام شد. وضعیت VPN را بررسی کرده و دوباره تلاش کنید.",
+                            "$brandEn request timed out. Check your VPN or connection and try again.",
+                        )
+                    )
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                setBatchState(
+                    GeminiTextAssistUiState.Error(
+                        e.localizedMessage ?: tr(
+                            lang,
+                            "برقراری ارتباط با $brandFa ناموفق بود.",
+                            "Failed to reach $brandEn.",
+                        )
+                    )
+                )
+            }
+        }
+        aboutChangelogBatchAiJobs[key] = job
+    }
+
+    fun clearChangelogBatchAi(batchKey: String) {
+        aboutChangelogBatchAiJobs.remove(batchKey)?.cancel()
+        _aboutChangelogBatchAiStates.update { it - batchKey }
+    }
+
     fun summarizeAboutPrivacyWithGemini() {
         soundManager.playTap()
         val currentSettings = settings.value
@@ -4342,66 +4438,149 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun checkGitHubLatestRelease() {
-        soundManager.playTap()
+        checkGitHubLatestReleaseInternal(playTapSound = true)
+    }
+
+    fun refreshGitHubReleaseSilently() {
+        if (_gitHubReleaseCheckState.value is GitHubReleaseCheckState.Idle) {
+            checkGitHubLatestReleaseInternal(playTapSound = false)
+        }
+    }
+
+    private fun checkGitHubLatestReleaseInternal(playTapSound: Boolean) {
+        if (playTapSound) {
+            soundManager.playTap()
+        }
         val lang = settings.value.language
         val currentVer = BuildConfig.VERSION_NAME
         viewModelScope.launch {
             _gitHubReleaseCheckState.value = GitHubReleaseCheckState.Checking
             val outcome = withContext(Dispatchers.IO) {
                 runCatching {
-                    val conn = (URL("https://api.github.com/repos/engaliamrollahi/Esm-Famil/releases/latest").openConnection() as HttpURLConnection).apply {
-                        requestMethod = "GET"
-                        connectTimeout = 10_000
-                        readTimeout = 10_000
-                        setRequestProperty("Accept", "application/vnd.github+json")
-                        setRequestProperty("User-Agent", "EsmFamil-Android/$currentVer")
-                    }
-                    try {
-                        val code = conn.responseCode
-                        if (code !in 200..299) {
-                            throw IllegalStateException("GitHub HTTP $code")
-                        }
-                        val body = BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8)).use { it.readText() }
-                        val json = AiJsonCodec.parseObject(body)
-                        val tag = json.optString("tag_name").ifBlank { json.optString("name") }.trim()
-                        val htmlUrl = json.optString("html_url").ifBlank { "https://github.com/EngAliAmr" }.trim()
-                        val notes = json.optString("body").trim().take(280)
-                        Triple(tag, htmlUrl, notes)
-                    } finally {
-                        conn.disconnect()
-                    }
+                    fetchGitHubReleaseInfo(currentVer)
                 }
             }
             _gitHubReleaseCheckState.value = outcome.fold(
-                onSuccess = { (tag, htmlUrl, notes) ->
-                    val currentNum = currentVer.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 42.0
-                    val remoteNum = tag.removePrefix("v").removePrefix("V").filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: currentNum
-                    if (remoteNum > currentNum) {
-                        GitHubReleaseCheckState.UpdateAvailable(
-                            currentVersion = currentVer,
-                            latestTag = tag.ifBlank { "v$currentVer" },
-                            htmlUrl = htmlUrl,
-                            releaseNotes = notes,
-                        )
-                    } else {
+                onSuccess = { info ->
+                    if (info == null) {
                         GitHubReleaseCheckState.UpToDate(
                             currentVersion = currentVer,
-                            latestTag = tag.ifBlank { "v$currentVer" },
-                            htmlUrl = htmlUrl,
+                            latestTag = "v$currentVer",
+                            htmlUrl = "https://github.com/engaliamrollahi/Esm-Famil/releases",
+                            noPublishedReleaseYet = true,
                         )
+                    } else {
+                        val (tag, htmlUrl, notes) = info
+                        val currentNum = currentVer.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 50.0
+                        val remoteNum = tag.removePrefix("v").removePrefix("V")
+                            .filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: currentNum
+                        if (remoteNum > currentNum) {
+                            GitHubReleaseCheckState.UpdateAvailable(
+                                currentVersion = currentVer,
+                                latestTag = tag.ifBlank { "v$currentVer" },
+                                htmlUrl = htmlUrl,
+                                releaseNotes = notes,
+                            )
+                        } else {
+                            GitHubReleaseCheckState.UpToDate(
+                                currentVersion = currentVer,
+                                latestTag = tag.ifBlank { "v$currentVer" },
+                                htmlUrl = htmlUrl,
+                                noPublishedReleaseYet = false,
+                            )
+                        }
                     }
                 },
                 onFailure = { err ->
                     GitHubReleaseCheckState.Error(
                         err.localizedMessage ?: tr(
                             lang,
-                            "بررسی نسخه جدید گیت‌هاب ناموفق بود.",
-                            "Failed to check latest GitHub release.",
+                            "بررسی نسخه جدید گیت‌هاب ناموفق بود. اتصال اینترنت را بررسی کنید.",
+                            "Failed to check latest GitHub release. Check your connection.",
                         )
                     )
                 },
             )
         }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun fetchGitHubReleaseInfo(currentVer: String): Triple<String, String, String>? {
+        fun httpGet(urlStr: String): Pair<Int, String> {
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 4_500
+                readTimeout = 4_500
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("User-Agent", "EsmFamil-Android/$currentVer")
+            }
+            return try {
+                val code = conn.responseCode
+                val body = if (code in 200..299) {
+                    BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8)).use { it.readText() }
+                } else {
+                    ""
+                }
+                code to body
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+        fun probeRepo(ownerRepo: String): Triple<String, String, String>? {
+            val (latestCode, latestBody) = httpGet("https://api.github.com/repos/$ownerRepo/releases/latest")
+            if (latestCode in 200..299 && latestBody.isNotBlank()) {
+                val json = AiJsonCodec.parseObject(latestBody)
+                val tag = json.optString("tag_name").ifBlank { json.optString("name") }.trim()
+                val htmlUrl = json.optString("html_url").ifBlank { "https://github.com/$ownerRepo/releases" }.trim()
+                val notes = json.optString("body").trim().take(280)
+                if (tag.isNotBlank()) return Triple(tag, htmlUrl, notes)
+            } else if (latestCode == 403 || latestCode == 429) {
+                throw IllegalStateException("GitHub API rate limit (HTTP $latestCode)")
+            }
+
+            val (relCode, relBody) = httpGet("https://api.github.com/repos/$ownerRepo/releases?per_page=1")
+            if (relCode in 200..299 && relBody.isNotBlank()) {
+                val first = AiJsonCodec.parseArray(relBody).firstOrNull() as? Map<String, Any?>
+                if (first != null) {
+                    val tag = (first["tag_name"] as? String).orEmpty().ifBlank { (first["name"] as? String).orEmpty() }.trim()
+                    val htmlUrl = (first["html_url"] as? String).orEmpty().ifBlank { "https://github.com/$ownerRepo/releases" }.trim()
+                    val notes = (first["body"] as? String).orEmpty().trim().take(280)
+                    if (tag.isNotBlank()) return Triple(tag, htmlUrl, notes)
+                }
+            }
+
+            val (tagCode, tagBody) = httpGet("https://api.github.com/repos/$ownerRepo/tags?per_page=1")
+            if (tagCode in 200..299 && tagBody.isNotBlank()) {
+                val first = AiJsonCodec.parseArray(tagBody).firstOrNull() as? Map<String, Any?>
+                if (first != null) {
+                    val tag = (first["name"] as? String).orEmpty().trim()
+                    if (tag.isNotBlank()) {
+                        return Triple(tag, "https://github.com/$ownerRepo/releases", "")
+                    }
+                }
+            }
+            return null
+        }
+
+        val candidates = linkedSetOf("engaliamrollahi/Esm-Famil", "EngAliAmr/Esm-Famil")
+        val (reposCode, reposBody) = httpGet("https://api.github.com/users/engaliamrollahi/repos?sort=updated&per_page=8")
+        if (reposCode in 200..299 && reposBody.isNotBlank()) {
+            val arr = AiJsonCodec.parseArray(reposBody)
+            arr.mapNotNull { item ->
+                val obj = item as? Map<String, Any?> ?: return@mapNotNull null
+                val fullName = (obj["full_name"] as? String)?.trim().orEmpty()
+                if (fullName.contains("esm", ignoreCase = true) || fullName.contains("famil", ignoreCase = true)) {
+                    fullName
+                } else null
+            }.forEach { candidates.add(it) }
+        }
+
+        for (candidate in candidates) {
+            val found = probeRepo(candidate)
+            if (found != null) return found
+        }
+        return null
     }
 
     override fun onCleared() {
@@ -4417,6 +4596,8 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         geminiSoloHelperJob?.cancel()
         aboutFeaturesAiJob?.cancel()
         aboutChangelogAiJob?.cancel()
+        aboutChangelogBatchAiJobs.values.forEach { it.cancel() }
+        aboutChangelogBatchAiJobs.clear()
         aboutPrivacyAiJob?.cancel()
         localGraceJob?.cancel()
         onlineGraceJob?.cancel()

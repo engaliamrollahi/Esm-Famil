@@ -77,6 +77,18 @@ class UnifiedAiRepository(
         }
     }
 
+    fun streamAboutChangelogBatchSummary(
+        batch: com.example.model.ChangelogBatch,
+        language: AppLanguage,
+        stats: AppStats = AppStats(),
+        aiSettings: GameSettings = GameSettings(),
+    ): Flow<String> {
+        return when (aiSettings.aiProvider) {
+            AiProvider.GEMINI -> gemini.streamAboutChangelogBatchSummary(batch, language, stats, aiSettings)
+            AiProvider.CHATGPT -> openAi.streamAboutChangelogBatchSummary(batch, language, stats, aiSettings)
+        }
+    }
+
     fun streamAboutNextVersionPrediction(
         language: AppLanguage,
         stats: AppStats = AppStats(),

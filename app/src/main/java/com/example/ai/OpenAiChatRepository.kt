@@ -38,10 +38,10 @@ import java.net.URL
 import java.nio.charset.StandardCharsets
 
 private const val TAG = "OpenAiChatRepository"
-private const val OPENAI_PRIMARY_TIMEOUT_MS = 28_000L
-private const val OPENAI_FALLBACK_TIMEOUT_MS = 35_000L
-private const val OPENAI_CONNECT_TIMEOUT_MS = 18_000
-private const val OPENAI_READ_TIMEOUT_MS = 30_000
+private const val OPENAI_PRIMARY_TIMEOUT_MS = 35_000L
+private const val OPENAI_FALLBACK_TIMEOUT_MS = 40_000L
+private const val OPENAI_CONNECT_TIMEOUT_MS = 20_000
+private const val OPENAI_READ_TIMEOUT_MS = 35_000
 
 enum class OpenAiStructuredSchema {
     WORD_FINDER,
@@ -52,6 +52,7 @@ enum class OpenAiStructuredSchema {
 class OpenAiHttpException(
     val statusCode: Int,
     val apiMessage: String,
+    val errorCode: String = "",
 ) : IllegalStateException("OpenAI HTTP $statusCode: $apiMessage")
 
 class OpenAiMissingKeyException(
@@ -67,9 +68,24 @@ class OpenAiChatRepository(
         const val FALLBACK_MODEL_NAME = "gpt-4o-mini"
         private const val DEFAULT_PLACEHOLDER = "OPENAI_API_KEY_DEFAULT_VALUE"
 
+        fun sanitizeApiKey(apiKey: String): String {
+            var clean = apiKey.trim()
+            if ((clean.startsWith("\"") && clean.endsWith("\"") && clean.length >= 2) ||
+                (clean.startsWith("'") && clean.endsWith("'") && clean.length >= 2)
+            ) {
+                clean = clean.substring(1, clean.length - 1).trim()
+            }
+            if (clean.startsWith("Bearer ", ignoreCase = true)) {
+                clean = clean.substring(7).trim()
+            }
+            return clean
+        }
+
         fun isApiKeyConfigured(apiKey: String = BuildConfig.OPENAI_API_KEY): Boolean {
-            val clean = apiKey.trim()
-            return clean.isNotEmpty() && clean != DEFAULT_PLACEHOLDER
+            val clean = sanitizeApiKey(apiKey)
+            if (clean.isEmpty() || clean == DEFAULT_PLACEHOLDER) return false
+            if (clean.startsWith("<") && clean.endsWith(">")) return false
+            return true
         }
 
         fun resolveReasoningEffort(preset: AiThinkingPreset): String {
@@ -89,6 +105,7 @@ class OpenAiChatRepository(
             schema: OpenAiStructuredSchema? = null,
             modelNameOverride: String? = null,
             supportsTemperatureOverride: Boolean? = null,
+            useSimpleJsonObjectFormat: Boolean = false,
         ): String {
             val resolvedModelName = modelNameOverride ?: modelPreset.modelName
             val supportsTemp = supportsTemperatureOverride ?: modelPreset.supportsTemperature
@@ -97,9 +114,14 @@ class OpenAiChatRepository(
                 "role" to "system",
                 "content" to "You are the official AI assistant and referee inside an Iranian Esm Famil (اسم فامیل) Android game. Follow all formatting, script, and language instructions strictly."
             )
+            val userContent = if (useSimpleJsonObjectFormat && schema != null) {
+                "$prompt\nRespond ONLY with a valid JSON object matching the requested fields."
+            } else {
+                prompt
+            }
             val userMessage = mapOf(
                 "role" to "user",
-                "content" to prompt,
+                "content" to userContent,
             )
 
             val root = linkedMapOf<String, Any?>(
@@ -117,7 +139,11 @@ class OpenAiChatRepository(
             }
 
             if (schema != null) {
-                root["response_format"] = buildStructuredResponseFormat(schema)
+                root["response_format"] = if (useSimpleJsonObjectFormat) {
+                    mapOf("type" to "json_object")
+                } else {
+                    buildStructuredResponseFormat(schema)
+                }
             }
 
             return AiJsonCodec.encode(root)
@@ -229,33 +255,59 @@ class OpenAiChatRepository(
             val trimmed = dataPayload.trim()
             if (trimmed.isEmpty() || trimmed == "[DONE]") return null
             val obj = AiJsonCodec.parseObject(trimmed)
+            val errObj = obj.obj("error")
+            if (errObj != null) {
+                val msg = errObj.optString("message").ifBlank { "OpenAI streaming error" }
+                val errCode = errObj.optString("code")
+                throw OpenAiHttpException(400, msg, errCode)
+            }
             val choices = obj.arr("choices") ?: return null
             val firstChoice = choices.firstOrNull() as? Map<String, Any?> ?: return null
             val delta = firstChoice.obj("delta") ?: return null
-            val piece = delta.optNullableString("content") ?: return null
+            val piece = extractMessageText(delta["content"]) ?: return null
             return piece.takeIf { it.isNotEmpty() }
         }
 
         @Suppress("UNCHECKED_CAST")
         fun extractCompletionContent(rawBody: String): String {
             val obj = AiJsonCodec.parseObject(rawBody)
+            val errObj = obj.obj("error")
+            if (errObj != null) {
+                throw OpenAiHttpException(
+                    statusCode = 400,
+                    apiMessage = errObj.optString("message"),
+                    errorCode = errObj.optString("code"),
+                )
+            }
             val choices = obj.arr("choices")
                 ?: throw IllegalStateException("ChatGPT response contained no choices.")
             val firstChoice = choices.firstOrNull() as? Map<String, Any?>
                 ?: throw IllegalStateException("ChatGPT returned an empty choices array.")
             val message = firstChoice.obj("message")
                 ?: throw IllegalStateException("ChatGPT response contained no message.")
-            val content = message.optNullableString("content")?.trim()
+            val content = extractMessageText(message["content"])?.trim()
                 ?: throw IllegalStateException("ChatGPT message content was null.")
             if (content.isEmpty()) {
                 throw IllegalStateException("ChatGPT returned empty content.")
             }
             return content
         }
+
+        private fun extractMessageText(rawContent: Any?): String? {
+            return when (rawContent) {
+                is String -> rawContent
+                is List<*> -> rawContent.mapNotNull { item ->
+                    @Suppress("UNCHECKED_CAST")
+                    val part = item as? Map<String, Any?> ?: return@mapNotNull null
+                    part.optNullableString("text") ?: part.optNullableString("content")
+                }.joinToString("")
+                else -> null
+            }
+        }
     }
 
     private fun requireConfiguredKey(language: AppLanguage): String {
-        val key = apiKeyProvider().trim()
+        val key = sanitizeApiKey(apiKeyProvider())
         if (!isApiKeyConfigured(key)) {
             throw OpenAiMissingKeyException(
                 if (language.isPersian) {
@@ -268,26 +320,16 @@ class OpenAiChatRepository(
         return key
     }
 
-    private fun isTransientError(error: Throwable): Boolean {
+    private fun isFailoverEligible(error: Throwable): Boolean {
         val chain = generateSequence(error) { it.cause }
-        if (chain.any { it is TimeoutCancellationException || it is SocketTimeoutException }) {
-            return true
-        }
+        if (chain.any { it is OpenAiMissingKeyException }) return false
         val httpError = chain.filterIsInstance<OpenAiHttpException>().firstOrNull()
         if (httpError != null) {
-            return httpError.statusCode == 429 || httpError.statusCode in 500..599
+            if (httpError.statusCode == 401 || httpError.statusCode == 403) return false
+            if (httpError.errorCode.equals("insufficient_quota", ignoreCase = true)) return false
+            return true
         }
-        val msg = chain.mapNotNull { it.message }.joinToString(" ").lowercase()
-        if ("400" in msg || "401" in msg || "403" in msg || "404" in msg) {
-            return false
-        }
-        return "rate limit" in msg ||
-            "overloaded" in msg ||
-            "temporarily" in msg ||
-            "timeout" in msg ||
-            "429" in msg ||
-            "503" in msg ||
-            "504" in msg
+        return true
     }
 
     private fun formatFriendlyError(error: Throwable, language: AppLanguage): IllegalStateException {
@@ -298,20 +340,32 @@ class OpenAiChatRepository(
             .filterIsInstance<OpenAiHttpException>()
             .firstOrNull()
         if (httpError != null) {
+            val isQuotaEmpty = httpError.errorCode.equals("insufficient_quota", ignoreCase = true) ||
+                httpError.apiMessage.contains("exceeded your current quota", ignoreCase = true)
+            if (isQuotaEmpty) {
+                return IllegalStateException(
+                    if (language.isPersian) {
+                        "اعتبار حساب OpenAI (شارژ یا سقف رایگان API Key) به پایان رسیده است. لطفاً صورتحساب OpenAI را بررسی کنید یا به جمنای سوئیچ کنید."
+                    } else {
+                        "Your OpenAI API key has insufficient quota/credits. Check OpenAI billing or switch to Gemini in Settings."
+                    },
+                    error,
+                )
+            }
             return when (httpError.statusCode) {
                 401, 403 -> IllegalStateException(
                     if (language.isPersian) {
-                        "کلید OPENAI_API_KEY نامعتبر است یا مجوز دسترسی به مدل را ندارد. کلید Secrets و VPN را بررسی کنید."
+                        "کلید OPENAI_API_KEY نامعتبر است یا دسترسی مسدود شده است (${httpError.statusCode}). کلید Secrets و VPN را بررسی کنید."
                     } else {
-                        "OpenAI rejected OPENAI_API_KEY (HTTP ${httpError.statusCode}). Verify your key in AI Studio Secrets."
+                        "OpenAI rejected OPENAI_API_KEY (HTTP ${httpError.statusCode}). Verify your key in AI Studio Secrets or check VPN."
                     },
                     error,
                 )
                 429 -> IllegalStateException(
                     if (language.isPersian) {
-                        "سقف درخواست یا اعتبار ChatGPT موقتاً پر شده است (429). چند لحظه صبر کرده و دوباره تلاش کنید."
+                        "سقف درخواست لحظه‌ای ChatGPT موقتاً پر شده است (429). چند ثانیه صبر کرده و دوباره تلاش کنید."
                     } else {
-                        "OpenAI rate limit or quota reached (HTTP 429). Please retry shortly or check usage."
+                        "OpenAI rate limit reached (HTTP 429). Please retry shortly."
                     },
                     error,
                 )
@@ -338,6 +392,17 @@ class OpenAiChatRepository(
         }
 
         val raw = error.localizedMessage?.takeIf { it.isNotBlank() }
+        val networkHint = error is java.net.UnknownHostException || error is java.net.ConnectException
+        if (networkHint) {
+            return IllegalStateException(
+                if (language.isPersian) {
+                    "اتصال به سرور OpenAI برقرار نشد. اینترنت و ابزار تحریم‌شکن (VPN) خود را بررسی کنید."
+                } else {
+                    "Could not reach OpenAI servers. Please check your internet or VPN."
+                },
+                error,
+            )
+        }
         return IllegalStateException(
             raw ?: if (language.isPersian) {
                 "خطا در برقراری ارتباط با ChatGPT. اتصال اینترنت یا VPN را بررسی کنید."
@@ -358,11 +423,13 @@ class OpenAiChatRepository(
             doOutput = true
             doInput = true
             useCaches = false
+            instanceFollowRedirects = true
             connectTimeout = OPENAI_CONNECT_TIMEOUT_MS
             readTimeout = OPENAI_READ_TIMEOUT_MS
             setRequestProperty("Authorization", "Bearer $apiKey")
             setRequestProperty("Content-Type", "application/json; charset=UTF-8")
             setRequestProperty("Accept", acceptHeader)
+            setRequestProperty("Connection", "close")
         }
         OutputStreamWriter(conn.outputStream, StandardCharsets.UTF_8).use { writer ->
             writer.write(payloadJson)
@@ -378,11 +445,14 @@ class OpenAiChatRepository(
         }.getOrDefault("")
     }
 
-    private fun parseApiErrorMessage(rawError: String): String {
-        if (rawError.isBlank()) return ""
+    private fun parseApiErrorDetails(rawError: String): Pair<String, String> {
+        if (rawError.isBlank()) return "" to ""
         return runCatching {
-            AiJsonCodec.parseObject(rawError).obj("error")?.optString("message")?.trim().orEmpty()
-        }.getOrDefault(rawError.take(180))
+            val errObj = AiJsonCodec.parseObject(rawError).obj("error")
+            val msg = errObj?.optString("message")?.trim().orEmpty()
+            val code = errObj?.optString("code")?.trim().orEmpty()
+            msg to code
+        }.getOrDefault(rawError.take(180) to "")
     }
 
     private suspend fun executeJsonCompletion(
@@ -395,8 +465,8 @@ class OpenAiChatRepository(
             currentCoroutineContext().ensureActive()
             val code = conn.responseCode
             if (code !in 200..299) {
-                val errMsg = parseApiErrorMessage(readErrorBody(conn))
-                throw OpenAiHttpException(code, errMsg)
+                val (errMsg, errCode) = parseApiErrorDetails(readErrorBody(conn))
+                throw OpenAiHttpException(code, errMsg, errCode)
             }
             val body = BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8)).use {
                 it.readText()
@@ -429,10 +499,11 @@ class OpenAiChatRepository(
             withTimeout(OPENAI_PRIMARY_TIMEOUT_MS) {
                 executeJsonCompletion(apiKey, primaryPayload)
             }
-        } catch (t: TimeoutCancellationException) {
+        } catch (e: CancellationException) {
+            if (e !is TimeoutCancellationException) throw e
             currentCoroutineContext().ensureActive()
-            if (primaryPreset.modelName == FALLBACK_MODEL_NAME) throw t
-            Log.w(TAG, "$operationName timed out on ${primaryPreset.modelName}; failing over to $FALLBACK_MODEL_NAME", t)
+            if (primaryPreset.modelName == FALLBACK_MODEL_NAME) throw e
+            Log.w(TAG, "$operationName timed out on ${primaryPreset.modelName}; failing over to $FALLBACK_MODEL_NAME", e)
             delay(350L)
             val fallbackPayload = buildChatRequestJson(
                 modelPreset = OpenAiModelPreset.GPT_4O_MINI,
@@ -447,16 +518,14 @@ class OpenAiChatRepository(
             withTimeout(OPENAI_FALLBACK_TIMEOUT_MS) {
                 executeJsonCompletion(apiKey, fallbackPayload)
             }
-        } catch (e: CancellationException) {
-            throw e
         } catch (primaryError: Exception) {
             currentCoroutineContext().ensureActive()
-            if (!isTransientError(primaryError) || primaryPreset.modelName == FALLBACK_MODEL_NAME) {
+            if (!isFailoverEligible(primaryError)) {
                 throw primaryError
             }
-            Log.w(TAG, "$operationName transient failure on ${primaryPreset.modelName}; failing over to $FALLBACK_MODEL_NAME", primaryError)
-            delay(450L)
-            val fallbackPayload = buildChatRequestJson(
+            Log.w(TAG, "$operationName failure on ${primaryPreset.modelName}; falling back to $FALLBACK_MODEL_NAME", primaryError)
+            delay(350L)
+            val fallbackStrictPayload = buildChatRequestJson(
                 modelPreset = OpenAiModelPreset.GPT_4O_MINI,
                 thinkingPreset = aiSettings.aiThinkingPreset,
                 creativity = aiSettings.aiCreativity,
@@ -465,9 +534,30 @@ class OpenAiChatRepository(
                 schema = schema,
                 modelNameOverride = FALLBACK_MODEL_NAME,
                 supportsTemperatureOverride = true,
+                useSimpleJsonObjectFormat = false,
             )
-            withTimeout(OPENAI_FALLBACK_TIMEOUT_MS) {
-                executeJsonCompletion(apiKey, fallbackPayload)
+            try {
+                withTimeout(OPENAI_FALLBACK_TIMEOUT_MS) {
+                    executeJsonCompletion(apiKey, fallbackStrictPayload)
+                }
+            } catch (strictErr: Exception) {
+                currentCoroutineContext().ensureActive()
+                if (strictErr is CancellationException && strictErr !is TimeoutCancellationException) throw strictErr
+                if (!isFailoverEligible(strictErr)) throw strictErr
+                val fallbackJsonObjPayload = buildChatRequestJson(
+                    modelPreset = OpenAiModelPreset.GPT_4O_MINI,
+                    thinkingPreset = aiSettings.aiThinkingPreset,
+                    creativity = aiSettings.aiCreativity,
+                    prompt = prompt,
+                    stream = false,
+                    schema = schema,
+                    modelNameOverride = FALLBACK_MODEL_NAME,
+                    supportsTemperatureOverride = true,
+                    useSimpleJsonObjectFormat = true,
+                )
+                withTimeout(OPENAI_FALLBACK_TIMEOUT_MS) {
+                    executeJsonCompletion(apiKey, fallbackJsonObjPayload)
+                }
             }
         }
     }
@@ -492,8 +582,8 @@ class OpenAiChatRepository(
                 currentCoroutineContext().ensureActive()
                 val code = conn.responseCode
                 if (code !in 200..299) {
-                    val errMsg = parseApiErrorMessage(readErrorBody(conn))
-                    throw OpenAiHttpException(code, errMsg)
+                    val (errMsg, errCode) = parseApiErrorDetails(readErrorBody(conn))
+                    throw OpenAiHttpException(code, errMsg, errCode)
                 }
                 BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8)).use { reader ->
                     while (true) {
@@ -502,7 +592,7 @@ class OpenAiChatRepository(
                         if (!line.startsWith("data:")) continue
                         val data = line.removePrefix("data:").trim()
                         if (data == "[DONE]") break
-                        val piece = runCatching { extractSseDelta(data) }.getOrNull()
+                        val piece = extractSseDelta(data)
                         if (!piece.isNullOrEmpty()) {
                             accumulated.append(piece)
                             emit(accumulated.toString())
@@ -514,6 +604,46 @@ class OpenAiChatRepository(
             }
         }
 
+        suspend fun runNonStreamingCompletion(preset: OpenAiModelPreset, timeoutMs: Long): String {
+            val jsonPayload = buildChatRequestJson(
+                modelPreset = preset,
+                thinkingPreset = aiSettings.aiThinkingPreset,
+                creativity = aiSettings.aiCreativity,
+                prompt = prompt,
+                stream = false,
+            )
+            return withTimeout(timeoutMs) {
+                executeJsonCompletion(apiKey, jsonPayload)
+            }
+        }
+
+        if (!primaryPreset.supportsTemperature) {
+            // Reasoning models like o4-mini frequently reject SSE streaming on standard tiers;
+            // execute directly in non-streaming mode with fallback to gpt-4o-mini.
+            try {
+                val text = runNonStreamingCompletion(primaryPreset, OPENAI_PRIMARY_TIMEOUT_MS)
+                accumulated.append(text)
+                emit(text)
+                return@flow
+            } catch (e: CancellationException) {
+                if (e !is TimeoutCancellationException) throw e
+                currentCoroutineContext().ensureActive()
+                val text = runNonStreamingCompletion(OpenAiModelPreset.GPT_4O_MINI, OPENAI_FALLBACK_TIMEOUT_MS)
+                accumulated.append(text)
+                emit(text)
+                return@flow
+            } catch (primaryErr: Exception) {
+                currentCoroutineContext().ensureActive()
+                if (!isFailoverEligible(primaryErr)) throw primaryErr
+                Log.w(TAG, "$operationName non-stream on ${primaryPreset.modelName} failed; failing over to $FALLBACK_MODEL_NAME", primaryErr)
+                delay(350L)
+                val text = runNonStreamingCompletion(OpenAiModelPreset.GPT_4O_MINI, OPENAI_FALLBACK_TIMEOUT_MS)
+                accumulated.append(text)
+                emit(text)
+                return@flow
+            }
+        }
+
         val primaryPayload = buildChatRequestJson(
             modelPreset = primaryPreset,
             thinkingPreset = aiSettings.aiThinkingPreset,
@@ -522,54 +652,59 @@ class OpenAiChatRepository(
             stream = true,
         )
 
+        var needsFallback = false
+        var lastError: Throwable? = null
+
         try {
             withTimeout(OPENAI_PRIMARY_TIMEOUT_MS) {
                 runSseStream(primaryPayload)
             }
-        } catch (t: TimeoutCancellationException) {
-            currentCoroutineContext().ensureActive()
-            if (accumulated.isNotEmpty() || primaryPreset.modelName == FALLBACK_MODEL_NAME) {
-                throw t
-            }
-            Log.w(TAG, "$operationName SSE timed out on ${primaryPreset.modelName}; falling back to $FALLBACK_MODEL_NAME", t)
-            delay(350L)
-            val fallbackPayload = buildChatRequestJson(
-                modelPreset = OpenAiModelPreset.GPT_4O_MINI,
-                thinkingPreset = aiSettings.aiThinkingPreset,
-                creativity = aiSettings.aiCreativity,
-                prompt = prompt,
-                stream = true,
-                modelNameOverride = FALLBACK_MODEL_NAME,
-                supportsTemperatureOverride = true,
-            )
-            withTimeout(OPENAI_FALLBACK_TIMEOUT_MS) {
-                runSseStream(fallbackPayload)
+            if (accumulated.isBlank()) {
+                needsFallback = true
             }
         } catch (e: CancellationException) {
-            throw e
+            if (e !is TimeoutCancellationException) throw e
+            currentCoroutineContext().ensureActive()
+            if (accumulated.isNotEmpty()) return@flow
+            needsFallback = true
+            lastError = e
         } catch (primaryError: Exception) {
             currentCoroutineContext().ensureActive()
-            if (accumulated.isNotEmpty() || !isTransientError(primaryError) || primaryPreset.modelName == FALLBACK_MODEL_NAME) {
+            if (accumulated.isNotEmpty()) return@flow
+            if (!isFailoverEligible(primaryError)) {
                 throw primaryError
             }
-            Log.w(TAG, "$operationName SSE transient error on ${primaryPreset.modelName}; falling back to $FALLBACK_MODEL_NAME", primaryError)
-            delay(450L)
-            val fallbackPayload = buildChatRequestJson(
-                modelPreset = OpenAiModelPreset.GPT_4O_MINI,
-                thinkingPreset = aiSettings.aiThinkingPreset,
-                creativity = aiSettings.aiCreativity,
-                prompt = prompt,
-                stream = true,
-                modelNameOverride = FALLBACK_MODEL_NAME,
-                supportsTemperatureOverride = true,
-            )
-            withTimeout(OPENAI_FALLBACK_TIMEOUT_MS) {
-                runSseStream(fallbackPayload)
+            needsFallback = true
+            lastError = primaryError
+        }
+
+        if (needsFallback) {
+            Log.w(TAG, "$operationName SSE fallback triggered (${primaryPreset.modelName} -> non-stream / $FALLBACK_MODEL_NAME)", lastError)
+            delay(300L)
+            // First try non-streaming on primary model if it failed streaming, else directly gpt-4o-mini
+            val fallbackModel = if (lastError is OpenAiHttpException && primaryPreset.modelName != FALLBACK_MODEL_NAME) {
+                OpenAiModelPreset.GPT_4O_MINI
+            } else {
+                primaryPreset
+            }
+            try {
+                val text = runNonStreamingCompletion(fallbackModel, OPENAI_FALLBACK_TIMEOUT_MS)
+                accumulated.append(text)
+                emit(text)
+            } catch (secondError: Exception) {
+                currentCoroutineContext().ensureActive()
+                if (secondError is CancellationException && secondError !is TimeoutCancellationException) throw secondError
+                if (!isFailoverEligible(secondError) || fallbackModel == OpenAiModelPreset.GPT_4O_MINI) {
+                    throw secondError
+                }
+                val text = runNonStreamingCompletion(OpenAiModelPreset.GPT_4O_MINI, OPENAI_FALLBACK_TIMEOUT_MS)
+                accumulated.append(text)
+                emit(text)
             }
         }
 
         if (accumulated.isBlank()) {
-            throw IllegalStateException("ChatGPT returned an empty stream.")
+            throw IllegalStateException("ChatGPT returned an empty response.")
         }
     }.flowOn(Dispatchers.IO).catch { err ->
         if (err is CancellationException && err !is TimeoutCancellationException) {
@@ -680,6 +815,21 @@ class OpenAiChatRepository(
             aiSettings = aiSettings,
         )
         return streamChatCompletion("streamAboutChangelogSummary", prompt, language, aiSettings)
+    }
+
+    fun streamAboutChangelogBatchSummary(
+        batch: com.example.model.ChangelogBatch,
+        language: AppLanguage,
+        stats: AppStats = AppStats(),
+        aiSettings: GameSettings = GameSettings(),
+    ): Flow<String> {
+        val prompt = AiPromptBuilder.buildAboutChangelogBatchSummaryPrompt(
+            batch = batch,
+            language = language,
+            stats = stats,
+            aiSettings = aiSettings,
+        )
+        return streamChatCompletion("streamAboutChangelogBatchSummary", prompt, language, aiSettings)
     }
 
     fun streamAboutNextVersionPrediction(

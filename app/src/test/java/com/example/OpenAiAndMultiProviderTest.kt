@@ -39,11 +39,15 @@ class OpenAiAndMultiProviderTest {
     }
 
     @Test
-    fun `isApiKeyConfigured rejects blank and default placeholder`() {
+    fun `isApiKeyConfigured rejects blank and placeholders and sanitizes quotes or Bearer prefix`() {
         assertFalse(OpenAiChatRepository.isApiKeyConfigured(""))
         assertFalse(OpenAiChatRepository.isApiKeyConfigured("   "))
         assertFalse(OpenAiChatRepository.isApiKeyConfigured("OPENAI_API_KEY_DEFAULT_VALUE"))
+        assertFalse(OpenAiChatRepository.isApiKeyConfigured("<YOUR_OPENAI_API_KEY>"))
         assertTrue(OpenAiChatRepository.isApiKeyConfigured("sk-test-1234567890"))
+        assertEquals("sk-test-quoted", OpenAiChatRepository.sanitizeApiKey("  \"Bearer sk-test-quoted\"  "))
+        assertEquals("sk-test-single", OpenAiChatRepository.sanitizeApiKey("'sk-test-single'"))
+        assertTrue(OpenAiChatRepository.isApiKeyConfigured("Bearer sk-test-999"))
     }
 
     @Test
@@ -142,5 +146,31 @@ class OpenAiAndMultiProviderTest {
         )
         assertTrue(wordsRes.isSuccess)
         assertEquals("مهرزاد", wordsRes.getOrThrow().suggestions.first().word)
+    }
+
+    @Test
+    fun `simple json_object fallback payload builds cleanly and SSE error chunks throw OpenAiHttpException`() {
+        val rawFallback = OpenAiChatRepository.buildChatRequestJson(
+            modelPreset = OpenAiModelPreset.GPT_4O_MINI,
+            thinkingPreset = AiThinkingPreset.FAST,
+            creativity = 0.7f,
+            prompt = "Suggest word",
+            stream = false,
+            schema = OpenAiStructuredSchema.WORD_FINDER,
+            useSimpleJsonObjectFormat = true,
+        )
+        val obj = AiJsonCodec.parseObject(rawFallback)
+        val rf = obj.obj("response_format")!!
+        assertEquals("json_object", rf.optString("type"))
+
+        var caughtCode = ""
+        try {
+            OpenAiChatRepository.extractSseDelta(
+                """{"error":{"message":"Rate limit exceeded","code":"rate_limit_exceeded"}}"""
+            )
+        } catch (e: com.example.ai.OpenAiHttpException) {
+            caughtCode = e.errorCode
+        }
+        assertEquals("rate_limit_exceeded", caughtCode)
     }
 }

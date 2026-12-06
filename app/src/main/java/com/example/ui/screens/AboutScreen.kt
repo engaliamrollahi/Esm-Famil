@@ -47,7 +47,6 @@ import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Campaign
-import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -59,6 +58,7 @@ import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.LocationOn
@@ -74,6 +74,7 @@ import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Spellcheck
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.Verified
@@ -117,6 +118,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -132,12 +134,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
 import com.example.ai.AiTtsController
 import com.example.ai.GeminiTextAssistUiState
 import com.example.ai.rememberAiTtsController
 import com.example.model.AppLanguage
+import com.example.model.ChangelogBatch
 import com.example.model.ReleaseHistoryCatalog
 import com.example.ui.components.AiReadAloudButton
 import com.example.ui.components.AutoReadAloudEffect
@@ -149,7 +153,6 @@ import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatDigits
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.tr
-import com.example.ui.theme.CarvedWoodInk
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.LapisBlue
 import com.example.ui.theme.PersianTeal
@@ -172,7 +175,8 @@ private const val DEVELOPER_WEBSITE_URL = "https://engaliamrollahi.github.io"
 private const val DEVELOPER_GITHUB_DISPLAY = "github.com/EngAliAmr"
 private const val DEVELOPER_GITHUB_URL = "https://github.com/EngAliAmr"
 private const val GITHUB_RELEASES_URL = "https://github.com/engaliamrollahi/Esm-Famil/releases"
-private const val ZARINPAL_SUPPORT_URL = "https://zarinp.al/engaliamrollahi"
+private const val COFFEETE_SUPPORT_URL = "https://www.coffeete.ir/EngAliAmrollahi"
+private const val COFFEETE_DISPLAY_HANDLE = "coffeete.ir/EngAliAmrollahi"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -181,17 +185,21 @@ fun AboutScreen(
     onShowMessage: (String) -> Unit = {},
     aboutFeaturesAiState: GeminiTextAssistUiState = GeminiTextAssistUiState.Idle,
     aboutChangelogAiState: GeminiTextAssistUiState = GeminiTextAssistUiState.Idle,
+    aboutChangelogBatchAiStates: Map<String, GeminiTextAssistUiState> = emptyMap(),
     aboutPrivacyAiState: GeminiTextAssistUiState = GeminiTextAssistUiState.Idle,
     onSummarizeFeaturesWithGemini: () -> Unit = {},
     onClearFeaturesAi: () -> Unit = {},
     onSummarizeChangelogWithGemini: () -> Unit = {},
     onPredictNextVersionWithGemini: () -> Unit = {},
     onClearChangelogAi: () -> Unit = {},
+    onSummarizeChangelogBatchWithAi: (ChangelogBatch) -> Unit = {},
+    onClearChangelogBatchAi: (String) -> Unit = {},
     onSummarizePrivacyWithGemini: () -> Unit = {},
     onClearPrivacyAi: () -> Unit = {},
     onRewardSupportAd: () -> Unit = {},
     gitHubReleaseCheckState: GitHubReleaseCheckState = GitHubReleaseCheckState.Idle,
     onCheckGitHubRelease: () -> Unit = {},
+    onAutoCheckGitHubRelease: () -> Unit = {},
     ttsController: AiTtsController? = null,
 ) {
     val scrollState = rememberScrollState()
@@ -207,12 +215,19 @@ fun AboutScreen(
     var changelogExpanded by rememberSaveable { mutableStateOf(false) }
     var permissionsExpanded by rememberSaveable { mutableStateOf(false) }
     var newestFirst by rememberSaveable { mutableStateOf(true) }
+    var expandedChangelogBatchKeys by rememberSaveable { mutableStateOf(emptySet<String>()) }
 
     var showSupportPromoDialog by remember { mutableStateOf(false) }
 
+    LaunchedEffect(Unit) {
+        if (gitHubReleaseCheckState is GitHubReleaseCheckState.Idle) {
+            onAutoCheckGitHubRelease()
+        }
+    }
+
     val allChangelog = ReleaseHistoryCatalog.entries
-    val orderedChangelog = remember(newestFirst) {
-        if (newestFirst) allChangelog.asReversed() else allChangelog
+    val changelogBatches = remember(newestFirst) {
+        ReleaseHistoryCatalog.groupedBatches(batchSize = 10, newestFirst = newestFirst)
     }
 
     val googlePlayUrl = remember {
@@ -543,9 +558,9 @@ fun AboutScreen(
                             .offset(y = (-24).dp)
                             .padding(horizontal = 20.dp),
                     )
-                    // Support Developer Section: Gold Zarinpal + Creator Promo Showcase
+                    // Support Developer Section: CoffeeTe Café Card + Promo Showcase
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .offset(y = (-12).dp)
@@ -557,74 +572,33 @@ fun AboutScreen(
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        CoffeeTeSupportCard(
+                            displayUrl = COFFEETE_DISPLAY_HANDLE,
+                            onClick = { openExternalLink(COFFEETE_SUPPORT_URL) },
+                        )
+                        OutlinedButton(
+                            onClick = { showSupportPromoDialog = true },
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.3.dp, PersianTeal),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("about_support_watch_ad_button"),
                         ) {
-                            Surface(
-                                onClick = {
-                                    openExternalLink(ZARINPAL_SUPPORT_URL)
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                color = Color.Transparent,
-                                border = BorderStroke(1.3.dp, RoyalGoldLip),
-                                shadowElevation = 3.dp,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("about_support_zarinpal_button"),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center,
-                                    modifier = Modifier
-                                        .background(
-                                            Brush.linearGradient(
-                                                colors = listOf(RoyalGoldTop, RoyalGold),
-                                            )
-                                        )
-                                        .padding(horizontal = 10.dp, vertical = 12.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CardGiftcard,
-                                        contentDescription = null,
-                                        tint = CarvedWoodInk,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = tr("زرین‌پال", "Zarinpal"),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = CarvedWoodInk,
-                                    )
-                                }
-                            }
-
-                            OutlinedButton(
-                                onClick = { showSupportPromoDialog = true },
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.3.dp, PersianTeal),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("about_support_watch_ad_button"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Campaign,
-                                    contentDescription = null,
-                                    tint = PersianTeal,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = tr("دیدن تبلیغ", "Watch Promo"),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = PersianTeal,
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Rounded.Campaign,
+                                contentDescription = null,
+                                tint = PersianTeal,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = tr("دیدن تبلیغ", "Watch Promo"),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = PersianTeal,
+                            )
                         }
                     }
                 }
@@ -909,8 +883,8 @@ fun AboutScreen(
                     ) {
                         Text(
                             text = tr(
-                                "فهرست نسخه‌های منتشرشده (شمسی):",
-                                "Release timeline (Gregorian):",
+                                "دسته‌بندی ۱۰بیلد (${formatNum(changelogBatches.size)} مجموعه):",
+                                "Grouped in batches of 10 (${changelogBatches.size} groups):",
                             ),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
@@ -941,55 +915,87 @@ fun AboutScreen(
                         )
                     }
 
-                    orderedChangelog.forEach { entry ->
-                        val isLatest = entry.version == allChangelog.last().version
-                        val entryDateText = entry.localizedDate(lang)
+                    val latestVersion = allChangelog.last().version
+                    changelogBatches.forEach { batch ->
+                        val isLatestBatch = latestVersion in batch.startVersion..batch.endVersion
+                        val detailsExpanded = batch.key in expandedChangelogBatchKeys
+                        val batchAiState = aboutChangelogBatchAiStates[batch.key] ?: GeminiTextAssistUiState.Idle
+                        val isBatchAiBusy = batchAiState is GeminiTextAssistUiState.Loading ||
+                            batchAiState is GeminiTextAssistUiState.Streaming
+                        val batchRangeLabel = tr(
+                            "بیلد ${formatNum(batch.startVersion)} تا ${formatNum(batch.endVersion)}",
+                            "Builds ${batch.startVersion}–${batch.endVersion}",
+                        )
+                        val batchCountLabel = tr(
+                            "${formatNum(batch.entries.size)} بیلد",
+                            "${batch.entries.size} builds",
+                        )
+
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (isLatest) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f)
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isLatestBatch) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.36f)
                             } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f)
                             },
                             border = BorderStroke(
-                                1.dp,
-                                if (isLatest) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
+                                1.2.dp,
+                                if (isLatestBatch) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.24f),
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("changelog_v${entry.version}"),
+                                .testTag("changelog_batch_${batch.key}"),
                         ) {
-                            Row(
+                            Column(
                                 modifier = Modifier.padding(12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.Top,
+                                verticalArrangement = Arrangement.spacedBy(9.dp),
                             ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (isLatest) PersianTeal else SaffronGold.copy(alpha = 0.18f),
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.weight(1f),
                                     ) {
-                                        Text(
-                                            text = tr("ن ${formatNum(entry.version)}", "v${entry.version}"),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isLatest) Color.White else PersianTealDark,
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isLatestBatch) PersianTeal else SaffronGold.copy(alpha = 0.22f),
+                                        ) {
+                                            Text(
+                                                text = batchRangeLabel,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (isLatestBatch) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                            )
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
+                                        ) {
+                                            Text(
+                                                text = batchCountLabel,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                            )
+                                        }
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
                                         border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Rounded.CalendarMonth,
@@ -998,7 +1004,7 @@ fun AboutScreen(
                                                 modifier = Modifier.size(11.dp),
                                             )
                                             Text(
-                                                text = entryDateText,
+                                                text = batch.localizedDateSpan(lang),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 fontWeight = FontWeight.Medium,
@@ -1006,20 +1012,178 @@ fun AboutScreen(
                                         }
                                     }
                                 }
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+
+                                Text(
+                                    text = tr(batch.briefSummaryFa, batch.briefSummaryEn),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Medium,
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(
-                                        text = tr(entry.titleFa, entry.titleEn),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    Text(
-                                        text = tr(entry.summaryFa, entry.summaryEn),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                    OutlinedButton(
+                                        onClick = { onSummarizeChangelogBatchWithAi(batch) },
+                                        enabled = !isBatchAiBusy,
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.1.dp, LapisBlue.copy(alpha = 0.58f)),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("changelog_batch_ai_${batch.key}"),
+                                    ) {
+                                        if (isBatchAiBusy) {
+                                            CircularProgressIndicator(
+                                                strokeWidth = 2.dp,
+                                                color = LapisBlue,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Rounded.AutoAwesome,
+                                                contentDescription = null,
+                                                tint = LapisBlue,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = tr("هوش مصنوعی خلاصه", "AI Summary"),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            fontWeight = FontWeight.Bold,
+                                            color = LapisBlue,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = {
+                                            expandedChangelogBatchKeys = if (detailsExpanded) {
+                                                expandedChangelogBatchKeys - batch.key
+                                            } else {
+                                                expandedChangelogBatchKeys + batch.key
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(
+                                            1.1.dp,
+                                            if (detailsExpanded) PersianTeal else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("changelog_batch_details_${batch.key}"),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (detailsExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                            contentDescription = null,
+                                            tint = if (detailsExpanded) PersianTeal else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = tr("جزئیات کامل", "Full Details"),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (detailsExpanded) PersianTeal else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+
+                                AboutGeminiOutputBox(
+                                    state = batchAiState,
+                                    utteranceId = "about_changelog_batch_${batch.key}",
+                                    testTagPrefix = "about_changelog_batch_ai_${batch.key}",
+                                    onRetry = { onSummarizeChangelogBatchWithAi(batch) },
+                                    onClear = { onClearChangelogBatchAi(batch.key) },
+                                    ttsController = effectiveTts,
+                                )
+
+                                AnimatedVisibility(
+                                    visible = detailsExpanded,
+                                    enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+                                    exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
+                                ) {
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.padding(top = 4.dp),
+                                    ) {
+                                        batch.entries.forEach { entry ->
+                                            val isLatestEntry = entry.version == latestVersion
+                                            val entryDateText = entry.localizedDate(lang)
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = if (isLatestEntry) {
+                                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                                } else {
+                                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                                                },
+                                                border = BorderStroke(
+                                                    0.9.dp,
+                                                    if (isLatestEntry) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                                                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
+                                                ),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .testTag("changelog_v${entry.version}"),
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(10.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                    verticalAlignment = Alignment.Top,
+                                                ) {
+                                                    Column(
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                    ) {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(8.dp),
+                                                            color = if (isLatestEntry) PersianTeal else SaffronGold.copy(alpha = 0.22f),
+                                                        ) {
+                                                            Text(
+                                                                text = tr("ن ${formatNum(entry.version)}", "v${entry.version}"),
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = if (isLatestEntry) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                            )
+                                                        }
+                                                        Text(
+                                                            text = entryDateText,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            fontWeight = FontWeight.Medium,
+                                                        )
+                                                    }
+                                                    Column(
+                                                        modifier = Modifier.weight(1f),
+                                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                                    ) {
+                                                        Text(
+                                                            text = tr(entry.titleFa, entry.titleEn),
+                                                            style = MaterialTheme.typography.titleSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                        )
+                                                        Text(
+                                                            text = tr(entry.summaryFa, entry.summaryEn),
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1242,10 +1406,13 @@ fun AboutScreen(
                         },
                     )
 
+                    val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+                    val gitHubAccent = if (isDarkSurface) Color(0xFF79C0FF) else Color(0xFF24292F)
+
                     OfficialLinkRow(
                         title = tr("گیت‌هاب توسعه‌دهنده و بروزرسانی", "Developer GitHub & Releases"),
                         subtitle = DEVELOPER_GITHUB_DISPLAY,
-                        accentColor = Color(0xFF24292F),
+                        accentColor = gitHubAccent,
                         testTagName = "about_github_link",
                         copyTestTag = "about_github_copy",
                         starTestTag = "about_github_star",
@@ -1264,102 +1431,14 @@ fun AboutScreen(
                         onUpdate = { onCheckGitHubRelease() },
                     )
 
-                    // Live GitHub Release Check Status Card
-                    when (gitHubReleaseCheckState) {
-                        GitHubReleaseCheckState.Idle -> Unit
-                        GitHubReleaseCheckState.Checking -> {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = LapisBlue.copy(alpha = 0.09f),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                                    Text(
-                                        text = tr("در حال بررسی آخرین نسخه در گیت‌هاب...", "Checking latest GitHub release..."),
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                }
-                            }
-                        }
-                        is GitHubReleaseCheckState.UpToDate -> {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = ScoreTenGreen.copy(alpha = 0.12f),
-                                border = BorderStroke(1.dp, ScoreTenGreen.copy(alpha = 0.4f)),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    text = tr(
-                                        "برنامه کاملاً بروز است! نسخه فعلی ${formatDigits(gitHubReleaseCheckState.currentVersion, lang)} (گیت‌هاب: ${gitHubReleaseCheckState.latestTag})",
-                                        "You are up to date! Current ${gitHubReleaseCheckState.currentVersion} (Latest: ${gitHubReleaseCheckState.latestTag})",
-                                    ),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = ScoreTenGreen,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(10.dp),
-                                )
-                            }
-                        }
-                        is GitHubReleaseCheckState.UpdateAvailable -> {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = SaffronGold.copy(alpha = 0.16f),
-                                border = BorderStroke(1.dp, SaffronGold.copy(alpha = 0.5f)),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        text = tr(
-                                            "نسخه جدید ${gitHubReleaseCheckState.latestTag} در گیت‌هاب منتشر شده!",
-                                            "New release ${gitHubReleaseCheckState.latestTag} available on GitHub!",
-                                        ),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = RoyalGoldLip,
-                                    )
-                                    Button(
-                                        onClick = { openExternalLink(gitHubReleaseCheckState.htmlUrl.ifBlank { GITHUB_RELEASES_URL }) },
-                                        shape = RoundedCornerShape(10.dp),
-                                    ) {
-                                        Text(tr("مشاهده و دانلود از گیت‌هاب", "Open Release on GitHub"))
-                                    }
-                                }
-                            }
-                        }
-                        is GitHubReleaseCheckState.Error -> {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = ScoreZeroRed.copy(alpha = 0.10f),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = gitHubReleaseCheckState.message,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = ScoreZeroRed,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    TextButton(onClick = { openExternalLink(GITHUB_RELEASES_URL) }) {
-                                        Text(tr("باز کردن گیت‌هاب", "Open GitHub"))
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    // Prominent GitHub Update Section (always visible under Official Links)
+                    GitHubReleaseUpdateSection(
+                        state = gitHubReleaseCheckState,
+                        currentVersionDisplay = versionDisplay,
+                        gitHubAccent = gitHubAccent,
+                        onCheckUpdate = onCheckGitHubRelease,
+                        onOpenGitHubUrl = { url -> openExternalLink(url) },
+                    )
                 }
             }
 
@@ -2045,20 +2124,6 @@ private fun OfficialLinkRow(
                         )
                     }
                 }
-                if (onStar != null) {
-                    IconButton(
-                        onClick = onStar,
-                        modifier = Modifier.let { base ->
-                            if (starTestTag != null) base.testTag(starTestTag) else base
-                        },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Star,
-                            contentDescription = tr("ثبت امتیاز و ستاره", "Rate & Star"),
-                            tint = RoyalGoldTop,
-                        )
-                    }
-                }
                 IconButton(
                     onClick = onCopy,
                     modifier = Modifier.testTag(copyTestTag),
@@ -2076,40 +2141,324 @@ private fun OfficialLinkRow(
                     modifier = Modifier.size(20.dp),
                 )
             }
-            if (onUpdate != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedButton(
-                        onClick = onUpdate,
-                        enabled = !isUpdateBusy,
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f)),
-                        modifier = Modifier.let { base ->
-                            if (updateTestTag != null) base.testTag(updateTestTag) else base
-                        },
-                    ) {
-                        if (isUpdateBusy) {
-                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.Update,
-                                contentDescription = null,
-                                tint = accentColor,
-                                modifier = Modifier.size(15.dp),
-                            )
+            if (onUpdate != null || onStar != null) {
+                val appDir = LocalLayoutDirection.current
+                val rateReviewBtn: @Composable (Modifier) -> Unit = { btnModifier ->
+                    if (onStar != null) {
+                        OutlinedButton(
+                            onClick = onStar,
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                            border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.78f)),
+                            modifier = btnModifier
+                                .minimumInteractiveComponentSize()
+                                .let { base ->
+                                    if (starTestTag != null) base.testTag(starTestTag) else base
+                                },
+                        ) {
+                            CompositionLocalProvider(LocalLayoutDirection provides appDir) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Star,
+                                        contentDescription = null,
+                                        tint = SaffronGold,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = tr("ثبت نظر و امتیاز", "Rate & Review"),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
-                        Spacer(modifier = Modifier.width(5.dp))
+                    }
+                }
+                val checkUpdateBtn: @Composable (Modifier) -> Unit = { btnModifier ->
+                    if (onUpdate != null) {
+                        OutlinedButton(
+                            onClick = onUpdate,
+                            enabled = !isUpdateBusy,
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.65f)),
+                            modifier = btnModifier
+                                .minimumInteractiveComponentSize()
+                                .let { base ->
+                                    if (updateTestTag != null) base.testTag(updateTestTag) else base
+                                },
+                        ) {
+                            CompositionLocalProvider(LocalLayoutDirection provides appDir) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                ) {
+                                    if (isUpdateBusy) {
+                                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(13.dp))
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Update,
+                                            contentDescription = null,
+                                            tint = accentColor,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = tr("بررسی بروزرسانی", "Check Update"),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = accentColor,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Always place "ثبت نظر و امتیاز" on the physical LEFT of "بررسی بروزرسانی"
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val weightMod = if (onUpdate != null && onStar != null) Modifier.weight(1f) else Modifier
+                        rateReviewBtn(weightMod)
+                        checkUpdateBtn(weightMod)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GitHubReleaseUpdateSection(
+    state: GitHubReleaseCheckState,
+    currentVersionDisplay: String,
+    gitHubAccent: Color,
+    onCheckUpdate: () -> Unit,
+    onOpenGitHubUrl: (String) -> Unit,
+) {
+    val lang = currentAppLanguage()
+    val statusAccent = when (state) {
+        GitHubReleaseCheckState.Idle -> gitHubAccent
+        GitHubReleaseCheckState.Checking -> LapisBlue
+        is GitHubReleaseCheckState.UpToDate -> if (state.noPublishedReleaseYet) LapisBlue else ScoreTenGreen
+        is GitHubReleaseCheckState.UpdateAvailable -> SaffronGold
+        is GitHubReleaseCheckState.Error -> ScoreZeroRed
+    }
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = statusAccent.copy(alpha = 0.09f),
+        border = BorderStroke(1.2.dp, statusAccent.copy(alpha = 0.42f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("about_github_status_card"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SystemUpdate,
+                        contentDescription = null,
+                        tint = statusAccent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = tr(lang, "بخش بروزرسانی گیت‌هاب", "GitHub Update Section"),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = statusAccent,
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(0.8.dp, statusAccent.copy(alpha = 0.35f)),
+                ) {
+                    Text(
+                        text = tr(lang, "نسخه $currentVersionDisplay", "v$currentVersionDisplay"),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+            }
+
+            when (state) {
+                GitHubReleaseCheckState.Idle -> {
+                    Text(
+                        text = tr(
+                            lang,
+                            "برای بررسی انتشار نسخه جدید در مخزن گیت‌هاب توسعه‌دهنده آماده است.",
+                            "Ready to check the developer's GitHub repository for newer releases.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                GitHubReleaseCheckState.Checking -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            color = LapisBlue,
+                            modifier = Modifier.size(16.dp),
+                        )
                         Text(
-                            text = tr("بررسی بروزرسانی", "Check Update"),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = accentColor,
+                            text = tr(lang, "در حال اتصال و بررسی آخرین نسخه گیت‌هاب...", "Checking latest GitHub release..."),
+                            style = MaterialTheme.typography.bodySmall,
                         )
                     }
+                }
+                is GitHubReleaseCheckState.UpToDate -> {
+                    Text(
+                        text = if (state.noPublishedReleaseYet) {
+                            tr(
+                                lang,
+                                "برنامه شما روی نسخه ${formatDigits(state.currentVersion, lang)} است (در حال حاضر انتشار جدیدتری روی گیت‌هاب ثبت نشده است).",
+                                "You are running v${state.currentVersion} (no newer GitHub release published yet).",
+                            )
+                        } else {
+                            tr(
+                                lang,
+                                "برنامه کاملاً بروز است! نسخه فعلی ${formatDigits(state.currentVersion, lang)} • آخرین انتشار گیت‌هاب: ${state.latestTag}",
+                                "You are up to date! Current ${state.currentVersion} • Latest GitHub tag: ${state.latestTag}",
+                            )
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = statusAccent,
+                    )
+                }
+                is GitHubReleaseCheckState.UpdateAvailable -> {
+                    Text(
+                        text = tr(
+                            lang,
+                            "نسخه جدید ${state.latestTag} در گیت‌هاب منتشر شده است!",
+                            "New release ${state.latestTag} is available on GitHub!",
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = RoyalGoldLip,
+                    )
+                    if (state.releaseNotes.isNotBlank()) {
+                        Text(
+                            text = state.releaseNotes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Button(
+                        onClick = { onOpenGitHubUrl(state.htmlUrl.ifBlank { GITHUB_RELEASES_URL }) },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.minimumInteractiveComponentSize(),
+                    ) {
+                        Text(tr(lang, "مشاهده و دانلود از گیت‌هاب", "Open Release on GitHub"))
+                    }
+                }
+                is GitHubReleaseCheckState.Error -> {
+                    Text(
+                        text = state.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ScoreZeroRed,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onCheckUpdate,
+                    enabled = state !is GitHubReleaseCheckState.Checking,
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    border = BorderStroke(1.dp, statusAccent.copy(alpha = 0.6f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .testTag("about_github_status_recheck"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        tint = statusAccent,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = tr(lang, "بررسی مجدد", "Check Again"),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = statusAccent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        val url = when (state) {
+                            is GitHubReleaseCheckState.UpToDate -> state.htmlUrl.ifBlank { GITHUB_RELEASES_URL }
+                            is GitHubReleaseCheckState.UpdateAvailable -> state.htmlUrl.ifBlank { GITHUB_RELEASES_URL }
+                            else -> GITHUB_RELEASES_URL
+                        }
+                        onOpenGitHubUrl(url)
+                    },
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    border = BorderStroke(1.dp, gitHubAccent.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .testTag("about_github_status_open"),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = null,
+                        tint = gitHubAccent,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = tr(lang, "صفحه انتشار گیت‌هاب", "GitHub Releases"),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = gitHubAccent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -2302,6 +2651,198 @@ private fun GitHubLogoBadge(size: Dp = 44.dp) {
     }
 }
 
+
+@Composable
+private fun CoffeeTeSupportCard(
+    displayUrl: String,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val espressoDark = Color(0xFF3E1F14)
+    val roastMid = Color(0xFF5D301C)
+    val caramelWarm = Color(0xFF7D4527)
+    val caramelBorder = Color(0xFFE6A957)
+    val creamText = Color(0xFFFFF8EE)
+    val latteSub = Color(0xFFF6CFA0)
+
+    Surface(
+        onClick = onClick,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(18.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.4.dp, caramelBorder),
+        shadowElevation = 5.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .bouncyPressScale(interaction, pressedScale = 0.97f)
+            .testTag("about_support_coffeete_button"),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(espressoDark, roastMid, caramelWarm),
+                    )
+                )
+                .drawBehind {
+                    drawCircle(
+                        color = Color(0xFFFFD180).copy(alpha = 0.08f),
+                        radius = size.minDimension * 0.72f,
+                        center = Offset(x = size.width * 0.92f, y = size.height * 0.22f),
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.05f),
+                        radius = size.minDimension * 0.55f,
+                        center = Offset(x = size.width * 0.12f, y = size.height * 0.85f),
+                    )
+                }
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+        ) {
+            CoffeeTeLogoBadge(size = 46.dp)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = tr("کافه‌تی • حمایت با یک قهوه", "CoffeeTe • Buy Me a Coffee"),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = creamText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text(
+                        text = displayUrl,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = latteSub,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = Color(0xFFFFD180),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = tr("حمایت", "Treat"),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF3A1C10),
+                        maxLines = 1,
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = null,
+                        tint = Color(0xFF3A1C10),
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoffeeTeLogoBadge(size: Dp = 46.dp) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(size)
+            .shadow(4.dp, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(Color(0xFFFFF8ED), Color(0xFFFFE4BE)),
+                )
+            )
+            .border(1.5.dp, Color(0xFFD98A2B), RoundedCornerShape(14.dp)),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(7.dp)) {
+            val w = this.size.width
+            val h = this.size.height
+            val espressoInk = Color(0xFF4B2413)
+            val roastAccent = Color(0xFF8B4721)
+            val steamGold = Color(0xFFD9822B)
+            val cremaTone = Color(0xFFE9AF62)
+
+            // Steaming aroma swirls above the cup
+            val leftSteam = Path().apply {
+                moveTo(w * 0.34f, h * 0.32f)
+                cubicTo(w * 0.27f, h * 0.22f, w * 0.41f, h * 0.16f, w * 0.35f, h * 0.06f)
+            }
+            val rightSteam = Path().apply {
+                moveTo(w * 0.52f, h * 0.30f)
+                cubicTo(w * 0.45f, h * 0.20f, w * 0.59f, h * 0.14f, w * 0.53f, h * 0.05f)
+            }
+            drawPath(
+                path = leftSteam,
+                color = steamGold,
+                style = Stroke(width = w * 0.075f, cap = StrokeCap.Round),
+            )
+            drawPath(
+                path = rightSteam,
+                color = roastAccent,
+                style = Stroke(width = w * 0.075f, cap = StrokeCap.Round),
+            )
+
+            // Cup handle on the right side
+            drawArc(
+                color = espressoInk,
+                startAngle = -75f,
+                sweepAngle = 155f,
+                useCenter = false,
+                topLeft = Offset(w * 0.62f, h * 0.44f),
+                size = androidx.compose.ui.geometry.Size(w * 0.28f, h * 0.28f),
+                style = Stroke(width = w * 0.095f, cap = StrokeCap.Round),
+            )
+
+            // Main coffee cup body with smooth tapered bottom
+            val cupBody = Path().apply {
+                moveTo(w * 0.18f, h * 0.40f)
+                lineTo(w * 0.72f, h * 0.40f)
+                cubicTo(w * 0.72f, h * 0.68f, w * 0.61f, h * 0.81f, w * 0.45f, h * 0.81f)
+                cubicTo(w * 0.29f, h * 0.81f, w * 0.18f, h * 0.68f, w * 0.18f, h * 0.40f)
+                close()
+            }
+            drawPath(path = cupBody, color = espressoInk)
+
+            // Golden-crema coffee surface rim inside top of cup
+            drawOval(
+                color = cremaTone,
+                topLeft = Offset(w * 0.22f, h * 0.37f),
+                size = androidx.compose.ui.geometry.Size(w * 0.46f, h * 0.10f),
+            )
+            // Subtle warm cup highlight
+            drawLine(
+                color = Color.White.copy(alpha = 0.28f),
+                start = Offset(w * 0.26f, h * 0.50f),
+                end = Offset(w * 0.31f, h * 0.69f),
+                strokeWidth = w * 0.055f,
+                cap = StrokeCap.Round,
+            )
+
+            // Saucer base underneath
+            drawRoundRect(
+                color = roastAccent,
+                topLeft = Offset(w * 0.12f, h * 0.84f),
+                size = androidx.compose.ui.geometry.Size(w * 0.66f, h * 0.10f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.05f, w * 0.05f),
+            )
+        }
+    }
+}
 
 @Composable
 private fun AboutFeatureRow(

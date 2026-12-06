@@ -84,6 +84,13 @@ internal object AiJsonCodec {
             ?: throw IllegalStateException("Expected JSON object")
     }
 
+    fun parseArray(raw: String): List<Any?> {
+        val parsed = Parser(raw).parseRoot()
+        @Suppress("UNCHECKED_CAST")
+        return parsed as? List<Any?>
+            ?: throw IllegalStateException("Expected JSON array")
+    }
+
     @Suppress("UNCHECKED_CAST")
     fun Map<String, Any?>.obj(key: String): Map<String, Any?>? =
         this[key] as? Map<String, Any?>

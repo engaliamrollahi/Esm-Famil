@@ -37,6 +37,22 @@ data class ReleaseCadenceStats(
     val recentEntriesSummary: String,
 )
 
+data class ChangelogBatch(
+    val startVersion: Int,
+    val endVersion: Int,
+    val entries: List<VersionChangeEntry>,
+    val briefSummaryFa: String,
+    val briefSummaryEn: String,
+) {
+    val key: String get() = "${startVersion}_$endVersion"
+
+    fun localizedDateSpan(language: AppLanguage): String {
+        val first = entries.firstOrNull()?.localizedDate(language).orEmpty()
+        val last = entries.lastOrNull()?.localizedDate(language).orEmpty()
+        return if (first == last || last.isBlank()) first else "$first – $last"
+    }
+}
+
 object ReleaseHistoryCatalog {
 
     val entries: List<VersionChangeEntry> = listOf(
@@ -106,7 +122,7 @@ object ReleaseHistoryCatalog {
         VersionChangeEntry(39, "2026-12-04", "تنظیمات ۷گانه لحن صحبت هوش مصنوعی (از رسمی تا دختر کوچولو، لاتی و دهه هشتادی)", "7 AI Speech Tones (Formal, Creative, Educational, Funny, Baby-Talk, Lati & 80s Gen-Z)", "افزودن انتخاب‌گر تخصصی لحن صحبت هوش مصنوعی در تنظیمات با ۷ شخصیت متمایز: رسمی، خلاقانه، آموزنده، خنده‌دار، دختر کوچولو (اوجولات و نینی)، لاتی (مشتی و ملوان کشتی) و دهه هشتادی (رل، اکس، پیک‌می و وایب) همراه با پیش‌نمایش زنده و اعمال در تمامی بخش‌های جمنای و چت‌جی‌پی‌تی.", "Added dedicated AI Speech Tone customization in Settings with 7 distinct personas—Formal, Creative, Educational, Funny, Little Girl baby-talk, Lati street slang, and 80s Gen-Z—complete with live tone previews across both Gemini and ChatGPT."),
         VersionChangeEntry(40, "2026-12-04", "ورود با نام کاربری و رمز عبور + تایید دو مرحله‌ای ۶ رقمی و ۹۳ آواتار ژانر بازی", "Username/Password Auth with 2FA OTP & 93 Categorized Game Hero Avatars", "افزودن کادر ورود و ثبت‌نام با نام کاربری، رمز عبور و اجبار حداقل یکی از موبایل یا ایمیل (همراه با ورود گوگل در پایین کادر) و تایید دو مرحله‌ای ۶ رقمی با انتخاب کاربر (ایمیل یا پیامک)؛ به همراه دسته‌بندی آواتارهای بازی‌ها در ۳ ژانر اکشن، استراتژیک و ماجراجویی شامل بازی‌های معروفی مثل کال اف دیوتی، خدای جنگ، ویچر، اساسینز کرید و ده‌ها شخصیت محبوب.", "Added Username & Password Sign In / Sign Up requiring mobile or email with user-selectable 6-digit 2FA OTP (Email or Mobile) and Google Sign-In below it, plus 93 famous game hero avatars organized across Action, Strategy & Adventure genres and sub-games."),
 
-        // Day 14 (Today): 2026-12-05 (۱۴۰۵/۰۹/۱۴ - ۱۴ آذر)
+        // Day 14: 2026-12-05 (۱۴۰۵/۰۹/۱۴ - ۱۴ آذر)
         VersionChangeEntry(41, "2026-12-05", "ارتقای رابط کاربری، انیمیشن‌های روان، کاهش مصرف باتری و حمایت مالی در درباره", "UI Motion Polish, Battery Optimization & About Support", "بهبود سرعت رابط کاربری و افزودن کنترل کاهش/خاموش‌کردن انیمیشن‌ها و حالت ذخیره باتری در تنظیمات، به همراه بخش حمایت مالی در صفحه درباره با کادر طلایی زرین‌پال و ویترین تبلیغاتی.", "Upgraded UI responsiveness with motion/battery controls in Settings plus a Support Developer section in About featuring golden ZarinPal & Showcase support options."),
         VersionChangeEntry(42, "2026-12-05", "حریف شکست‌ناپذیر آنلاین، مبدل فارسی⇄انگلیسی هوشمند، بازطراحی پروفایل و درباره، و ۱۱ پالت رنگی + انتخاب رنگ دلخواه", "Unbeatable Online AI, AI Persian⇄English Converter, Compact Profile & 11 Color Palettes + Custom Picker", "افزودن سطح «شکست‌ناپذیر» متصل به جمنای/چت‌جی‌پی‌تی آنلاین و اسلایدر هوش (۱ تا ۱۰) و سرعت عمل حریف (۱ تا ۱۰ دق)، مبدل فارسی⇄انگلیسی با بانک محلی و پاسخ هوش مصنوعی، پروفایل جمع‌وجور با ویرایش نام/آواتار/ورود و کارنامه داخلی، بازسازی پرجزئیات چهره‌های قهرمانان بازی، پیش‌شماره +98 ایران، قهوه ۱۰ سکه‌ای و انرژی‌زای ۱۰۰ سکه‌ای، بازطراحی لینک‌های گوگل‌پلی/کافه‌بازار/گیت‌هاب با بررسی زنده نسخه، تاریخچه دقیق ۱ تا ۱۴ آذر، ۱۱ پالت رنگی + انتخاب‌گر زنده رنگ دلخواه، و تنظیمات جامع سرعت و گرافیک.", "Added Online AI Unbeatable opponent + Smartness (1–10) & Speed (1–10) sliders, AI-backed Persian⇄English converter, compact Profile with pencil modals & inline Report Card, detailed anatomical Game Hero portraits, +98 mobile normalization, paid Coffee (10c) & Energy Drink (100c), Bazaar + live GitHub Release checker + Star shortcuts in About, accurate Azar 1–14 changelog dates, 11 color palettes + live custom color picker, and full Speed/Graphics/Battery Studio controls."),
         VersionChangeEntry(43, "2026-12-05", "همگام‌سازی بیلد انتشار گوگل‌پلی", "Play Console Release Alignment", "تنظیم شماره نسخه ۴۳ و آماده سازی بسته‌بندی انتشار برای گوگل‌پلی.", "Aligned build version code 43 for Play Console release bundling."),
@@ -114,7 +130,67 @@ object ReleaseHistoryCatalog {
         VersionChangeEntry(45, "2026-12-05", "همگام‌سازی بیلد انتشار گوگل‌پلی", "Play Console Release Alignment", "تنظیم شماره نسخه ۴۵ و بسته‌بندی انتشار برای گوگل‌پلی کنسول.", "Aligned build version code 45 for Play Console publishing."),
         VersionChangeEntry(46, "2026-12-05", "به‌روزرسانی شماره بیلد گوگل‌پلی", "Play Console Build Alignment", "به‌روزرسانی شناسه بیلد ۴۶ پیش از انتشار قابلیت‌های صوتی جدید.", "Updated build version code 46 ahead of the built-in voice studio update."),
         VersionChangeEntry(47, "2026-12-05", "گوینده داخلی هوش مصنوعی (فارسی و لهجه‌های انگلیسی) بدون نیاز به TTS گوشی", "Built-in Cloud AI Voice Studio (Persian, US/UK/IN English & Male/Female)", "افزودن موتور صوتی داخلی جمنای ۳.۸ بدون وابستگی به بسته TTS گوشی کاربران؛ پشتیبانی از زبان فارسی، انگلیسی آمریکایی، انگلیسی بریتانیایی و انگلیسی هندی همراه با انتخاب جنسیت مرد و زن و تست زنده صدا در تنظیمات هوش مصنوعی.", "Added built-in Gemini 3.8 Cloud TTS that works automatically even on devices missing Persian TTS data, supporting Persian (fa-IR), American/British/Indian English, Male & Female narrator voices, and live voice testing in AI Settings."),
+
+        // Day 15: 2026-12-06 (۱۴۰۵/۰۹/۱۵ - ۱۵ آذر)
+        VersionChangeEntry(48, "2026-12-06", "همگام‌سازی بیلد انتشار گوگل‌پلی", "Play Console Release Alignment", "افزایش شماره بیلد به ۴۸ جهت همگام‌سازی انتشار در گوگل‌پلی کنسول.", "Incremented build version code to 48 for Play Console publishing alignment."),
+        VersionChangeEntry(49, "2026-12-06", "بروزرسانی گیت‌هاب و «ثبت نظر و امتیاز» در درباره + رفع باگ‌های ChatGPT", "About GitHub Updates, Rate & Review Buttons & ChatGPT Reliability Fix", "نمایش خودکار و همیشه در دسترس بخش بروزرسانی گیت‌هاب در صفحه درباره و جایگزینی آیکون ستاره با دکمه مستطیلی «ثبت نظر و امتیاز» در سمت چپ «بررسی بروزرسانی»؛ به همراه رفع خطای استریمینگ مدل‌های استدلالی و پاک‌سازی/بازگشت خودکار ChatGPT.", "Added always-visible auto-checking GitHub release card in About, rectangular 'Rate & Review' button beside 'Check Update', and fixed ChatGPT streaming/fallback/key-sanitization issues."),
+        VersionChangeEntry(50, "2026-12-06", "بهبود کنتراست بخش بروزرسانی گیت‌هاب و دکمه «ثبت نظر و امتیاز» در درباره", "GitHub Update Card Dark-Mode Polish & Rate/Review Button Layout", "اصلاح کنتراست بخش بروزرسانی گیت‌هاب در تم تیره، اتصال سریع‌تر و مستقیم بررسی نسخه‌های منتشرشده در مخزن گیت‌هاب و چیدمان دقیق دکمه مستطیلی «ثبت نظر و امتیاز» در سمت چپ دکمه «بررسی بروزرسانی» در تمام لینک‌های رسمی درباره.", "Enhanced dark-theme contrast for the GitHub Update section, streamlined release-check timeouts/endpoints, and locked the rectangular 'Rate & Review' button cleanly to the left of 'Check Update' across About store rows."),
+        VersionChangeEntry(51, "2026-12-06", "جایگزینی زرین‌پال با کافه‌تی و بازطراحی کادر و لوگوی اختصاصی", "CoffeeTe Support Card & Custom Café Emblem Redesign", "جایگزینی درگاه زرین‌پال با لینک رسمی کافه‌تی (coffeete.ir/EngAliAmrollahi) در بخش حمایت مالی صفحه درباره همراه با کادر اسپرسو-کاراملی جدید و لوگوی فنجان بخاردار اختصاصی کافه‌تی.", "Replaced ZarinPal with the official CoffeeTe support link (coffeete.ir/EngAliAmrollahi) in About, featuring a warm espresso-caramel Café card and custom steaming coffee cup emblem."),
+        VersionChangeEntry(52, "2026-12-06", "دسته‌بندی ۱۰تایی تغییرات اخیر، خلاصه‌ساز هوشمند هر دسته و جزئیات کامل", "10-Build Changelog Groups with Per-Batch AI Summary & Full Details", "خلاصه‌سازی صفحه تغییرات اخیر با گروه‌بندی ۱۰بیلد ۱۰بیلد (۱ تا ۱۰، ۱۱ تا ۲۰ و...)، افزودن خلاصه بسیار کوتاه هر مجموعه همراه با دکمه «هوش مصنوعی خلاصه» برای شرح پرمفهوم‌تر و دکمه «جزئیات کامل» جهت نمایش شرح تک‌تک بیلدها.", "Grouped Recent Changes into compact 10-build ranges (1–10, 11–20, ...), each with a concise digest, an 'AI Summary' button for deeper explanation, and a 'Full Details' toggle for per-build notes."),
     )
+
+    fun groupedBatches(batchSize: Int = 10, newestFirst: Boolean = true): List<ChangelogBatch> {
+        val safeSize = batchSize.coerceAtLeast(1)
+        val sorted = entries.sortedBy { it.version }
+        val batches = sorted.chunked(safeSize).map { chunk ->
+            val startVer = chunk.first().version
+            val endVer = chunk.last().version
+            val (summaryFa, summaryEn) = batchBriefSummary(startVer, endVer, chunk)
+            ChangelogBatch(
+                startVersion = startVer,
+                endVersion = endVer,
+                entries = if (newestFirst) chunk.reversed() else chunk,
+                briefSummaryFa = summaryFa,
+                briefSummaryEn = summaryEn,
+            )
+        }
+        return if (newestFirst) batches.reversed() else batches
+    }
+
+    private fun batchBriefSummary(
+        startVer: Int,
+        endVer: Int,
+        chunk: List<VersionChangeEntry>,
+    ): Pair<String, String> = when (startVer) {
+        1 -> Pair(
+            "پایه‌گذاری بازی با ۲۰ دسته‌بندی و ۳۲ حرف، بانک لغات و راهنما، شبکه محلی، موسیقی، تالار ۱۰۰ اچیومنت و اتصال به گوگل‌پلی گیمز.",
+            "Core 20-category Persian wordplay, word bank, Wi-Fi/BT multiplayer, music, 100 achievements & Google Play Games.",
+        )
+        11 -> Pair(
+            "هویت بصری سلطنتی و کاشی‌های چوبی، ۲۰+ آهنگ و افکت، ۵ سبک بازی جدید (هیبرید، توربو، وارانه، فینگلیش، انگلیسی)، آنلاین ابری و لابی ۱۲ نفره.",
+            "Royal 3D wood UI, 20+ music/SFX packs, 5 new game variants (Hybrid, Turbo, Reverse, Finglish, English), Cloud Online & 12P LAN.",
+        )
+        21 -> Pair(
+            "خروجی APK/XAPK/AAB، کش آفلاین، چالش روزانه جهانی، ورود هوش مصنوعی جمنای (داور و کلمه‌ساز)، حالت چلنجر، استودیوی شخصی‌سازی، سکه طلا و انرژی قهوه.",
+            "APK/XAPK/AAB export, offline cache, Daily Global Challenge, Gemini AI Judge/Word Finder, Challenger mode, Customization Studio, Coins & Coffee Energy.",
+        )
+        31 -> Pair(
+            "پروفایل شمسی و کارنامه پیشرفته، پشتیبانی ChatGPT و بررسی VPN، بازیابی سه‌حالته قهوه، فارسی خودمونی با ۷ لحن هوش مصنوعی، تایید دو مرحله‌ای و ۹۳ قهرمان بازی.",
+            "Solar Hijri profile & Pro Report Card, ChatGPT + VPN check, progressive coffee boost, 7 AI speech tones, 2FA Auth & 93 Game Heroes.",
+        )
+        41 -> Pair(
+            "حریف شکست‌ناپذیر آنلاین و مبدل هوشمند فارسی⇄انگلیسی، ۱۱ پالت رنگی + انتخاب رنگ، چهره استودیویی ۹۳ قهرمان، گوینده داخلی فارسی و انگلیسی بدون نیاز به TTS گوشی و بروزرسانی گیت‌هاب.",
+            "Online Unbeatable AI, AI Persian⇄English converter, 11 palettes + custom picker, 3D Hero portraits, Built-in Cloud TTS & live GitHub release checker.",
+        )
+        else -> {
+            val faTitles = chunk.map { it.titleFa }.distinct().take(3).joinToString(" • ")
+            val enTitles = chunk.map { it.titleEn }.distinct().take(3).joinToString(" • ")
+            Pair(
+                if (faTitles.isNotBlank()) "$faTitles." else "مجموعه بیلدهای $startVer تا $endVer.",
+                if (enTitles.isNotBlank()) "$enTitles." else "Builds $startVer to $endVer updates.",
+            )
+        }
+    }
 
     fun computeCadenceStats(changelog: List<VersionChangeEntry> = entries): ReleaseCadenceStats {
         val latest = changelog.last()

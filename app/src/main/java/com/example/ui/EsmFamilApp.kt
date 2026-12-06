@@ -175,6 +175,7 @@ fun EsmFamilApp(
     val geminiSoloHelperState by viewModel.geminiSoloHelperState.collectAsStateWithLifecycle()
     val aboutFeaturesAiState by viewModel.aboutFeaturesAiState.collectAsStateWithLifecycle()
     val aboutChangelogAiState by viewModel.aboutChangelogAiState.collectAsStateWithLifecycle()
+    val aboutChangelogBatchAiStates by viewModel.aboutChangelogBatchAiStates.collectAsStateWithLifecycle()
     val aboutPrivacyAiState by viewModel.aboutPrivacyAiState.collectAsStateWithLifecycle()
     val guideTranslateState by viewModel.guideTranslateState.collectAsStateWithLifecycle()
     val gitHubReleaseCheckState by viewModel.gitHubReleaseCheckState.collectAsStateWithLifecycle()
@@ -383,6 +384,7 @@ fun EsmFamilApp(
                         geminiSettingsState = geminiSettingsState,
                         aboutFeaturesAiState = aboutFeaturesAiState,
                         aboutChangelogAiState = aboutChangelogAiState,
+                        aboutChangelogBatchAiStates = aboutChangelogBatchAiStates,
                         aboutPrivacyAiState = aboutPrivacyAiState,
                         guideTranslateState = guideTranslateState,
                         gitHubReleaseCheckState = gitHubReleaseCheckState,
@@ -446,6 +448,7 @@ private fun MainHubScaffold(
     geminiSettingsState: GeminiTextAssistUiState,
     aboutFeaturesAiState: GeminiTextAssistUiState,
     aboutChangelogAiState: GeminiTextAssistUiState,
+    aboutChangelogBatchAiStates: Map<String, GeminiTextAssistUiState>,
     aboutPrivacyAiState: GeminiTextAssistUiState,
     guideTranslateState: GeminiTextAssistUiState,
     gitHubReleaseCheckState: GitHubReleaseCheckState,
@@ -818,17 +821,21 @@ private fun MainHubScaffold(
                                     },
                                     aboutFeaturesAiState = aboutFeaturesAiState,
                                     aboutChangelogAiState = aboutChangelogAiState,
+                                    aboutChangelogBatchAiStates = aboutChangelogBatchAiStates,
                                     aboutPrivacyAiState = aboutPrivacyAiState,
                                     onSummarizeFeaturesWithGemini = viewModel::summarizeAboutFeaturesWithGemini,
                                     onClearFeaturesAi = viewModel::clearAboutFeaturesAi,
                                     onSummarizeChangelogWithGemini = viewModel::summarizeAboutChangelogWithGemini,
                                     onPredictNextVersionWithGemini = viewModel::predictNextVersionWithGemini,
                                     onClearChangelogAi = viewModel::clearAboutChangelogAi,
+                                    onSummarizeChangelogBatchWithAi = viewModel::summarizeChangelogBatchWithAi,
+                                    onClearChangelogBatchAi = viewModel::clearChangelogBatchAi,
                                     onSummarizePrivacyWithGemini = viewModel::summarizeAboutPrivacyWithGemini,
                                     onClearPrivacyAi = viewModel::clearAboutPrivacyAi,
                                     onRewardSupportAd = viewModel::grantSupportAdReward,
                                     gitHubReleaseCheckState = gitHubReleaseCheckState,
                                     onCheckGitHubRelease = viewModel::checkGitHubLatestRelease,
+                                    onAutoCheckGitHubRelease = viewModel::refreshGitHubReleaseSilently,
                                     ttsController = ttsController,
                                 )
                             }

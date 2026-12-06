@@ -579,6 +579,21 @@ class GeminiAiRepository {
         return streamPromptWithFallback("streamAboutChangelogSummary", prompt, language, aiSettings)
     }
 
+    fun streamAboutChangelogBatchSummary(
+        batch: com.example.model.ChangelogBatch,
+        language: AppLanguage,
+        stats: AppStats = AppStats(),
+        aiSettings: GameSettings = GameSettings(),
+    ): Flow<String> {
+        val prompt = AiPromptBuilder.buildAboutChangelogBatchSummaryPrompt(
+            batch = batch,
+            language = language,
+            stats = stats,
+            aiSettings = aiSettings,
+        )
+        return streamPromptWithFallback("streamAboutChangelogBatchSummary", prompt, language, aiSettings)
+    }
+
     fun streamAboutNextVersionPrediction(
         language: AppLanguage,
         stats: AppStats = AppStats(),
