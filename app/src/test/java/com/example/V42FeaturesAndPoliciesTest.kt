@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.ai.AiPromptBuilder
+import com.example.data.AppShareExporter
 import com.example.data.LocalAccountAuthManager
 import com.example.data.RoundEvaluator
 import com.example.data.VariantTextHelper
@@ -22,6 +23,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.io.FileOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class V42FeaturesAndPoliciesTest {
 
@@ -171,11 +176,11 @@ class V42FeaturesAndPoliciesTest {
     }
 
     @Test
-    fun `release history starts on Azar 1 and ends on Azar 15 at version 57`() {
+    fun `release history starts on Azar 1 and ends on Azar 16 at version 58`() {
         val entries = ReleaseHistoryCatalog.entries
-        assertEquals(57, entries.size)
+        assertEquals(58, entries.size)
         assertEquals("۱۴۰۵/۰۹/۰۱", entries.first().localizedDate(AppLanguage.PERSIAN))
-        assertEquals("۱۴۰۵/۰۹/۱۵", entries.last().localizedDate(AppLanguage.PERSIAN))
+        assertEquals("۱۴۰۵/۰۹/۱۶", entries.last().localizedDate(AppLanguage.PERSIAN))
         assertTrue(entries.zipWithNext().all { (a, b) -> b.releaseGregorianDate >= a.releaseGregorianDate })
     }
 
@@ -226,5 +231,57 @@ class V42FeaturesAndPoliciesTest {
             fallbackBaseline = "مهندس علی امراللهی",
         )
         assertEquals("مهندس علی امراللهی", invalidFallback)
+    }
+
+    @Test
+    fun `apk compatibility inspector validates ARM and x86 universal APKs vs split and broken packages`() {
+        val tempDir = java.nio.file.Files.createTempDirectory("apk_compat_test").toFile()
+        try {
+            val universalApk = File(tempDir, "universal.apk")
+            ZipOutputStream(FileOutputStream(universalApk)).use { zip ->
+                listOf(
+                    "AndroidManifest.xml",
+                    "classes.dex",
+                    "resources.arsc",
+                    "lib/armeabi-v7a/libnative.so",
+                    "lib/arm64-v8a/libnative.so",
+                    "lib/x86/libnative.so",
+                    "lib/x86_64/libnative.so",
+                ).forEach { entry ->
+                    zip.putNextEntry(ZipEntry(entry))
+                    zip.write(byteArrayOf(1, 2, 3, 4))
+                    zip.closeEntry()
+                }
+            }
+
+            val universalReport = AppShareExporter.inspectApkArchiveCompatibility(
+                apkFile = universalApk,
+                splitCount = 0,
+            )
+            assertTrue(universalReport.isValidArchive)
+            assertTrue(universalReport.isUniversalStandalone)
+            assertFalse(universalReport.isSplitInstall)
+            assertEquals(setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"), universalReport.nativeAbis)
+
+            val splitReport = AppShareExporter.inspectApkArchiveCompatibility(
+                apkFile = universalApk,
+                splitCount = 2,
+            )
+            assertTrue(splitReport.isValidArchive)
+            assertTrue(splitReport.isSplitInstall)
+            assertFalse(splitReport.isUniversalStandalone)
+
+            val brokenApk = File(tempDir, "broken.apk")
+            ZipOutputStream(FileOutputStream(brokenApk)).use { zip ->
+                zip.putNextEntry(ZipEntry("AndroidManifest.xml"))
+                zip.write(byteArrayOf(1, 2))
+                zip.closeEntry()
+            }
+            val brokenReport = AppShareExporter.inspectApkArchiveCompatibility(brokenApk)
+            assertFalse(brokenReport.isValidArchive)
+            assertFalse(brokenReport.isUniversalStandalone)
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 }

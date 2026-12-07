@@ -14,8 +14,12 @@ android {
     applicationId = "com.aistudio.esmfamil.pzqmrk"
     minSdk = 24
     targetSdk = 36
-    versionCode = 57
-    versionName = "57.0"
+    versionCode = 58
+    versionName = "58.0"
+
+    ndk {
+      abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+    }
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -88,6 +92,22 @@ android {
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
+  }
+  bundle {
+    abi {
+      enableSplit = false
+    }
+    density {
+      enableSplit = false
+    }
+    language {
+      enableSplit = false
+    }
+  }
+  packaging {
+    jniLibs {
+      useLegacyPackaging = true
+    }
   }
 }
 

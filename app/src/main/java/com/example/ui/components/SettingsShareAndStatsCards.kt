@@ -91,6 +91,9 @@ fun AppShareSettingsCard(
     var exportingFormat by remember { mutableStateOf<AppExportFormat?>(null) }
     var pendingSafFormat by remember { mutableStateOf<AppExportFormat?>(null) }
     var lastExportResult by remember { mutableStateOf<AppExportResult?>(null) }
+    val compatibilityReport = remember(context) {
+        AppShareExporter.inspectInstalledCompatibility(context).getOrNull()
+    }
 
     val shareArrowRotation by animateFloatAsState(
         targetValue = if (shareExpanded) 180f else 0f,
@@ -218,6 +221,39 @@ fun AppShareSettingsCard(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 
+                    compatibilityReport?.let { report ->
+                        val isUniversal = report.isUniversalStandalone
+                        val pillColor = if (isUniversal) EmeraldPlay else RoyalGold
+                        val statusText = if (isUniversal) {
+                            tr(
+                                language,
+                                "بسته یکپارچه و سالم • آماده نصب روی سامسونگ، شیائومی و پردازنده‌های ARM32/ARM64/x86/x86_64 (Android 7+)",
+                                "Verified Universal Standalone APK • Compatible with Samsung, Xiaomi & ARM/x86/x64 (Android 7+)",
+                            )
+                        } else {
+                            tr(
+                                language,
+                                "نصب فعلی چندبخشی است (${report.splitCount} پارت) • برای جلوگیری از خطای «تجزیه بسته»، ارسال مستقیم به‌صورت XAPK کامل انجام می‌شود.",
+                                "Device has a Split install (${report.splitCount} parts) • Direct Send auto-packages full XAPK to prevent Parse Errors.",
+                            )
+                        }
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = pillColor.copy(alpha = 0.11f),
+                            border = BorderStroke(1.dp, pillColor.copy(alpha = 0.32f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_share_compatibility_badge"),
+                        ) {
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+
                     // Option 1: Direct Send
                     val directInteraction = remember { MutableInteractionSource() }
                     Surface(
@@ -225,14 +261,24 @@ fun AppShareSettingsCard(
                             if (isPreparingDirectShare || exportingFormat != null) return@Surface
                             scope.launch {
                                 isPreparingDirectShare = true
-                                val prepared = AppShareExporter.prepareShareApkUri(context)
+                                val prepared = AppShareExporter.prepareSharePackage(context)
                                 isPreparingDirectShare = false
-                                prepared.onSuccess { (uri, fileName) ->
+                                prepared.onSuccess { pkg ->
+                                    if (pkg.compatibility.isSplitInstall) {
+                                        onShowMessage(
+                                            tr(
+                                                language,
+                                                "چون نسخه این گوشی چندبخشی است، پکیج کامل XAPK جهت جلوگیری از خطای تجزیه بسته آماده شد.",
+                                                "Split install detected: prepared complete XAPK bundle to avoid parse errors on receiver.",
+                                            ),
+                                        )
+                                    }
                                     val chooser = AppShareExporter.buildShareChooserIntent(
                                         context = context,
-                                        apkUri = uri,
-                                        fileName = fileName,
+                                        apkUri = pkg.uri,
+                                        fileName = pkg.fileName,
                                         language = language,
+                                        format = pkg.format,
                                     )
                                     runCatching {
                                         context.startActivity(chooser)
@@ -419,11 +465,18 @@ fun AppShareSettingsCard(
                                                 result.onSuccess { exported ->
                                                     lastExportResult = exported
                                                     val sizeLabel = Formatter.formatShortFileSize(context, exported.bytesWritten)
+                                                    val extra = if (exported.splitWarningAttached) {
+                                                        tr(
+                                                            language,
+                                                            " (نکته: این گوشی نصب Split دارد؛ برای نصب در گوشی دیگر فرمت XAPK کامل‌تر است)",
+                                                            " (Note: device uses Split install; XAPK is recommended for other phones)",
+                                                        )
+                                                    } else ""
                                                     onShowMessage(
                                                         tr(
                                                             language,
-                                                            "فایل ${exported.fileName} ($sizeLabel) در پوشه دانلود ذخیره شد.",
-                                                            "Saved ${exported.fileName} ($sizeLabel) to Downloads.",
+                                                            "فایل ${exported.fileName} ($sizeLabel) در پوشه دانلود ذخیره شد.$extra",
+                                                            "Saved ${exported.fileName} ($sizeLabel) to Downloads.$extra",
                                                         ),
                                                     )
                                                 }.onFailure { err ->

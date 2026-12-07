@@ -54,12 +54,37 @@ enum class AppExportFormat(
     ),
 }
 
+data class ApkCompatibilityReport(
+    val isValidArchive: Boolean,
+    val hasManifest: Boolean,
+    val hasDex: Boolean,
+    val hasResources: Boolean,
+    val isSplitInstall: Boolean,
+    val splitCount: Int,
+    val nativeAbis: Set<String>,
+    val minSdkVersion: Int,
+    val targetSdkVersion: Int,
+    val apkBytes: Long,
+) {
+    val isUniversalStandalone: Boolean
+        get() = isValidArchive && !isSplitInstall
+}
+
+data class SharePreparedPackage(
+    val uri: Uri,
+    val fileName: String,
+    val format: AppExportFormat,
+    val bytesWritten: Long,
+    val compatibility: ApkCompatibilityReport,
+)
+
 data class AppExportResult(
     val format: AppExportFormat,
     val fileName: String,
     val savedLocationLabel: String,
     val bytesWritten: Long,
     val contentUri: Uri? = null,
+    val splitWarningAttached: Boolean = false,
 )
 
 class NeedsDocumentCreateException(
@@ -84,9 +109,16 @@ object AppShareExporter {
         val splitApks: List<File>,
     )
 
-    fun suggestedFileName(context: Context, format: AppExportFormat): String {
+    fun suggestedFileName(
+        context: Context,
+        format: AppExportFormat,
+        versionCode: Long? = null,
+        universalTag: Boolean = false,
+    ): String {
         val version = resolveVersionName(context).replace(Regex("[^A-Za-z0-9._-]"), "_")
-        return "EsmFamil-v$version.${format.extension}"
+        val buildSuffix = versionCode?.let { "-b$it" }.orEmpty()
+        val archSuffix = if (universalTag && format == AppExportFormat.APK) "-universal" else ""
+        return "EsmFamil-v$version$buildSuffix$archSuffix.${format.extension}"
     }
 
     private fun resolveVersionName(context: Context): String {
@@ -149,27 +181,174 @@ object AppShareExporter {
         )
     }
 
-    suspend fun prepareShareApkUri(context: Context): Result<Pair<Uri, String>> = withContext(Dispatchers.IO) {
+    fun inspectInstalledCompatibility(context: Context): Result<ApkCompatibilityReport> = runCatching {
+        val source = resolveInstalledSource(context).getOrThrow()
+        inspectApkArchiveCompatibility(
+            apkFile = source.baseApk,
+            splitCount = source.splitApks.size,
+            minSdkVersion = source.minSdkVersion,
+            targetSdkVersion = source.targetSdkVersion,
+        )
+    }
+
+    fun inspectApkArchiveCompatibility(
+        apkFile: File,
+        splitCount: Int = 0,
+        minSdkVersion: Int = 24,
+        targetSdkVersion: Int = 36,
+    ): ApkCompatibilityReport {
+        if (!apkFile.exists() || !apkFile.isFile || apkFile.length() <= 0L) {
+            return ApkCompatibilityReport(
+                isValidArchive = false,
+                hasManifest = false,
+                hasDex = false,
+                hasResources = false,
+                isSplitInstall = splitCount > 0,
+                splitCount = splitCount,
+                nativeAbis = emptySet(),
+                minSdkVersion = minSdkVersion,
+                targetSdkVersion = targetSdkVersion,
+                apkBytes = 0L,
+            )
+        }
+
+        var hasManifest = false
+        var hasDex = false
+        var hasResources = false
+        val nativeAbis = LinkedHashSet<String>()
+
+        val parsedCleanly = runCatching {
+            ZipInputStream(BufferedInputStream(apkFile.inputStream(), BUFFER_SIZE)).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    val name = entry.name
+                    when {
+                        name == "AndroidManifest.xml" -> hasManifest = true
+                        name == "resources.arsc" -> hasResources = true
+                        name.startsWith("classes") && name.endsWith(".dex") -> hasDex = true
+                        name.startsWith("lib/") -> {
+                            val parts = name.split('/')
+                            if (parts.size >= 3 && parts[1].isNotBlank()) {
+                                nativeAbis.add(parts[1])
+                            }
+                        }
+                    }
+                    zip.closeEntry()
+                    entry = zip.nextEntry
+                }
+            }
+            true
+        }.getOrDefault(false)
+
+        return ApkCompatibilityReport(
+            isValidArchive = parsedCleanly && hasManifest && hasDex && hasResources,
+            hasManifest = hasManifest,
+            hasDex = hasDex,
+            hasResources = hasResources,
+            isSplitInstall = splitCount > 0,
+            splitCount = splitCount,
+            nativeAbis = nativeAbis,
+            minSdkVersion = minSdkVersion,
+            targetSdkVersion = targetSdkVersion,
+            apkBytes = apkFile.length(),
+        )
+    }
+
+    suspend fun prepareShareApkUri(context: Context): Result<Pair<Uri, String>> =
+        prepareSharePackage(context).map { it.uri to it.fileName }
+
+    suspend fun prepareSharePackage(context: Context): Result<SharePreparedPackage> = withContext(Dispatchers.IO) {
         runCatching {
             val source = resolveInstalledSource(context).getOrThrow()
-            val fileName = suggestedFileName(context, AppExportFormat.APK)
+            val compatibility = inspectApkArchiveCompatibility(
+                apkFile = source.baseApk,
+                splitCount = source.splitApks.size,
+                minSdkVersion = source.minSdkVersion,
+                targetSdkVersion = source.targetSdkVersion,
+            )
+            require(compatibility.isValidArchive) {
+                "Installed base package failed integrity verification"
+            }
+
+            // If this phone received the app as Split APKs, sharing base.apk alone causes
+            // "There was a problem parsing the package" on receiving devices; package all splits as .xapk.
+            val shareFormat = if (source.splitApks.isNotEmpty()) {
+                AppExportFormat.XAPK
+            } else {
+                AppExportFormat.APK
+            }
+            val fileName = suggestedFileName(
+                context = context,
+                format = shareFormat,
+                versionCode = source.versionCode,
+                universalTag = shareFormat == AppExportFormat.APK,
+            )
+
             val sharedDir = File(context.cacheDir, SHARED_DIR_NAME).apply { mkdirs() }
             sharedDir.listFiles()?.forEach { existing ->
                 if (existing.name != fileName) {
                     existing.delete()
                 }
             }
+
             val targetFile = File(sharedDir, fileName)
-            if (!targetFile.exists() || targetFile.length() != source.baseApk.length()) {
-                source.baseApk.inputStream().use { input ->
-                    FileOutputStream(targetFile).use { output ->
-                        copyStream(input, output)
+            val expectedBytes = if (shareFormat == AppExportFormat.APK) source.baseApk.length() else -1L
+            val canReuseCachedApk = shareFormat == AppExportFormat.APK &&
+                targetFile.exists() &&
+                targetFile.length() == expectedBytes &&
+                targetFile.lastModified() >= source.baseApk.lastModified() &&
+                inspectApkArchiveCompatibility(targetFile).isValidArchive
+
+            val finalBytes = if (canReuseCachedApk) {
+                targetFile.length()
+            } else {
+                val tempFile = File(sharedDir, ".tmp_${System.nanoTime()}_${fileName}")
+                try {
+                    val iconPng = if (shareFormat == AppExportFormat.XAPK) {
+                        extractAppIconPngBytes(context)
+                    } else null
+
+                    val written = FileOutputStream(tempFile).use { output ->
+                        writePackageBytes(
+                            format = shareFormat,
+                            source = source,
+                            iconPngBytes = iconPng,
+                            output = output,
+                        )
                     }
+
+                    if (shareFormat == AppExportFormat.APK) {
+                        val verified = inspectApkArchiveCompatibility(tempFile)
+                        require(verified.isValidArchive && verified.apkBytes == source.baseApk.length()) {
+                            "Prepared APK copy failed integrity check"
+                        }
+                    }
+
+                    if (targetFile.exists()) {
+                        targetFile.delete()
+                    }
+                    if (!tempFile.renameTo(targetFile)) {
+                        tempFile.inputStream().use { input ->
+                            FileOutputStream(targetFile).use { out -> copyStream(input, out) }
+                        }
+                        tempFile.delete()
+                    }
+                    written
+                } catch (t: Throwable) {
+                    tempFile.delete()
+                    throw t
                 }
             }
+
             val authority = "${context.packageName}.fileprovider"
             val uri = FileProvider.getUriForFile(context, authority, targetFile)
-            uri to fileName
+            SharePreparedPackage(
+                uri = uri,
+                fileName = fileName,
+                format = shareFormat,
+                bytesWritten = finalBytes,
+                compatibility = compatibility,
+            )
         }
     }
 
@@ -178,9 +357,11 @@ object AppShareExporter {
         apkUri: Uri,
         fileName: String,
         language: AppLanguage,
+        format: AppExportFormat = AppExportFormat.APK,
     ): Intent {
+        val clip = ClipData.newUri(context.contentResolver, fileName, apkUri)
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = AppExportFormat.APK.mimeType
+            type = format.mimeType
             putExtra(Intent.EXTRA_STREAM, apkUri)
             putExtra(
                 Intent.EXTRA_SUBJECT,
@@ -188,19 +369,31 @@ object AppShareExporter {
             )
             putExtra(
                 Intent.EXTRA_TEXT,
-                tr(
-                    language,
-                    "بازی اسم فامیل رو برات فرستادم! فایل APK پیوست‌شده رو نصب کن و بیا مسابقه بدیم.",
-                    "Sending you the Esm Famil game! Install the attached APK and let's play.",
-                ),
+                if (format == AppExportFormat.XAPK) {
+                    tr(
+                        language,
+                        "پکیج کامل بازی اسم فامیل ($fileName) پیوست شد. چون نسخه این گوشی چندبخشی است، برای جلوگیری از خطای تجزیه بسته با نصب‌کننده XAPK (مثل ZArchiver یا SAI) نصب کنید.",
+                        "Attached full Esm Famil bundle ($fileName). Install with an XAPK installer (e.g. SAI/ZArchiver) to avoid split-APK parse errors.",
+                    )
+                } else {
+                    tr(
+                        language,
+                        "بازی اسم فامیل ($fileName) رو برات فرستادم! فایل APK یکپارچه رو روی هر گوشی سامسونگ، شیائومی و... مستقیماً نصب کن.",
+                        "Sending you Esm Famil ($fileName)! Install this standalone universal APK directly.",
+                    )
+                },
             )
-            clipData = ClipData.newUri(context.contentResolver, fileName, apkUri)
+            clipData = clip
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         return Intent.createChooser(
             shareIntent,
             tr(language, "ارسال مستقیم برنامه با...", "Send app directly via..."),
-        )
+        ).apply {
+            // Samsung OneUI & Xiaomi MIUI/HyperOS share sheets require grant flag & clipData on the chooser itself
+            clipData = clip
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
     }
 
     suspend fun exportToDownloads(
@@ -210,8 +403,24 @@ object AppShareExporter {
     ): Result<AppExportResult> = withContext(Dispatchers.IO) {
         runCatching {
             val source = resolveInstalledSource(context).getOrThrow()
-            val fileName = suggestedFileName(context, format)
+            val compatibility = inspectApkArchiveCompatibility(
+                apkFile = source.baseApk,
+                splitCount = source.splitApks.size,
+                minSdkVersion = source.minSdkVersion,
+                targetSdkVersion = source.targetSdkVersion,
+            )
+            require(compatibility.isValidArchive) {
+                "Installed base package failed integrity check"
+            }
+
+            val fileName = suggestedFileName(
+                context = context,
+                format = format,
+                versionCode = source.versionCode,
+                universalTag = format == AppExportFormat.APK && source.splitApks.isEmpty(),
+            )
             val iconPng = extractAppIconPngBytes(context)
+            val splitWarning = format == AppExportFormat.APK && source.splitApks.isNotEmpty()
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val resolver = context.contentResolver
@@ -254,6 +463,7 @@ object AppShareExporter {
                     ),
                     bytesWritten = bytesWritten,
                     contentUri = itemUri,
+                    splitWarningAttached = splitWarning,
                 )
             } else {
                 @Suppress("DEPRECATION")
@@ -281,6 +491,7 @@ object AppShareExporter {
                         ),
                         bytesWritten = bytesWritten,
                         contentUri = Uri.fromFile(targetFile),
+                        splitWarningAttached = splitWarning,
                     )
                 } catch (_: SecurityException) {
                     throw NeedsDocumentCreateException(
@@ -310,7 +521,22 @@ object AppShareExporter {
     ): Result<AppExportResult> = withContext(Dispatchers.IO) {
         runCatching {
             val source = resolveInstalledSource(context).getOrThrow()
-            val fileName = suggestedFileName(context, format)
+            val compatibility = inspectApkArchiveCompatibility(
+                apkFile = source.baseApk,
+                splitCount = source.splitApks.size,
+                minSdkVersion = source.minSdkVersion,
+                targetSdkVersion = source.targetSdkVersion,
+            )
+            require(compatibility.isValidArchive) {
+                "Installed base package failed integrity check"
+            }
+            val fileName = suggestedFileName(
+                context = context,
+                format = format,
+                versionCode = source.versionCode,
+                universalTag = format == AppExportFormat.APK && source.splitApks.isEmpty(),
+            )
+            val splitWarning = format == AppExportFormat.APK && source.splitApks.isNotEmpty()
             val iconPng = extractAppIconPngBytes(context)
             val bytesWritten = context.contentResolver.openOutputStream(destinationUri, "w")?.use { output ->
                 writePackageBytes(
@@ -331,6 +557,7 @@ object AppShareExporter {
                 ),
                 bytesWritten = bytesWritten,
                 contentUri = destinationUri,
+                splitWarningAttached = splitWarning,
             )
         }
     }
