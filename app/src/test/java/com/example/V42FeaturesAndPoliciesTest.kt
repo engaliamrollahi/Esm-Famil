@@ -5,12 +5,17 @@ import com.example.data.AppShareExporter
 import com.example.data.LocalAccountAuthManager
 import com.example.data.RoundEvaluator
 import com.example.data.VariantTextHelper
+import com.example.games.PlayInAppUpdateManager
+import com.example.games.PlayInAppUpdateState
+import com.example.games.PlayInAppUpdateStatus
 import com.example.model.AnimationLevel
+import com.google.android.play.core.install.model.AppUpdateType
 import com.example.model.AppColorPalette
 import com.example.model.AppLanguage
 import com.example.model.AppSpeedPreset
 import com.example.model.BotDifficulty
 import com.example.model.Category
+import com.example.model.DailyPromoTier
 import com.example.model.EconomyAndEnergyEngine
 import com.example.model.EnergyPurchaseStatus
 import com.example.model.EnergyState
@@ -157,9 +162,14 @@ class V42FeaturesAndPoliciesTest {
     }
 
     @Test
-    fun `customization studio palettes, animation levels, graphics quality, and speed presets are valid`() {
+    fun `customization studio palettes, animation levels, 3d surfaces, graphics quality, and speed presets are valid`() {
         assertEquals(11, AppColorPalette.entries.size)
         assertTrue(AppColorPalette.CUSTOM in AppColorPalette.entries)
+
+        val defaults = GameSettings()
+        assertTrue(defaults.enable3dSurfaces)
+        val flatSettings = defaults.copy(enable3dSurfaces = false)
+        assertFalse(flatSettings.enable3dSurfaces)
 
         val fastSettings = GameSettings(
             appSpeedPreset = AppSpeedPreset.FAST,
@@ -176,9 +186,23 @@ class V42FeaturesAndPoliciesTest {
     }
 
     @Test
-    fun `release history starts on Azar 1 and ends on Azar 16 at version 58`() {
+    fun `daily promo coin tiers define bronze silver gold rewards and valid midnight countdown`() {
+        assertEquals(3, DailyPromoTier.entries.size)
+        assertEquals(15, DailyPromoTier.BRONZE.coinReward)
+        assertEquals(5, DailyPromoTier.BRONZE.watchSeconds)
+        assertEquals(50, DailyPromoTier.SILVER.coinReward)
+        assertEquals(10, DailyPromoTier.SILVER.watchSeconds)
+        assertEquals(100, DailyPromoTier.GOLD.coinReward)
+        assertEquals(15, DailyPromoTier.GOLD.watchSeconds)
+
+        val msUntilMidnight = EconomyAndEnergyEngine.msUntilLocalMidnight()
+        assertTrue(msUntilMidnight in 1L..86_400_000L)
+    }
+
+    @Test
+    fun `release history starts on Azar 1 and ends on Azar 16 at version 62`() {
         val entries = ReleaseHistoryCatalog.entries
-        assertEquals(58, entries.size)
+        assertEquals(62, entries.size)
         assertEquals("۱۴۰۵/۰۹/۰۱", entries.first().localizedDate(AppLanguage.PERSIAN))
         assertEquals("۱۴۰۵/۰۹/۱۶", entries.last().localizedDate(AppLanguage.PERSIAN))
         assertTrue(entries.zipWithNext().all { (a, b) -> b.releaseGregorianDate >= a.releaseGregorianDate })
@@ -283,5 +307,62 @@ class V42FeaturesAndPoliciesTest {
         } finally {
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `play delta update state formats patch progress and chooses flexible vs immediate update type`() {
+        val downloading = PlayInAppUpdateState(
+            status = PlayInAppUpdateStatus.DOWNLOADING,
+            availableVersionCode = 63,
+            bytesDownloaded = 15L * 1024L * 1024L,
+            totalBytesToDownload = 30L * 1024L * 1024L,
+            isFlexibleAllowed = true,
+            isImmediateAllowed = true,
+        )
+        assertTrue(downloading.isBusy)
+        assertTrue(downloading.hasPendingUpdate)
+        assertFalse(downloading.isReadyToInstall)
+        assertEquals(0.5f, downloading.downloadProgressFraction(), 0.01f)
+        assertEquals(50, downloading.downloadProgressPercent())
+        assertTrue(downloading.formattedPatchProgress(AppLanguage.ENGLISH).contains("15.0 / 30.0 MB (50%)"))
+        assertTrue(downloading.formattedPatchProgress(AppLanguage.PERSIAN).contains("مگابایت"))
+
+        val ready = downloading.copy(status = PlayInAppUpdateStatus.DOWNLOADED)
+        assertFalse(ready.isBusy)
+        assertTrue(ready.isReadyToInstall)
+        assertEquals(1f, ready.downloadProgressFraction(), 0.001f)
+
+        // Default low-priority fresh update prefers FLEXIBLE delta download
+        assertEquals(
+            AppUpdateType.FLEXIBLE,
+            PlayInAppUpdateManager.choosePreferredUpdateType(
+                isFlexibleAllowed = true,
+                isImmediateAllowed = true,
+                preferImmediate = false,
+                updatePriority = 1,
+                stalenessDays = 1,
+            ),
+        )
+        // High-priority or stale (>=7 days) prefers IMMEDIATE
+        assertEquals(
+            AppUpdateType.IMMEDIATE,
+            PlayInAppUpdateManager.choosePreferredUpdateType(
+                isFlexibleAllowed = true,
+                isImmediateAllowed = true,
+                preferImmediate = false,
+                updatePriority = 5,
+                stalenessDays = 0,
+            ),
+        )
+        assertEquals(
+            AppUpdateType.IMMEDIATE,
+            PlayInAppUpdateManager.choosePreferredUpdateType(
+                isFlexibleAllowed = true,
+                isImmediateAllowed = true,
+                preferImmediate = false,
+                updatePriority = 0,
+                stalenessDays = 10,
+            ),
+        )
     }
 }

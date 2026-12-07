@@ -105,22 +105,15 @@ fun SettingsAccordionCard(
         label = "settings_acc_$toggleTestTag",
     )
 
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(
-            width = if (expanded) 1.4.dp else 1.dp,
-            color = if (expanded) accentColor.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (expanded) 3.dp else 1.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag(cardTestTag),
+    Game3DSurfaceCard(
+        containerColor = MaterialTheme.colorScheme.surface,
+        borderColor = if (expanded) accentColor.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+        lipColor = if (expanded) accentColor.copy(alpha = 0.42f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+        cornerRadius = 20.dp,
+        lipHeight = if (expanded) 4.dp else 3.dp,
+        contentPadding = 14.dp,
+        modifier = modifier.testTag(cardTestTag),
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
             Surface(
                 onClick = onToggle,
                 shape = MaterialTheme.shapes.medium,
@@ -196,7 +189,6 @@ fun SettingsAccordionCard(
                     content = content,
                 )
             }
-        }
     }
 }
 

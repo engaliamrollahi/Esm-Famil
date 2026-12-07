@@ -14,8 +14,8 @@ android {
     applicationId = "com.aistudio.esmfamil.pzqmrk"
     minSdk = 24
     targetSdk = 36
-    versionCode = 58
-    versionName = "58.0"
+    versionCode = 62
+    versionName = "62.0"
 
     ndk {
       abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
@@ -67,7 +67,8 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
@@ -95,12 +96,15 @@ android {
   }
   bundle {
     abi {
-      enableSplit = false
+      // Enable per-ABI configuration APKs so Google Play downloads & delta-patches only the user's CPU architecture
+      enableSplit = true
     }
     density {
-      enableSplit = false
+      // Enable per-DPI configuration APKs to cut update download volume on Google Play
+      enableSplit = true
     }
     language {
+      // Keep language strings bundled (app supports instant in-app Persian <-> English switching)
       enableSplit = false
     }
   }
@@ -155,6 +159,8 @@ dependencies {
   implementation(libs.firebase.appcheck.recaptcha)
   implementation(libs.firebase.appcheck.debug)
   implementation(libs.play.services.games.v2)
+  implementation(libs.play.app.update)
+  implementation(libs.play.app.update.ktx)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   // implementation(libs.logging.interceptor)

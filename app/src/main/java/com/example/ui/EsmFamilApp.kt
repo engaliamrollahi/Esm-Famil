@@ -13,6 +13,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -47,8 +51,10 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -87,6 +93,8 @@ import com.example.viewmodel.WelcomeSpeechEvent
 import com.example.data.LocalAccountUiState
 import com.example.data.VariantTextHelper
 import com.example.games.PlayGamesState
+import com.example.games.PlayInAppUpdateState
+import com.example.games.PlayInAppUpdateStatus
 import com.example.model.AchievementProgress
 import com.example.model.AiTtsLanguage
 import com.example.model.AppLanguage
@@ -102,6 +110,7 @@ import com.example.model.OnlineLobbyState
 import com.example.model.PersonaProfile
 import com.example.model.PlayerAnalyticsState
 import com.example.ui.components.DailyLeaderboardDialog
+import com.example.ui.components.DailyPromoRewardsDialog
 import com.example.ui.components.PersianTileBackdrop
 import com.example.ui.components.TiredEnergyDialog
 import com.example.ui.localization.tr
@@ -185,10 +194,13 @@ fun EsmFamilApp(
     val isUnbeatableBotGenerating by viewModel.isUnbeatableBotGenerating.collectAsStateWithLifecycle()
     val energyState by viewModel.energyState.collectAsStateWithLifecycle()
     val showTiredEnergyDialog by viewModel.showTiredEnergyDialog.collectAsStateWithLifecycle()
+    val dailyPromoClaimedIds by viewModel.dailyPromoClaimedIds.collectAsStateWithLifecycle()
     val localAuthUiState by viewModel.localAuthUiState.collectAsStateWithLifecycle()
     val welcomeSpeechEvent by viewModel.welcomeSpeechEvent.collectAsStateWithLifecycle()
     val localizedWelcomeName by viewModel.localizedWelcomeName.collectAsStateWithLifecycle()
+    val playInAppUpdateState by viewModel.playInAppUpdateState.collectAsStateWithLifecycle()
     var showDailyLeaderboardDialog by remember { mutableStateOf(false) }
+    var showDailyPromoDialog by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
@@ -201,6 +213,7 @@ fun EsmFamilApp(
                 Lifecycle.Event.ON_RESUME -> {
                     viewModel.soundManager.setAppForeground(true)
                     viewModel.refreshEnergyOnResume()
+                    viewModel.checkPlayInAppUpdate(silent = true)
                 }
                 Lifecycle.Event.ON_PAUSE -> viewModel.soundManager.setAppForeground(false)
                 else -> Unit
@@ -219,6 +232,22 @@ fun EsmFamilApp(
         if (!message.isNullOrBlank()) {
             snackbarHostState.showSnackbar(message)
             viewModel.clearSyncNotice()
+        }
+    }
+    LaunchedEffect(playInAppUpdateState.status, settings.language) {
+        if (playInAppUpdateState.status == PlayInAppUpdateStatus.DOWNLOADED) {
+            val result = snackbarHostState.showSnackbar(
+                message = tr(
+                    settings.language,
+                    "پچ کم‌حجم نسخه جدید دانلود شد و آماده نصب است.",
+                    "Compact update patch downloaded and ready to install.",
+                ),
+                actionLabel = tr(settings.language, "نصب و ری‌استارت", "Install & Restart"),
+                duration = SnackbarDuration.Indefinite,
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                viewModel.completePlayDownloadedUpdate()
+            }
         }
     }
 
@@ -246,6 +275,7 @@ fun EsmFamilApp(
         graphicsQuality = settings.graphicsQuality,
         appSpeedPreset = settings.appSpeedPreset,
         batterySaverEnabled = settings.batterySaverEnabled,
+        enable3dSurfaces = settings.enable3dSurfaces,
         hapticsEnabled = settings.hapticsEnabled,
         aiAutoReadAloud = settings.aiAutoReadAloud,
         aiProvider = settings.aiProvider,
@@ -314,10 +344,14 @@ fun EsmFamilApp(
                 if (settings.effectiveAnimationsOff) {
                     fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
                 } else {
-                    (fadeIn(animationSpec = tween(stageAnimDuration)) + scaleIn(
-                        initialScale = 0.95f,
-                        animationSpec = tween(stageAnimDuration),
-                    )) togetherWith fadeOut(animationSpec = tween(stageExitDuration))
+                    (slideInVertically(animationSpec = tween(stageAnimDuration)) { it / 16 } +
+                        fadeIn(animationSpec = tween(stageAnimDuration)) +
+                        scaleIn(
+                            initialScale = 0.94f,
+                            animationSpec = tween(stageAnimDuration),
+                        )) togetherWith
+                        (slideOutVertically(animationSpec = tween(stageExitDuration)) { -it / 24 } +
+                            fadeOut(animationSpec = tween(stageExitDuration)))
                 }
             },
             label = "app_stage_transition",
@@ -428,6 +462,7 @@ fun EsmFamilApp(
                         aboutPrivacyAiState = aboutPrivacyAiState,
                         guideTranslateState = guideTranslateState,
                         gitHubReleaseCheckState = gitHubReleaseCheckState,
+                        playInAppUpdateState = playInAppUpdateState,
                         localAuthUiState = localAuthUiState,
                         localizedWelcomeName = localizedWelcomeName,
                         ttsController = ttsController,
@@ -435,6 +470,7 @@ fun EsmFamilApp(
                             viewModel.refreshDailyLeaderboard(showLoading = true)
                             showDailyLeaderboardDialog = true
                         },
+                        onOpenDailyPromo = { showDailyPromoDialog = true },
                         activity = activity,
                         snackbarHostState = snackbarHostState,
                     )
@@ -466,6 +502,15 @@ fun EsmFamilApp(
                 onDismiss = viewModel::dismissTiredEnergyDialog,
             )
         }
+
+        if (showDailyPromoDialog) {
+            DailyPromoRewardsDialog(
+                playerCoins = stats.coins,
+                claimedTierIds = dailyPromoClaimedIds,
+                onClaimTier = viewModel::claimDailyPromoTier,
+                onDismiss = { showDailyPromoDialog = false },
+            )
+        }
     }
 }
 
@@ -493,10 +538,12 @@ private fun MainHubScaffold(
     aboutPrivacyAiState: GeminiTextAssistUiState,
     guideTranslateState: GeminiTextAssistUiState,
     gitHubReleaseCheckState: GitHubReleaseCheckState,
+    playInAppUpdateState: PlayInAppUpdateState,
     localAuthUiState: LocalAccountUiState,
     localizedWelcomeName: String,
     ttsController: AiTtsController,
     onOpenDailyLeaderboard: () -> Unit,
+    onOpenDailyPromo: () -> Unit,
     activity: Activity?,
     snackbarHostState: SnackbarHostState,
 ) {
@@ -521,6 +568,11 @@ private fun MainHubScaffold(
         contract = ActivityResultContracts.StartActivityForResult(),
     ) {
         activity?.let { viewModel.checkPlayGamesAuth(it, force = true) }
+    }
+    val playUpdateLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        viewModel.onPlayUpdateFlowResult(result.resultCode)
     }
 
     fun navigateToTab(tab: MainTab) {
@@ -655,8 +707,29 @@ private fun MainHubScaffold(
                         NavHost(
                             navController = navController,
                             startDestination = MainTab.HOME.route,
-                            enterTransition = { fadeIn(animationSpec = tween(navEnterMs)) },
-                            exitTransition = { fadeOut(animationSpec = tween(navExitMs)) },
+                            enterTransition = {
+                                if (settings.effectiveAnimationsOff) {
+                                    fadeIn(animationSpec = tween(0))
+                                } else {
+                                    val fromIdx = MainTab.entries.indexOfFirst { it.route == initialState.destination.route }
+                                    val toIdx = MainTab.entries.indexOfFirst { it.route == targetState.destination.route }
+                                    val dir = if (fromIdx >= 0 && toIdx >= 0 && toIdx < fromIdx) -1 else 1
+                                    slideInHorizontally(animationSpec = tween(navEnterMs)) { fullWidth -> (fullWidth * 0.18f * dir).toInt() } +
+                                        fadeIn(animationSpec = tween(navEnterMs)) +
+                                        scaleIn(initialScale = 0.96f, animationSpec = tween(navEnterMs))
+                                }
+                            },
+                            exitTransition = {
+                                if (settings.effectiveAnimationsOff) {
+                                    fadeOut(animationSpec = tween(0))
+                                } else {
+                                    val fromIdx = MainTab.entries.indexOfFirst { it.route == initialState.destination.route }
+                                    val toIdx = MainTab.entries.indexOfFirst { it.route == targetState.destination.route }
+                                    val dir = if (fromIdx >= 0 && toIdx >= 0 && toIdx < fromIdx) -1 else 1
+                                    slideOutHorizontally(animationSpec = tween(navExitMs)) { fullWidth -> -(fullWidth * 0.14f * dir).toInt() } +
+                                        fadeOut(animationSpec = tween(navExitMs))
+                                }
+                            },
                         ) {
                             composable(MainTab.HOME.route) {
                                 HomeSetupScreen(
@@ -706,6 +779,7 @@ private fun MainHubScaffold(
                                     onSyncOfflineProgress = viewModel::syncPendingOfflineProgress,
                                     energyState = energyState,
                                     onOpenTiredDialog = viewModel::openTiredEnergyDialog,
+                                    onOpenCoinShop = onOpenDailyPromo,
                                 )
                             }
                             composable(MainTab.CHEAT_SHEET.route) {
@@ -821,6 +895,7 @@ private fun MainHubScaffold(
                                     onSetAnimationLevel = viewModel::setAnimationLevel,
                                     onSetGraphicsQuality = viewModel::setGraphicsQuality,
                                     onSetBatterySaverEnabled = viewModel::setBatterySaverEnabled,
+                                    onSetEnable3dSurfaces = viewModel::setEnable3dSurfaces,
                                     onResetCustomizationDefaults = viewModel::resetCustomizationDefaults,
                                     onSetTimerSeconds = viewModel::setTimerSeconds,
                                     onSetRoundsCount = viewModel::setRoundsCount,
@@ -882,10 +957,21 @@ private fun MainHubScaffold(
                                     onClearChangelogBatchAi = viewModel::clearChangelogBatchAi,
                                     onSummarizePrivacyWithGemini = viewModel::summarizeAboutPrivacyWithGemini,
                                     onClearPrivacyAi = viewModel::clearAboutPrivacyAi,
+                                    onOpenDailyPromo = onOpenDailyPromo,
                                     onRewardSupportAd = viewModel::grantSupportAdReward,
                                     gitHubReleaseCheckState = gitHubReleaseCheckState,
                                     onCheckGitHubRelease = viewModel::checkGitHubLatestRelease,
                                     onAutoCheckGitHubRelease = viewModel::refreshGitHubReleaseSilently,
+                                    playInAppUpdateState = playInAppUpdateState,
+                                    onCheckPlayUpdate = { viewModel.checkPlayInAppUpdate(silent = false) },
+                                    onStartPlayDeltaUpdate = { fallbackOpenStore ->
+                                        viewModel.startPlayDeltaUpdate(
+                                            launcher = playUpdateLauncher,
+                                            preferImmediate = false,
+                                            onFallbackOpenPlayStore = fallbackOpenStore,
+                                        )
+                                    },
+                                    onCompletePlayUpdate = viewModel::completePlayDownloadedUpdate,
                                     ttsController = ttsController,
                                 )
                             }

@@ -59,6 +59,20 @@ data class EnergyPurchaseResult(
     val succeeded: Boolean get() = status == EnergyPurchaseStatus.SUCCESS
 }
 
+enum class DailyPromoTier(
+    val id: String,
+    val coinReward: Int,
+    val watchSeconds: Int,
+    val titleFa: String,
+    val titleEn: String,
+    val badgeFa: String,
+    val badgeEn: String,
+) {
+    BRONZE("tier_bronze", 15, 5, "پکیج برنزی", "Bronze Pack", "شروع سریع", "Starter"),
+    SILVER("tier_silver", 50, 10, "پکیج نقره‌ای", "Silver Pack", "محبوب‌ترین", "Popular"),
+    GOLD("tier_gold", 100, 15, "پکیج طلایی", "Gold Pack", "بیشترین سکه", "Best Value"),
+}
+
 object EconomyAndEnergyEngine {
     const val COINS_FOR_WIN = 100
     const val COINS_FOR_DRAW = 50
@@ -75,6 +89,18 @@ object EconomyAndEnergyEngine {
         val formatter = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val cal = Calendar.getInstance().apply { timeInMillis = nowMs }
         return formatter.format(cal.time)
+    }
+
+    fun msUntilLocalMidnight(nowMs: Long = System.currentTimeMillis()): Long {
+        val cal = Calendar.getInstance().apply {
+            timeInMillis = nowMs
+            add(Calendar.DAY_OF_YEAR, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return (cal.timeInMillis - nowMs).coerceAtLeast(0L)
     }
 
     fun outcomeCoins(outcome: MatchOutcome): Int = when (outcome) {

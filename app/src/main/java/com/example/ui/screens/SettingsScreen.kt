@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.FolderShared
 import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.GppBad
@@ -82,6 +83,7 @@ import com.example.ui.components.AudioAndHapticsCard
 import com.example.ui.components.GameplayRulesCard
 import com.example.ui.components.GeminiTextAssistCard
 import com.example.ui.components.LanguageAndBehaviorCard
+import com.example.ui.components.PerformanceBatteryAndMotionCard
 import com.example.ui.components.SettingsResetCard
 import com.example.ui.components.TypographyCustomizationCard
 import com.example.ui.localization.currentAiBrand
@@ -104,6 +106,7 @@ private enum class SettingsCategoryFilter(
     AI("ai", "هوش مصنوعی", "AI Studio", Icons.Rounded.AutoAwesome),
     APPEARANCE("appearance", "ظاهر و فونت", "Look & Font", Icons.Rounded.Palette),
     AUDIO("audio", "صدا و لرزش", "Audio & Haptics", Icons.Rounded.LibraryMusic),
+    PERFORMANCE("performance", "سرعت و باتری", "Speed & Battery", Icons.Rounded.BatterySaver),
     GAMEPLAY("gameplay", "قوانین و زبان", "Rules & App", Icons.Rounded.Tune),
     DATA("data", "اشتراک و بازنشانی", "Share & Reset", Icons.Rounded.FolderShared),
 }
@@ -143,6 +146,7 @@ fun SettingsScreen(
     onSetAnimationLevel: (AnimationLevel) -> Unit = {},
     onSetGraphicsQuality: (GraphicsQuality) -> Unit = {},
     onSetBatterySaverEnabled: (Boolean) -> Unit = {},
+    onSetEnable3dSurfaces: (Boolean) -> Unit = {},
     onResetCustomizationDefaults: () -> Unit = {},
     onSetTimerSeconds: (Int) -> Unit,
     onSetRoundsCount: (Int) -> Unit = {},
@@ -192,6 +196,7 @@ fun SettingsScreen(
     var appearanceExpanded by rememberSaveable { mutableStateOf(false) }
     var fontExpanded by rememberSaveable { mutableStateOf(false) }
     var audioExpanded by rememberSaveable { mutableStateOf(false) }
+    var performanceExpanded by rememberSaveable { mutableStateOf(false) }
     var behaviorExpanded by rememberSaveable { mutableStateOf(false) }
     var rulesExpanded by rememberSaveable { mutableStateOf(false) }
     var resetExpanded by rememberSaveable { mutableStateOf(false) }
@@ -209,6 +214,9 @@ fun SettingsScreen(
             }
             SettingsCategoryFilter.AUDIO -> {
                 audioExpanded = true
+            }
+            SettingsCategoryFilter.PERFORMANCE -> {
+                performanceExpanded = true
             }
             SettingsCategoryFilter.GAMEPLAY -> {
                 rulesExpanded = true
@@ -412,7 +420,23 @@ fun SettingsScreen(
                 )
             }
 
-            // Category 3: Language, Behavior & Gameplay Rules
+            // Category 3: Performance, Speed, Motion, 3D & Battery
+            if (selectedFilter == SettingsCategoryFilter.ALL || selectedFilter == SettingsCategoryFilter.PERFORMANCE) {
+                PerformanceBatteryAndMotionCard(
+                    settings = settings,
+                    language = lang,
+                    expanded = performanceExpanded,
+                    onToggle = { performanceExpanded = !performanceExpanded },
+                    onSetAppSpeedPreset = onSetAppSpeedPreset,
+                    onSetAnimationLevel = onSetAnimationLevel,
+                    onSetReduceAnimations = onSetReduceAnimations,
+                    onSetEnable3dSurfaces = onSetEnable3dSurfaces,
+                    onSetGraphicsQuality = onSetGraphicsQuality,
+                    onSetBatterySaverEnabled = onSetBatterySaverEnabled,
+                )
+            }
+
+            // Category 4: Language, Behavior & Gameplay Rules
             if (selectedFilter == SettingsCategoryFilter.ALL || selectedFilter == SettingsCategoryFilter.GAMEPLAY) {
                 LanguageAndBehaviorCard(
                     settings = settings,
@@ -422,11 +446,6 @@ fun SettingsScreen(
                     onSetLanguage = onSetLanguage,
                     onSetKeepScreenOn = onSetKeepScreenOn,
                     onSetConfirmBeforeStop = onSetConfirmBeforeStop,
-                    onSetReduceAnimations = onSetReduceAnimations,
-                    onSetAppSpeedPreset = onSetAppSpeedPreset,
-                    onSetAnimationLevel = onSetAnimationLevel,
-                    onSetGraphicsQuality = onSetGraphicsQuality,
-                    onSetBatterySaverEnabled = onSetBatterySaverEnabled,
                 )
 
                 GameplayRulesCard(
@@ -526,6 +545,18 @@ private fun SettingsOverviewStrip(
             },
             accent = LapisBlue,
             onClick = { onJumpToFilter(SettingsCategoryFilter.AUDIO) },
+        )
+        OverviewPill(
+            icon = Icons.Rounded.BatterySaver,
+            label = buildString {
+                append(tr(language, settings.appSpeedPreset.titleFa, settings.appSpeedPreset.titleEn))
+                if (settings.batterySaverEnabled) {
+                    append(" • ")
+                    append(tr(language, "باتری", "Saver"))
+                }
+            },
+            accent = LapisBlue,
+            onClick = { onJumpToFilter(SettingsCategoryFilter.PERFORMANCE) },
         )
         OverviewPill(
             icon = Icons.Rounded.Tune,

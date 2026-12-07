@@ -36,6 +36,7 @@ import com.example.model.Category
 import com.example.model.CategoryEvaluation
 import com.example.model.DailyChallengeSubmission
 import com.example.model.DailyLeaderboardEntry
+import com.example.model.DailyPromoTier
 import com.example.model.EconomyAndEnergyEngine
 import com.example.model.EnergyPurchaseResult
 import com.example.model.EnergyPurchaseStatus
@@ -185,6 +186,9 @@ class SettingsRepository(private val context: Context) {
         val ENERGY_DRINK_BOOST_ACTIVE = booleanPreferencesKey("energy_drink_boost_active")
         val REWARDED_ACHIEVEMENT_IDS = stringSetPreferencesKey("rewarded_achievement_ids")
         val REWARDED_BADGE_IDS = stringSetPreferencesKey("rewarded_badge_ids")
+        val ENABLE_3D_SURFACES = booleanPreferencesKey("enable_3d_surfaces")
+        val DAILY_PROMO_CLAIMED_DATE = stringPreferencesKey("daily_promo_claimed_date")
+        val DAILY_PROMO_CLAIMED_IDS = stringSetPreferencesKey("daily_promo_claimed_ids")
     }
 
     val settingsFlow: Flow<GameSettings> = context.dataStore.data.map { prefs ->
@@ -266,6 +270,7 @@ class SettingsRepository(private val context: Context) {
             graphicsQuality = GraphicsQuality.fromId(prefs[Keys.GRAPHICS_QUALITY]),
             appSpeedPreset = AppSpeedPreset.fromId(prefs[Keys.APP_SPEED_PRESET]),
             batterySaverEnabled = prefs[Keys.BATTERY_SAVER_ENABLED] ?: false,
+            enable3dSurfaces = prefs[Keys.ENABLE_3D_SURFACES] ?: true,
         )
     }
 
@@ -295,6 +300,15 @@ class SettingsRepository(private val context: Context) {
             todayDateKey = EconomyAndEnergyEngine.localTodayDateKey(nowMs),
             nowMs = nowMs,
         )
+    }
+
+    val dailyPromoClaimedIdsFlow: Flow<Set<String>> = context.dataStore.data.map { prefs ->
+        val todayKey = EconomyAndEnergyEngine.localTodayDateKey()
+        if (prefs[Keys.DAILY_PROMO_CLAIMED_DATE] == todayKey) {
+            prefs[Keys.DAILY_PROMO_CLAIMED_IDS] ?: emptySet()
+        } else {
+            emptySet()
+        }
     }
 
     val analyticsFlow: Flow<PlayerAnalyticsState> = context.dataStore.data.map { prefs ->
@@ -463,6 +477,7 @@ class SettingsRepository(private val context: Context) {
                 graphicsQuality = GraphicsQuality.fromId(prefs[Keys.GRAPHICS_QUALITY]),
                 appSpeedPreset = AppSpeedPreset.fromId(prefs[Keys.APP_SPEED_PRESET]),
                 batterySaverEnabled = prefs[Keys.BATTERY_SAVER_ENABLED] ?: false,
+                enable3dSurfaces = prefs[Keys.ENABLE_3D_SURFACES] ?: true,
             )
 
             val updated = transform(current)
@@ -515,6 +530,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.GRAPHICS_QUALITY] = updated.graphicsQuality.id
             prefs[Keys.APP_SPEED_PRESET] = updated.appSpeedPreset.id
             prefs[Keys.BATTERY_SAVER_ENABLED] = updated.batterySaverEnabled
+            prefs[Keys.ENABLE_3D_SURFACES] = updated.enable3dSurfaces
         }
     }
 
@@ -1115,6 +1131,32 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.PLAYER_COINS] = newBalance
         }
         return newBalance
+    }
+
+    suspend fun claimDailyPromoTier(tier: DailyPromoTier): Pair<Boolean, Int> {
+        val todayKey = EconomyAndEnergyEngine.localTodayDateKey()
+        var granted = false
+        var newBalance = 0
+        context.dataStore.edit { prefs ->
+            val existingDate = prefs[Keys.DAILY_PROMO_CLAIMED_DATE].orEmpty()
+            val existingIds = if (existingDate == todayKey) {
+                prefs[Keys.DAILY_PROMO_CLAIMED_IDS] ?: emptySet()
+            } else {
+                emptySet()
+            }
+            val currentCoins = (prefs[Keys.PLAYER_COINS] ?: 0).coerceAtLeast(0)
+            if (tier.id in existingIds) {
+                granted = false
+                newBalance = currentCoins
+            } else {
+                granted = true
+                newBalance = currentCoins + tier.coinReward
+                prefs[Keys.DAILY_PROMO_CLAIMED_DATE] = todayKey
+                prefs[Keys.DAILY_PROMO_CLAIMED_IDS] = existingIds + tier.id
+                prefs[Keys.PLAYER_COINS] = newBalance
+            }
+        }
+        return granted to newBalance
     }
 
     suspend fun drinkCoffeeForOneEnergy(): EnergyState {

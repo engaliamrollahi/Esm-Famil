@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -72,6 +73,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -99,6 +101,7 @@ import com.example.model.PlayerGender
 import com.example.ui.theme.LocalAnimationLevel
 import com.example.ui.theme.LocalAppSpeedPreset
 import com.example.ui.theme.LocalBatterySaverEnabled
+import com.example.ui.theme.LocalEnable3dSurfaces
 import com.example.ui.theme.LocalGraphicsQuality
 import com.example.ui.localization.badge
 import com.example.ui.localization.currentAppLanguage
@@ -354,33 +357,62 @@ fun Game3DSurfaceCard(
     borderColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
     lipColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
     cornerRadius: Dp = 20.dp,
-    lipHeight: Dp = 3.dp,
+    lipHeight: Dp = 3.5.dp,
     contentPadding: Dp = 14.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val use3d = LocalEnable3dSurfaces.current
+    val effectiveLip = if (use3d) lipHeight else 0.dp
+    val surfaceTop = if (use3d) lerp(containerColor, Color.White, 0.06f) else containerColor
+    val surfaceBottom = if (use3d) lerp(containerColor, Color.Black, 0.035f) else containerColor
+    val effectiveLipColor = if (lipColor == MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)) {
+        lerp(containerColor, Color.Black, 0.24f)
+    } else {
+        lipColor
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = lipHeight),
+            .padding(bottom = effectiveLip),
     ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .offset(y = lipHeight)
-                .clip(RoundedCornerShape(cornerRadius))
-                .background(lipColor),
-        )
+        if (use3d && effectiveLip > 0.dp) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .offset(y = effectiveLip)
+                    .clip(RoundedCornerShape(cornerRadius))
+                    .background(effectiveLipColor),
+            )
+        }
         Surface(
             shape = RoundedCornerShape(cornerRadius),
-            color = containerColor,
-            border = BorderStroke(1.2.dp, borderColor),
+            color = Color.Transparent,
+            border = BorderStroke(if (use3d) 1.35.dp else 1.dp, borderColor),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(
-                modifier = Modifier.padding(contentPadding),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                content = content,
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        brush = Brush.verticalGradient(listOf(surfaceTop, containerColor, surfaceBottom)),
+                    ),
+            ) {
+                if (use3d) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(2.dp)
+                            .padding(horizontal = (cornerRadius.value * 0.45f).dp)
+                            .background(Color.White.copy(alpha = 0.24f)),
+                    )
+                }
+                Column(
+                    modifier = Modifier.padding(contentPadding),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -395,6 +427,7 @@ fun RoyalHudTopBar(
     winStreak: Int = 0,
     onOpenProfile: () -> Unit = {},
     onOpenAchievements: () -> Unit,
+    onOpenCoinShop: (() -> Unit)? = null,
     coins: Int = 0,
     energyRemaining: Int = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
     energyMax: Int = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
@@ -410,6 +443,7 @@ fun RoyalHudTopBar(
     val safeEnergy = effectiveEnergy.clampedEnergy
     val isOrangeBoost = effectiveEnergy.isOrangeBoosted
     val exhausted = safeEnergy <= 0
+    val use3d = LocalEnable3dSurfaces.current
 
     val crownScaleAnim = remember { Animatable(1f) }
     LaunchedEffect(coins, safeEnergy) {
@@ -461,85 +495,102 @@ fun RoyalHudTopBar(
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             borderColor = RoyalGold.copy(alpha = 0.72f),
+            lipColor = RoyalGoldLip.copy(alpha = 0.52f),
             onClick = onOpenAchievements,
+            onPlusClick = onOpenCoinShop,
             modifier = Modifier.testTag("hud_coins_pill"),
         )
     }
 
     val energyBarSlot: @Composable () -> Unit = {
-        Surface(
-            onClick = onEnergyClick,
-            interactionSource = energyInteraction,
-            shape = RoundedCornerShape(999.dp),
-            color = when {
-                isOrangeBoost -> energyOrange.copy(alpha = 0.12f)
-                exhausted -> ScoreZeroRed.copy(alpha = 0.12f)
-                else -> MaterialTheme.colorScheme.surface
-            },
-            border = BorderStroke(1.3.dp, coffeeAccent.copy(alpha = 0.74f)),
-            shadowElevation = 2.dp,
+        val pillLip = if (use3d) 3.dp else 0.dp
+        Box(
             modifier = Modifier
-                .height(40.dp)
-                .minimumInteractiveComponentSize()
-                .bouncyPressScale(energyInteraction, pressedScale = 0.94f)
-                .testTag("hud_coffee_energy_pill"),
+                .padding(bottom = pillLip)
+                .bouncyPressScale(energyInteraction, pressedScale = 0.94f),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.LocalCafe,
-                    contentDescription = tr("انرژی قهوه", "Coffee Energy"),
-                    tint = coffeeAccent,
-                    modifier = Modifier.size(17.dp),
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            if (use3d) {
+                Box(
                     modifier = Modifier
-                        .width(if (showTimer) 54.dp else 70.dp)
-                        .testTag("coffee_energy_segments_row"),
+                        .matchParentSize()
+                        .offset(y = pillLip)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(coffeeAccent.copy(alpha = 0.38f)),
+                )
+            }
+            Surface(
+                onClick = onEnergyClick,
+                interactionSource = energyInteraction,
+                shape = RoundedCornerShape(999.dp),
+                color = when {
+                    isOrangeBoost -> energyOrange.copy(alpha = 0.14f)
+                    exhausted -> ScoreZeroRed.copy(alpha = 0.14f)
+                    else -> MaterialTheme.colorScheme.surface
+                },
+                border = BorderStroke(1.3.dp, coffeeAccent.copy(alpha = 0.74f)),
+                shadowElevation = if (use3d) 0.dp else 2.dp,
+                modifier = Modifier
+                    .height(40.dp)
+                    .minimumInteractiveComponentSize()
+                    .testTag("hud_coffee_energy_pill"),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                 ) {
-                    for (idx in 0 until safeMax) {
-                        val active = idx < safeEnergy
-                        val segColor = when {
-                            !active -> MaterialTheme.colorScheme.surfaceVariant
-                            isOrangeBoost -> energyOrange
-                            safeEnergy <= 2 -> TerracottaRose
-                            safeEnergy <= 5 -> RoyalGold
-                            else -> EmeraldPlay
+                    Icon(
+                        imageVector = Icons.Rounded.LocalCafe,
+                        contentDescription = tr("انرژی قهوه", "Coffee Energy"),
+                        tint = coffeeAccent,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .width(if (showTimer) 54.dp else 70.dp)
+                            .testTag("coffee_energy_segments_row"),
+                    ) {
+                        for (idx in 0 until safeMax) {
+                            val active = idx < safeEnergy
+                            val segColor = when {
+                                !active -> MaterialTheme.colorScheme.surfaceVariant
+                                isOrangeBoost -> energyOrange
+                                safeEnergy <= 2 -> TerracottaRose
+                                safeEnergy <= 5 -> RoyalGold
+                                else -> EmeraldPlay
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(segColor),
+                            )
                         }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(segColor),
+                    }
+                    Text(
+                        text = "${formatNum(safeEnergy)}/${formatNum(safeMax)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = when {
+                            isOrangeBoost -> energyOrange
+                            exhausted -> ScoreZeroRed
+                            else -> MaterialTheme.colorScheme.onSurface
+                        },
+                        maxLines = 1,
+                    )
+                    if (showTimer) {
+                        Text(
+                            text = formatClockText(remainingSeconds, lang),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = coffeeAccent,
+                            maxLines = 1,
+                            modifier = Modifier.testTag("hud_energy_countdown_text"),
                         )
                     }
-                }
-                Text(
-                    text = "${formatNum(safeEnergy)}/${formatNum(safeMax)}",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = when {
-                        isOrangeBoost -> energyOrange
-                        exhausted -> ScoreZeroRed
-                        else -> MaterialTheme.colorScheme.onSurface
-                    },
-                    maxLines = 1,
-                )
-                if (showTimer) {
-                    Text(
-                        text = formatClockText(remainingSeconds, lang),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = coffeeAccent,
-                        maxLines = 1,
-                        modifier = Modifier.testTag("hud_energy_countdown_text"),
-                    )
                 }
             }
         }
@@ -551,11 +602,9 @@ fun RoyalHudTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (isRtl) {
-            // RTL: First = Physical Right (Coins), Second = Physical Left (Energy Bar)
             coinsSlot()
             energyBarSlot()
         } else {
-            // LTR: First = Physical Left (Energy Bar), Second = Physical Right (Coins)
             energyBarSlot()
             coinsSlot()
         }
@@ -571,48 +620,94 @@ private fun HudResourcePill(
     containerColor: Color,
     contentColor: Color,
     borderColor: Color,
+    lipColor: Color = borderColor.copy(alpha = 0.55f),
     onClick: () -> Unit,
+    onPlusClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    Surface(
-        onClick = onClick,
-        interactionSource = interaction,
-        shape = RoundedCornerShape(999.dp),
-        color = containerColor,
-        border = BorderStroke(1.3.dp, borderColor),
-        shadowElevation = 2.dp,
+    val use3d = LocalEnable3dSurfaces.current
+    val pillLip = if (use3d) 3.dp else 0.dp
+    val lang = currentAppLanguage()
+
+    Box(
         modifier = modifier
-            .height(40.dp)
-            .minimumInteractiveComponentSize()
+            .padding(bottom = pillLip)
             .bouncyPressScale(interaction, pressedScale = 0.93f),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
+        if (use3d) {
+            Box(
                 modifier = Modifier
-                    .size(18.dp)
-                    .graphicsLayer {
-                        val s = iconScaleProvider()
-                        scaleX = s
-                        scaleY = s
-                    },
+                    .matchParentSize()
+                    .offset(y = pillLip)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(lipColor),
             )
-            Spacer(modifier = Modifier.width(5.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        }
+        Surface(
+            onClick = onClick,
+            interactionSource = interaction,
+            shape = RoundedCornerShape(999.dp),
+            color = containerColor,
+            border = BorderStroke(1.3.dp, borderColor),
+            shadowElevation = if (use3d) 0.dp else 2.dp,
+            modifier = Modifier
+                .height(40.dp)
+                .minimumInteractiveComponentSize(),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier.padding(
+                    start = 10.dp,
+                    end = if (onPlusClick != null) 5.dp else 12.dp,
+                    top = 4.dp,
+                    bottom = 4.dp,
+                ),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer {
+                            val s = iconScaleProvider()
+                            scaleX = s
+                            scaleY = s
+                        },
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (onPlusClick != null) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Surface(
+                        onClick = onPlusClick,
+                        shape = RoundedCornerShape(999.dp),
+                        color = EmeraldPlayTop,
+                        border = BorderStroke(1.dp, EmeraldPlay),
+                        modifier = Modifier
+                            .size(28.dp)
+                            .testTag("hud_coins_plus_button"),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = tr(lang, "پکیج روزانه سکه", "Daily Coin Store"),
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -880,7 +975,8 @@ fun CircularCountdownRing(
     )
     val animationLevel = LocalAnimationLevel.current
     val batterySaver = LocalBatterySaverEnabled.current
-    val pulseScaleState = if (isUrgent && animationLevel == AnimationLevel.FULL && !batterySaver) {
+    val allowFullMotion = animationLevel == AnimationLevel.FULL && !batterySaver
+    val pulseScaleState = if (isUrgent && allowFullMotion) {
         val pulseTransition = rememberInfiniteTransition(label = "ring_pulse")
         pulseTransition.animateFloat(
             initialValue = 1f,
@@ -893,6 +989,32 @@ fun CircularCountdownRing(
         )
     } else {
         null
+    }
+    val sweepGlintAngleState = if (allowFullMotion && totalDurationSeconds > 0) {
+        val sweepTransition = rememberInfiniteTransition(label = "ring_glint")
+        sweepTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = if (isUrgent) 1400 else 2800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "ring_glint_angle",
+        )
+    } else {
+        null
+    }
+    val digitTickScale = remember { Animatable(1f) }
+    LaunchedEffect(remainingSeconds, allowFullMotion) {
+        if (allowFullMotion && totalDurationSeconds > 0 && remainingSeconds in 1..10) {
+            digitTickScale.snapTo(1.24f)
+            digitTickScale.animateTo(
+                1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+            )
+        } else {
+            digitTickScale.snapTo(1f)
+        }
     }
 
     Box(
@@ -921,6 +1043,16 @@ fun CircularCountdownRing(
                 useCenter = false,
                 style = Stroke(width = stroke, cap = StrokeCap.Round),
             )
+            val glintAngle = sweepGlintAngleState?.value
+            if (glintAngle != null && animatedSweep > 24f) {
+                drawArc(
+                    color = Color.White.copy(alpha = 0.55f),
+                    startAngle = -90f + (glintAngle % animatedSweep),
+                    sweepAngle = 16f.coerceAtMost(animatedSweep * 0.25f),
+                    useCenter = false,
+                    style = Stroke(width = stroke * 0.6f, cap = StrokeCap.Round),
+                )
+            }
         }
         Text(
             text = if (totalDurationSeconds > 0) {
@@ -931,6 +1063,11 @@ fun CircularCountdownRing(
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.ExtraBold,
             color = if (isUrgent) TerracottaRose else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.graphicsLayer {
+                val ds = digitTickScale.value
+                scaleX = ds
+                scaleY = ds
+            },
         )
     }
 }

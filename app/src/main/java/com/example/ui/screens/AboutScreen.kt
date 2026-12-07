@@ -49,10 +49,10 @@ import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
@@ -62,7 +62,6 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MonetizationOn
@@ -168,6 +167,8 @@ import com.example.ui.theme.SaffronGold
 import com.example.ui.theme.ScoreTenGreen
 import com.example.ui.theme.ScoreZeroRed
 import com.example.ui.theme.TerracottaRose
+import com.example.games.PlayInAppUpdateState
+import com.example.games.PlayInAppUpdateStatus
 import com.example.viewmodel.GitHubReleaseCheckState
 import kotlinx.coroutines.delay
 
@@ -199,10 +200,15 @@ fun AboutScreen(
     onClearChangelogBatchAi: (String) -> Unit = {},
     onSummarizePrivacyWithGemini: () -> Unit = {},
     onClearPrivacyAi: () -> Unit = {},
+    onOpenDailyPromo: () -> Unit = {},
     onRewardSupportAd: () -> Unit = {},
     gitHubReleaseCheckState: GitHubReleaseCheckState = GitHubReleaseCheckState.Idle,
     onCheckGitHubRelease: () -> Unit = {},
     onAutoCheckGitHubRelease: () -> Unit = {},
+    playInAppUpdateState: PlayInAppUpdateState = PlayInAppUpdateState(),
+    onCheckPlayUpdate: () -> Unit = {},
+    onStartPlayDeltaUpdate: (fallbackOpenStore: () -> Unit) -> Unit = { it() },
+    onCompletePlayUpdate: () -> Unit = {},
     ttsController: AiTtsController? = null,
 ) {
     val scrollState = rememberScrollState()
@@ -219,8 +225,6 @@ fun AboutScreen(
     var permissionsExpanded by rememberSaveable { mutableStateOf(false) }
     var newestFirst by rememberSaveable { mutableStateOf(true) }
     var expandedChangelogBatchKeys by rememberSaveable { mutableStateOf(emptySet<String>()) }
-
-    var showSupportPromoDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (gitHubReleaseCheckState is GitHubReleaseCheckState.Idle) {
@@ -594,7 +598,7 @@ fun AboutScreen(
                                             .fillMaxHeight(),
                                     )
                                     CreatorPromoShowcaseTile(
-                                        onClick = { showSupportPromoDialog = true },
+                                        onClick = { onOpenDailyPromo() },
                                         modifier = Modifier
                                             .weight(1f)
                                             .fillMaxHeight(),
@@ -612,7 +616,7 @@ fun AboutScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                     CreatorPromoShowcaseTile(
-                                        onClick = { showSupportPromoDialog = true },
+                                        onClick = { onOpenDailyPromo() },
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
@@ -1365,6 +1369,7 @@ fun AboutScreen(
                         copyTestTag = "about_google_play_copy",
                         starTestTag = "about_google_play_star",
                         updateTestTag = "about_google_play_update",
+                        isUpdateBusy = playInAppUpdateState.isBusy,
                         logoContent = { GooglePlayLogoBadge(size = 44.dp) },
                         onOpen = {
                             openExternalLink(
@@ -1381,6 +1386,32 @@ fun AboutScreen(
                         },
                         onStar = { openGooglePlayReview() },
                         onUpdate = {
+                            when (playInAppUpdateState.status) {
+                                PlayInAppUpdateStatus.DOWNLOADED -> onCompletePlayUpdate()
+                                PlayInAppUpdateStatus.AVAILABLE -> onStartPlayDeltaUpdate {
+                                    openExternalLink(
+                                        url = googlePlayUrl,
+                                        fallbackMarketUri = "market://details?id=${BuildConfig.APPLICATION_ID}",
+                                    )
+                                }
+                                else -> onCheckPlayUpdate()
+                            }
+                        },
+                    )
+
+                    GooglePlayDeltaUpdateSection(
+                        state = playInAppUpdateState,
+                        onCheckUpdate = onCheckPlayUpdate,
+                        onStartDeltaUpdate = {
+                            onStartPlayDeltaUpdate {
+                                openExternalLink(
+                                    url = googlePlayUrl,
+                                    fallbackMarketUri = "market://details?id=${BuildConfig.APPLICATION_ID}",
+                                )
+                            }
+                        },
+                        onCompleteUpdate = onCompletePlayUpdate,
+                        onOpenGooglePlay = {
                             openExternalLink(
                                 url = googlePlayUrl,
                                 fallbackMarketUri = "market://details?id=${BuildConfig.APPLICATION_ID}",
@@ -1491,16 +1522,6 @@ fun AboutScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
-
-    if (showSupportPromoDialog) {
-        SupportCreatorPromoDialog(
-            onClaimReward = {
-                onRewardSupportAd()
-                showSupportPromoDialog = false
-            },
-            onDismiss = { showSupportPromoDialog = false },
-        )
-    }
 }
 
 @Composable
@@ -1528,20 +1549,7 @@ private fun DeveloperWebsiteBanner(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
-            Surface(
-                shape = CircleShape,
-                color = websiteTeal.copy(alpha = 0.18f),
-                modifier = Modifier.size(44.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Language,
-                        contentDescription = tr("وب‌سایت سازنده", "Developer Website"),
-                        tint = websiteTeal,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
+            DeveloperWebsiteLogoBadge(size = 44.dp)
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -1581,94 +1589,6 @@ private fun DeveloperWebsiteBanner(
             )
         }
     }
-}
-
-@Composable
-private fun SupportCreatorPromoDialog(
-    onClaimReward: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val lang = currentAppLanguage()
-    var secondsLeft by remember { mutableIntStateOf(5) }
-    LaunchedEffect(Unit) {
-        while (secondsLeft > 0) {
-            delay(1_000L)
-            secondsLeft -= 1
-        }
-    }
-    AlertDialog(
-        onDismissRequest = { if (secondsLeft <= 0) onDismiss() },
-        title = {
-            Text(
-                text = tr(lang, "نمایشگر حمایتی سازنده", "Creator Promo Showcase"),
-                fontWeight = FontWeight.ExtraBold,
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = RoyalNavy,
-                    border = BorderStroke(1.2.dp, RoyalGold),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = tr(lang, "پروژه‌ها و ابزارهای علی امراللهی", "Ali Amrollahi Studio Showcase"),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = RoyalGoldTop,
-                        )
-                        Text(
-                            text = tr(
-                                lang,
-                                "با مشاهده این پیام حمایتی ۵ ثانیه‌ای بدون ردیابی تبلیغاتی، ۱۵ سکه طلا هدیه می‌گیرید و از توسعه نسخه بعدی حمایت می‌کنید.",
-                                "Watch this 5-second privacy-safe creator showcase (no ad tracking) to claim 15 gold coins!",
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.9f),
-                        )
-                        LinearProgressIndicator(
-                            progress = { ((5 - secondsLeft).toFloat() / 5f).coerceIn(0f, 1f) },
-                            color = RoyalGold,
-                            trackColor = Color.White.copy(alpha = 0.25f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp),
-                        )
-                    }
-                }
-                Text(
-                    text = if (secondsLeft > 0) {
-                        tr(lang, "${formatNum(secondsLeft)} ثانیه تا دریافت جایزه...", "$secondsLeft seconds until reward unlocks...")
-                    } else {
-                        tr(lang, "پاداش ۱۵ سکه آماده دریافت است!", "15 Gold Coins reward is ready!")
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (secondsLeft > 0) MaterialTheme.colorScheme.onSurfaceVariant else ScoreTenGreen,
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = onClaimReward,
-                enabled = secondsLeft <= 0,
-                colors = ButtonDefaults.buttonColors(containerColor = ScoreTenGreen),
-                modifier = Modifier.testTag("promo_claim_reward_button"),
-            ) {
-                Text(tr(lang, "دریافت +۱۵ سکه", "Claim +15 Coins"))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(tr(lang, "انصراف", "Close"))
-            }
-        },
-    )
 }
 
 @Composable
@@ -2095,6 +2015,7 @@ private fun OfficialLinkRow(
     updateTestTag: String? = null,
     isUpdateBusy: Boolean = false,
     logoContent: @Composable () -> Unit,
+    extraContent: (@Composable () -> Unit)? = null,
     onOpen: () -> Unit,
     onCopy: () -> Unit,
     onStar: (() -> Unit)? = null,
@@ -2158,6 +2079,9 @@ private fun OfficialLinkRow(
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp),
                 )
+            }
+            if (extraContent != null) {
+                extraContent()
             }
             if (onUpdate != null || onStar != null) {
                 val appDir = LocalLayoutDirection.current
@@ -2483,41 +2407,377 @@ private fun GitHubReleaseUpdateSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GooglePlayDeltaUpdateSection(
+    state: PlayInAppUpdateState,
+    onCheckUpdate: () -> Unit,
+    onStartDeltaUpdate: () -> Unit,
+    onCompleteUpdate: () -> Unit,
+    onOpenGooglePlay: () -> Unit,
+) {
+    val lang = currentAppLanguage()
+    val playGreen = Color(0xFF1A9E5B)
+    val statusAccent = when (state.status) {
+        PlayInAppUpdateStatus.IDLE -> playGreen
+        PlayInAppUpdateStatus.CHECKING -> LapisBlue
+        PlayInAppUpdateStatus.UP_TO_DATE -> ScoreTenGreen
+        PlayInAppUpdateStatus.AVAILABLE -> SaffronGold
+        PlayInAppUpdateStatus.DOWNLOADING -> LapisBlue
+        PlayInAppUpdateStatus.DOWNLOADED -> ScoreTenGreen
+        PlayInAppUpdateStatus.INSTALLING -> LapisBlue
+        PlayInAppUpdateStatus.UNAVAILABLE -> PersianTeal
+        PlayInAppUpdateStatus.FAILED -> ScoreZeroRed
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = statusAccent.copy(alpha = 0.09f),
+        border = BorderStroke(1.2.dp, statusAccent.copy(alpha = 0.42f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("about_play_delta_card"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Bolt,
+                        contentDescription = null,
+                        tint = statusAccent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = tr(lang, "آپدیت هوشمند کم‌حجم گوگل‌پلی (Delta)", "Google Play Smart Delta Updates"),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = statusAccent,
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(0.8.dp, statusAccent.copy(alpha = 0.35f)),
+                ) {
+                    Text(
+                        text = tr(lang, "پچ تفاضلی AAB", "AAB Delta"),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = statusAccent,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                listOf(
+                    tr(lang, "تفکیک معماری ABI و DPI", "Per-CPU ABI & DPI Splits"),
+                    tr(lang, "پچ تفاضلی گوگل‌پلی (حداقل حجم)", "Play Binary Delta Patching"),
+                    tr(lang, "فشرده‌سازی R8 نسخه انتشار", "R8 Code & Resource Shrinking"),
+                ).forEach { badge ->
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                        border = BorderStroke(0.8.dp, statusAccent.copy(alpha = 0.25f)),
+                    ) {
+                        Text(
+                            text = badge,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+            }
+
+            when (state.status) {
+                PlayInAppUpdateStatus.IDLE -> {
+                    Text(
+                        text = tr(
+                            lang,
+                            "بسته‌های انتشار با تفکیک ABI/DPI و فشرده‌سازی R8 آماده شده‌اند تا در آپدیت‌های گوگل‌پلی فقط بخش‌های تغییریافته (مثلاً ۲۰ تا ۳۰٪ حجم) دانلود شوند نه کل برنامه.",
+                            "App Bundle ABI/DPI splits & R8 shrinking are active so Google Play updates transfer only changed delta patches instead of the full app.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                PlayInAppUpdateStatus.CHECKING -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            color = LapisBlue,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = tr(lang, "در حال بررسی پچ آپدیت در گوگل‌پلی...", "Checking Google Play delta update..."),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                PlayInAppUpdateStatus.UP_TO_DATE -> {
+                    Text(
+                        text = tr(
+                            lang,
+                            "نسخه شما روی گوگل‌پلی کاملاً بروز است (بیلد ${formatDigits(state.currentVersionCode.toString(), lang)}). در نسخه‌های بعدی فقط پچ تفاضلی دانلود می‌شود.",
+                            "Up to date on Google Play (build ${state.currentVersionCode}). Future updates will use delta patches automatically.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = statusAccent,
+                    )
+                }
+                PlayInAppUpdateStatus.AVAILABLE -> {
+                    val targetCode = state.availableVersionCode?.let { formatDigits(it.toString(), lang) }.orEmpty()
+                    val patchSummary = state.formattedPatchProgress(lang)
+                    Text(
+                        text = buildString {
+                            append(
+                                tr(
+                                    lang,
+                                    "آپدیت کم‌حجم نسخه $targetCode در گوگل‌پلی آماده است!",
+                                    "Compact delta update (build $targetCode) is available on Google Play!",
+                                ),
+                            )
+                            if (patchSummary.isNotBlank()) {
+                                append(" ")
+                                append(patchSummary)
+                            }
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = RoyalGoldLip,
+                    )
+                    Button(
+                        onClick = onStartDeltaUpdate,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .testTag("about_play_delta_start"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = tr(lang, "دانلود آپدیت کم‌حجم داخل برنامه", "Download Compact Patch Now"),
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                PlayInAppUpdateStatus.DOWNLOADING -> {
+                    val patchSummary = state.formattedPatchProgress(lang)
+                    Text(
+                        text = patchSummary.ifBlank {
+                            tr(lang, "در حال دانلود پچ کم‌حجم از گوگل‌پلی...", "Downloading Play delta patch...")
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = LapisBlue,
+                    )
+                    LinearProgressIndicator(
+                        progress = { state.downloadProgressFraction() },
+                        color = LapisBlue,
+                        trackColor = LapisBlue.copy(alpha = 0.18f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                    )
+                }
+                PlayInAppUpdateStatus.DOWNLOADED -> {
+                    Text(
+                        text = state.formattedPatchProgress(lang).ifBlank {
+                            tr(lang, "پچ نسخه جدید با موفقیت دانلود شد و آماده نصب است.", "Delta update downloaded and ready to install.")
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = ScoreTenGreen,
+                    )
+                    Button(
+                        onClick = onCompleteUpdate,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ScoreTenGreen),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .testTag("about_play_delta_install"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Verified,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = tr(lang, "نصب آپدیت آماده و راه‌اندازی مجدد", "Install Ready Patch & Restart"),
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                PlayInAppUpdateStatus.INSTALLING -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            color = LapisBlue,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = tr(lang, "در حال نصب پچ نسخه جدید...", "Installing delta update..."),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                PlayInAppUpdateStatus.UNAVAILABLE -> {
+                    Text(
+                        text = state.statusMessage ?: tr(
+                            lang,
+                            "تنظیمات AAB Split و R8 برای کاهش حجم آپدیت روی گوگل‌پلی فعال است. در نصب‌های غیراز گوگل‌پلی برای بروزرسانی مستقیم از لینک گوگل‌پلی استفاده کنید.",
+                            "AAB Split & R8 delta optimization is enabled. For non-Play sideloaded installs, open the Google Play page directly.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                PlayInAppUpdateStatus.FAILED -> {
+                    Text(
+                        text = state.statusMessage ?: tr(
+                            lang,
+                            "بررسی آپدیت گوگل‌پلی ناموفق بود.",
+                            "Google Play update check failed.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ScoreZeroRed,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onCheckUpdate,
+                    enabled = !state.isBusy,
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    border = BorderStroke(1.dp, statusAccent.copy(alpha = 0.6f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .testTag("about_play_delta_check"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        tint = statusAccent,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = tr(lang, "بررسی پچ گوگل‌پلی", "Check Play Patch"),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = statusAccent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                OutlinedButton(
+                    onClick = onOpenGooglePlay,
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    border = BorderStroke(1.dp, playGreen.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .testTag("about_play_delta_open"),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = null,
+                        tint = playGreen,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = tr(lang, "باز کردن گوگل‌پلی", "Open Google Play"),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = playGreen,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeveloperWebsiteLogoBadge(size: Dp = 44.dp) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(size)
+            .shadow(4.dp, CircleShape)
+            .clip(CircleShape)
+            .background(Color.White)
+            .border(1.4.dp, PersianTeal.copy(alpha = 0.45f), CircleShape)
+            .padding(4.dp),
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_logo_website),
+            contentDescription = tr("لوگوی وب‌سایت سازنده", "Developer Website Logo"),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
 @Composable
 private fun BazaarLogoBadge(size: Dp = 44.dp) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(size)
-            .shadow(4.dp, RoundedCornerShape(13.dp))
-            .clip(RoundedCornerShape(13.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFF39C758), Color(0xFF1A9E41)),
-                )
-            )
-            .border(1.4.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(13.dp)),
+            .shadow(4.dp, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF0A0D0C))
+            .border(1.4.dp, Color(0xFF4CD964).copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+            .padding(6.dp),
     ) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(9.dp)) {
-            val w = this.size.width
-            val h = this.size.height
-            drawRoundRect(
-                color = Color.White,
-                topLeft = Offset(w * 0.14f, h * 0.30f),
-                size = androidx.compose.ui.geometry.Size(w * 0.72f, h * 0.58f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.16f, w * 0.16f),
-                style = Stroke(width = w * 0.12f),
-            )
-            drawArc(
-                color = Color.White,
-                startAngle = 180f,
-                sweepAngle = 180f,
-                useCenter = false,
-                topLeft = Offset(w * 0.30f, h * 0.08f),
-                size = androidx.compose.ui.geometry.Size(w * 0.40f, h * 0.44f),
-                style = Stroke(width = w * 0.11f, cap = StrokeCap.Round),
-            )
-        }
+        Image(
+            painter = painterResource(id = R.drawable.ic_logo_bazaar),
+            contentDescription = tr("لوگوی کافه بازار", "Cafe Bazaar Logo"),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 
@@ -2529,38 +2789,14 @@ private fun TelegramLogoBadge(size: Dp = 44.dp) {
             .size(size)
             .shadow(4.dp, CircleShape)
             .clip(CircleShape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFF38B6EE), Color(0xFF1D8EC8)),
-                )
-            )
-            .border(1.5.dp, Color.White.copy(alpha = 0.5f), CircleShape),
+            .border(1.3.dp, Color.White.copy(alpha = 0.55f), CircleShape),
     ) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(9.dp)) {
-            val w = this.size.width
-            val h = this.size.height
-            // Main crisp white Telegram paper plane wing
-            val mainPlane = Path().apply {
-                moveTo(w * 0.96f, h * 0.14f)
-                lineTo(w * 0.04f, h * 0.49f)
-                lineTo(w * 0.34f, h * 0.61f)
-                lineTo(w * 0.80f, h * 0.28f)
-                lineTo(w * 0.43f, h * 0.66f)
-                lineTo(w * 0.77f, h * 0.90f)
-                close()
-            }
-            // Inner fold shadow
-            val foldShadow = Path().apply {
-                moveTo(w * 0.34f, h * 0.61f)
-                lineTo(w * 0.40f, h * 0.88f)
-                lineTo(w * 0.52f, h * 0.73f)
-                lineTo(w * 0.43f, h * 0.66f)
-                lineTo(w * 0.80f, h * 0.28f)
-                close()
-            }
-            drawPath(path = foldShadow, color = Color(0xFFC8E7F7))
-            drawPath(path = mainPlane, color = Color.White)
-        }
+        Image(
+            painter = painterResource(id = R.drawable.ic_logo_telegram),
+            contentDescription = tr("لوگوی تلگرام", "Telegram Logo"),
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 
@@ -2570,56 +2806,24 @@ private fun GooglePlayLogoBadge(size: Dp = 44.dp) {
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(size)
-            .shadow(4.dp, RoundedCornerShape(13.dp))
-            .clip(RoundedCornerShape(13.dp))
+            .shadow(4.dp, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(Color.White)
-            .border(1.4.dp, RoyalGold.copy(alpha = 0.45f), RoundedCornerShape(13.dp)),
+            .border(1.4.dp, RoyalGold.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .padding(5.dp),
     ) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(10.dp)) {
-            val w = this.size.width
-            val h = this.size.height
-            val center = Offset(w * 0.57f, h * 0.50f)
-
-            // Left blue/cyan triangle
-            val blueWing = Path().apply {
-                moveTo(w * 0.12f, h * 0.06f)
-                lineTo(center.x, center.y)
-                lineTo(w * 0.12f, h * 0.94f)
-                close()
-            }
-            // Top emerald green wing
-            val greenWing = Path().apply {
-                moveTo(w * 0.12f, h * 0.06f)
-                lineTo(w * 0.74f, h * 0.38f)
-                lineTo(center.x, center.y)
-                close()
-            }
-            // Bottom ruby red wing
-            val redWing = Path().apply {
-                moveTo(w * 0.12f, h * 0.94f)
-                lineTo(center.x, center.y)
-                lineTo(w * 0.74f, h * 0.62f)
-                close()
-            }
-            // Right golden tip
-            val yellowTip = Path().apply {
-                moveTo(w * 0.74f, h * 0.38f)
-                lineTo(w * 0.95f, h * 0.50f)
-                lineTo(w * 0.74f, h * 0.62f)
-                lineTo(center.x, center.y)
-                close()
-            }
-
-            drawPath(path = greenWing, color = Color(0xFF00D676))
-            drawPath(path = redWing, color = Color(0xFFFF3A44))
-            drawPath(path = blueWing, color = Color(0xFF00A8FF))
-            drawPath(path = yellowTip, color = Color(0xFFFFC107))
-        }
+        Image(
+            painter = painterResource(id = R.drawable.ic_logo_google_play),
+            contentDescription = tr("لوگوی گوگل پلی", "Google Play Logo"),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 
 @Composable
 private fun GitHubLogoBadge(size: Dp = 44.dp) {
+    // Sleek GitHub Invertocat circle mark
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -2628,43 +2832,40 @@ private fun GitHubLogoBadge(size: Dp = 44.dp) {
             .clip(CircleShape)
             .background(
                 Brush.linearGradient(
-                    colors = listOf(Color(0xFF32383F), Color(0xFF161B22)),
+                    colors = listOf(Color(0xFF2B3137), Color(0xFF161B22)),
                 )
             )
-            .border(1.4.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+            .border(1.4.dp, Color.White.copy(alpha = 0.28f), CircleShape),
     ) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(6.5.dp)) {
             val w = this.size.width
             val h = this.size.height
 
-            // Octocat silhouette (ears, head & shoulders)
             val octocat = Path().apply {
-                moveTo(w * 0.35f, h * 0.94f)
-                lineTo(w * 0.35f, h * 0.78f)
-                // Tail curve on left
-                cubicTo(w * 0.20f, h * 0.81f, w * 0.16f, h * 0.71f, w * 0.11f, h * 0.68f)
-                cubicTo(w * 0.18f, h * 0.68f, w * 0.23f, h * 0.75f, w * 0.35f, h * 0.73f)
-                // Left cheek & ear
-                cubicTo(w * 0.19f, h * 0.67f, w * 0.14f, h * 0.50f, w * 0.20f, h * 0.33f)
-                lineTo(w * 0.21f, h * 0.14f)
-                lineTo(w * 0.36f, h * 0.23f)
-                // Top crown
-                cubicTo(w * 0.45f, h * 0.20f, w * 0.55f, h * 0.20f, w * 0.64f, h * 0.23f)
-                // Right ear & cheek
-                lineTo(w * 0.79f, h * 0.14f)
-                lineTo(w * 0.80f, h * 0.33f)
-                cubicTo(w * 0.86f, h * 0.50f, w * 0.81f, h * 0.67f, w * 0.65f, h * 0.73f)
-                lineTo(w * 0.65f, h * 0.94f)
+                // Bottom-left shoulder
+                moveTo(w * 0.36f, h * 0.96f)
+                lineTo(w * 0.36f, h * 0.80f)
+                // Signature S-curve Octocat tail
+                cubicTo(w * 0.20f, h * 0.84f, w * 0.15f, h * 0.72f, w * 0.08f, h * 0.69f)
+                cubicTo(w * 0.14f, h * 0.66f, w * 0.20f, h * 0.71f, w * 0.23f, h * 0.74f)
+                cubicTo(w * 0.27f, h * 0.77f, w * 0.31f, h * 0.76f, w * 0.36f, h * 0.74f)
+                cubicTo(w * 0.36f, h * 0.70f, w * 0.38f, h * 0.68f, w * 0.39f, h * 0.66f)
+                // Left cheek silhouette up to left ear
+                cubicTo(w * 0.21f, h * 0.64f, w * 0.14f, h * 0.49f, w * 0.20f, h * 0.32f)
+                cubicTo(w * 0.18f, h * 0.26f, w * 0.19f, h * 0.18f, w * 0.22f, h * 0.13f)
+                cubicTo(w * 0.28f, h * 0.14f, w * 0.35f, h * 0.19f, w * 0.38f, h * 0.22f)
+                // Forehead arch between cat ears
+                cubicTo(w * 0.46f, h * 0.20f, w * 0.54f, h * 0.20f, w * 0.62f, h * 0.22f)
+                // Right ear & right cheek
+                cubicTo(w * 0.65f, h * 0.19f, w * 0.72f, h * 0.14f, w * 0.78f, h * 0.13f)
+                cubicTo(w * 0.81f, h * 0.18f, w * 0.82f, h * 0.26f, w * 0.80f, h * 0.32f)
+                cubicTo(w * 0.86f, h * 0.49f, w * 0.79f, h * 0.64f, w * 0.61f, h * 0.66f)
+                // Right shoulder down to bottom rim
+                cubicTo(w * 0.64f, h * 0.69f, w * 0.64f, h * 0.73f, w * 0.64f, h * 0.80f)
+                lineTo(w * 0.64f, h * 0.96f)
                 close()
             }
             drawPath(path = octocat, color = Color.White)
-            // Subtle inner dark outline accent on neck for extra sharpness
-            drawCircle(
-                color = Color.White.copy(alpha = 0.22f),
-                radius = w * 0.52f,
-                center = Offset(w * 0.5f, h * 0.5f),
-                style = Stroke(width = 1.2f, cap = StrokeCap.Round, join = StrokeJoin.Round),
-            )
         }
     }
 }
@@ -2816,14 +3017,24 @@ private fun CreatorPromoShowcaseTile(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Campaign,
-                    contentDescription = null,
-                    tint = PersianTeal,
-                    modifier = Modifier.size(18.dp),
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = Color.White,
+                    shadowElevation = 2.dp,
+                    border = BorderStroke(1.dp, PersianTeal.copy(alpha = 0.45f)),
+                    modifier = Modifier.size(26.dp),
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_logo_ads),
+                        contentDescription = tr("لوگوی تبلیغات", "Ads Logo"),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(4.dp),
+                    )
+                }
                 Text(
                     text = tr("تبلیغ حمایتی", "Creator Promo"),
                     style = MaterialTheme.typography.labelLarge,
@@ -2835,7 +3046,7 @@ private fun CreatorPromoShowcaseTile(
             }
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = tr("بدون SDK • +۱۵ سکه", "Safe • +15 Coins"),
+                text = tr("روزانه تا +۱۰۰ سکه", "Up to +100/day"),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

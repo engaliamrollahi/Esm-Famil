@@ -138,22 +138,15 @@ fun AppShareSettingsCard(
         }
     }
 
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(
-            width = if (shareExpanded) 1.4.dp else 1.dp,
-            color = if (shareExpanded) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (shareExpanded) 3.dp else 1.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("settings_share_card"),
+    Game3DSurfaceCard(
+        containerColor = MaterialTheme.colorScheme.surface,
+        borderColor = if (shareExpanded) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+        lipColor = if (shareExpanded) MaterialTheme.colorScheme.primary.copy(alpha = 0.38f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+        cornerRadius = 20.dp,
+        lipHeight = if (shareExpanded) 4.dp else 3.dp,
+        contentPadding = 14.dp,
+        modifier = Modifier.testTag("settings_share_card"),
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
             Surface(
                 onClick = { shareExpanded = !shareExpanded },
                 shape = MaterialTheme.shapes.medium,
@@ -539,7 +532,6 @@ fun AppShareSettingsCard(
                     }
                 }
             }
-        }
     }
 }
 

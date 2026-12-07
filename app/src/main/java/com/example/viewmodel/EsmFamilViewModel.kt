@@ -5,6 +5,8 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.IntentSenderRequest
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
@@ -31,6 +33,8 @@ import com.example.data.VariantTextHelper
 import com.example.data.WordBank
 import com.example.games.PlayGamesManager
 import com.example.games.PlayGamesState
+import com.example.games.PlayInAppUpdateManager
+import com.example.games.PlayInAppUpdateState
 import com.example.model.AchievementDefinition
 import com.example.model.AchievementProgress
 import com.example.model.AchievementTrackerState
@@ -56,6 +60,7 @@ import com.example.model.CachedCategoryDescriptor
 import com.example.model.Category
 import com.example.model.ChangelogBatch
 import com.example.model.DailyChallengeSubmission
+import com.example.model.DailyPromoTier
 import com.example.model.DailyChallengeUiState
 import com.example.model.DailyLeaderboardEntry
 import com.example.model.DiscoveredPeer
@@ -153,6 +158,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     private val repository = SettingsRepository(application)
     val soundManager = SoundManager(application)
     private val playGamesManager = PlayGamesManager()
+    private val playInAppUpdateManager = PlayInAppUpdateManager(application)
     private val authHelper: FirebaseAuthHelper by lazy { FirebaseAuthHelper(getApplication()) }
     private val onlineRepository: OnlineRoomRepository by lazy { OnlineRoomRepository(getApplication()) }
     private val dailyRepository: DailyChallengeRepository by lazy { DailyChallengeRepository(getApplication()) }
@@ -170,6 +176,9 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
             SharingStarted.Eagerly,
             EconomyAndEnergyEngine.normalizeEnergyForDate(EnergyState()),
         )
+
+    val dailyPromoClaimedIds: StateFlow<Set<String>> = repository.dailyPromoClaimedIdsFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     val analytics: StateFlow<PlayerAnalyticsState> = repository.analyticsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, PlayerAnalyticsState())
@@ -195,6 +204,8 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     )
 
     val playGamesState: StateFlow<PlayGamesState> = playGamesManager.state
+
+    val playInAppUpdateState: StateFlow<PlayInAppUpdateState> = playInAppUpdateManager.state
 
     private val localSyncManager = LocalSyncManager(
         context = application,
@@ -1966,6 +1977,13 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setEnable3dSurfaces(enabled: Boolean) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(enable3dSurfaces = enabled) }
+        }
+    }
+
     fun setCornerStyle(style: AppCornerStyle) {
         soundManager.playTap()
         viewModelScope.launch {
@@ -2079,7 +2097,12 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     fun setReduceAnimations(enabled: Boolean) {
         soundManager.playTap()
         viewModelScope.launch {
-            repository.updateSettings { it.copy(reduceAnimations = enabled) }
+            repository.updateSettings {
+                it.copy(
+                    reduceAnimations = enabled,
+                    animationLevel = if (enabled) AnimationLevel.OFF else AnimationLevel.FULL,
+                )
+            }
         }
     }
 
@@ -2677,6 +2700,30 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 "دمت گرم رفیق! بخاطر حمایتت +$reward سکه طلایی رفت تو جیبت (کل سکه: $newBalance) 🪙💛",
                 "Thanks for supporting the app! +$reward bonus coins added (Balance: $newBalance).",
             )
+        }
+    }
+
+    fun claimDailyPromoTier(tier: DailyPromoTier) {
+        val lang = settings.value.language
+        viewModelScope.launch {
+            val (granted, newBalance) = repository.claimDailyPromoTier(tier)
+            if (granted) {
+                soundManager.playVictoryChime()
+                _syncNotice.value = trTone(
+                    lang,
+                    "پکیج ${tier.titleFa} دریافت شد! +${tier.coinReward} سکه به حساب اضافه شد (موجودی: $newBalance سکه).",
+                    "ایول! ${tier.titleFa} رو زدی تو رگ و +${tier.coinReward} سکه طلایی گرفتی (کل سکه: $newBalance) 🪙✨",
+                    "${tier.titleEn} claimed! +${tier.coinReward} bonus coins added (Balance: $newBalance).",
+                )
+            } else {
+                soundManager.playTap()
+                _syncNotice.value = trTone(
+                    lang,
+                    "پاداش امروز این پکیج قبلاً دریافت شده است (بازنشانی ساعت ۰۰:۰۰ بامداد).",
+                    "این پکیج رو امروز گرفتی رفیق! فردا ساعت ۱۲ شب دوباره باز میشه 🕛",
+                    "Today's reward for ${tier.titleEn} was already claimed. Resets at midnight.",
+                )
+            }
         }
     }
 
@@ -4712,6 +4759,42 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         return null
     }
 
+    fun checkPlayInAppUpdate(silent: Boolean = false) {
+        if (!silent) {
+            soundManager.playTap()
+        }
+        playInAppUpdateManager.checkForUpdate(
+            language = settings.value.language,
+            silent = silent,
+        )
+    }
+
+    fun startPlayDeltaUpdate(
+        launcher: ActivityResultLauncher<IntentSenderRequest>,
+        preferImmediate: Boolean = false,
+        onFallbackOpenPlayStore: () -> Unit = {},
+    ) {
+        soundManager.playTap()
+        playInAppUpdateManager.startDeltaUpdate(
+            launcher = launcher,
+            language = settings.value.language,
+            preferImmediate = preferImmediate,
+            onFallbackOpenPlayStore = onFallbackOpenPlayStore,
+        )
+    }
+
+    fun onPlayUpdateFlowResult(resultCode: Int) {
+        playInAppUpdateManager.handleActivityResult(
+            resultCode = resultCode,
+            language = settings.value.language,
+        )
+    }
+
+    fun completePlayDownloadedUpdate() {
+        soundManager.playTap()
+        playInAppUpdateManager.completeUpdate(settings.value.language)
+    }
+
     override fun onCleared() {
         super.onCleared()
         timerJob?.cancel()
@@ -4733,6 +4816,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         onlineObserverJob?.cancel()
         localSyncManager.release()
         playGamesManager.close()
+        playInAppUpdateManager.close()
         soundManager.release()
     }
 }

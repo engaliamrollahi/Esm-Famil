@@ -782,6 +782,7 @@ data class GameSettings(
     val graphicsQuality: GraphicsQuality = GraphicsQuality.HIGH,
     val appSpeedPreset: AppSpeedPreset = AppSpeedPreset.NORMAL,
     val batterySaverEnabled: Boolean = false,
+    val enable3dSurfaces: Boolean = true,
     val confirmBeforeStop: Boolean = false,
     val aiEnabled: Boolean = true,
     val aiProvider: AiProvider = AiProvider.GEMINI,

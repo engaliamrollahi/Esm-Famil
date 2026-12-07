@@ -46,6 +46,7 @@ val LocalAnimationLevel = staticCompositionLocalOf { AnimationLevel.FULL }
 val LocalGraphicsQuality = staticCompositionLocalOf { GraphicsQuality.HIGH }
 val LocalAppSpeedPreset = staticCompositionLocalOf { AppSpeedPreset.NORMAL }
 val LocalBatterySaverEnabled = staticCompositionLocalOf { false }
+val LocalEnable3dSurfaces = staticCompositionLocalOf { true }
 
 private val DarkColorScheme = darkColorScheme(
     primary = SoftTealDark,
@@ -497,6 +498,7 @@ fun EsmFamilTheme(
     graphicsQuality: GraphicsQuality = GraphicsQuality.HIGH,
     appSpeedPreset: AppSpeedPreset = AppSpeedPreset.NORMAL,
     batterySaverEnabled: Boolean = false,
+    enable3dSurfaces: Boolean = true,
     hapticsEnabled: Boolean = true,
     aiAutoReadAloud: Boolean = false,
     aiProvider: AiProvider = AiProvider.GEMINI,
@@ -543,6 +545,7 @@ fun EsmFamilTheme(
         LocalGraphicsQuality provides graphicsQuality,
         LocalAppSpeedPreset provides appSpeedPreset,
         LocalBatterySaverEnabled provides batterySaverEnabled,
+        LocalEnable3dSurfaces provides enable3dSurfaces,
         LocalHapticsEnabled provides hapticsEnabled,
         LocalAiAutoReadAloud provides aiAutoReadAloud,
         LocalAiProvider provides aiProvider,

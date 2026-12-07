@@ -264,9 +264,9 @@ class ReportCardProAndReleaseTest {
     @Test
     fun `release history catalog provides localized Jalali and Gregorian dates plus next version forecast`() {
         val entries = ReleaseHistoryCatalog.entries
-        assertEquals(58, entries.size)
+        assertEquals(62, entries.size)
         assertEquals(1, entries.first().version)
-        assertEquals(58, entries.last().version)
+        assertEquals(62, entries.last().version)
         assertEquals("2026-11-22", entries.first().releaseGregorianDate)
         assertEquals("۱۴۰۵/۰۹/۰۱", entries.first().localizedDate(AppLanguage.PERSIAN))
 
@@ -276,7 +276,7 @@ class ReportCardProAndReleaseTest {
         assertEquals("۱۴۰۵/۰۹/۱۶", latest.localizedDate(AppLanguage.PERSIAN_SLANG))
 
         val cadence = ReleaseHistoryCatalog.computeCadenceStats()
-        assertEquals(58, cadence.latestVersion)
+        assertEquals(62, cadence.latestVersion)
         assertEquals(16, cadence.activeDaysCount)
         assertTrue(cadence.avgUpdatesPerDay >= 2f)
         assertTrue(cadence.avgHoursBetweenUpdates in 4f..12f)
@@ -285,12 +285,12 @@ class ReportCardProAndReleaseTest {
         assertTrue(cadence.estimatedNextDateEn > latest.releaseGregorianDate)
 
         val batchesAsc = ReleaseHistoryCatalog.groupedBatches(batchSize = 10, newestFirst = false)
-        assertEquals(6, batchesAsc.size)
+        assertEquals(7, batchesAsc.size)
         assertEquals(1, batchesAsc.first().startVersion)
         assertEquals(10, batchesAsc.first().endVersion)
         assertEquals(10, batchesAsc.first().entries.size)
-        assertEquals(51, batchesAsc.last().startVersion)
-        assertEquals(58, batchesAsc.last().endVersion)
+        assertEquals(61, batchesAsc.last().startVersion)
+        assertEquals(62, batchesAsc.last().endVersion)
         assertTrue(batchesAsc.all { it.briefSummaryFa.isNotBlank() && it.briefSummaryEn.isNotBlank() })
     }
 }

@@ -1,21 +1,27 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# R8 / ProGuard optimization rules for Esm Famil Notebook
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Preserve generic signatures, annotations & metadata required by Kotlin/Coroutines/Firestore
+-keepattributes Signature,InnerClasses,EnclosingMethod,*Annotation*
+-keepclassmembers class * {
+    @androidx.annotation.Keep *;
+}
+-keep @androidx.annotation.Keep class * { *; }
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Keep BuildConfig & resource identifiers
+-keep class com.example.BuildConfig { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Preserve data/model classes used with Firestore reflection / state serialization
+-keep class com.example.model.** { *; }
+-keep class com.example.online.** { *; }
+-keep class com.example.network.** { *; }
+
+# Google Play In-App Updates, Play Games v2 & Credential Manager
+-keep class com.google.android.play.core.** { *; }
+-dontwarn com.google.android.play.core.**
+-keep class com.google.android.gms.games.** { *; }
+
+# Firebase AI Logic, Firestore, Auth & App Check
+-keep class com.google.firebase.** { *; }
+-dontwarn com.google.firebase.**
+-dontwarn okio.**
+-dontwarn java.lang.invoke.**

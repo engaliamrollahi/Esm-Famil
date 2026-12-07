@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -103,11 +104,20 @@ import com.example.ui.localization.localizedTitle
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
 import com.example.ui.localization.trTone
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.ui.graphics.drawscope.rotate
+import com.example.model.AnimationLevel
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.EmeraldPlayLip
 import com.example.ui.theme.EmeraldPlayTop
 import com.example.ui.theme.LapisBlue
 import com.example.ui.theme.LapisBlueLip
+import com.example.ui.theme.LocalAnimationLevel
+import com.example.ui.theme.LocalBatterySaverEnabled
+import com.example.ui.theme.LocalEnable3dSurfaces
 import com.example.ui.theme.PersianTeal
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.RoyalGoldLip
@@ -149,6 +159,9 @@ fun RoundResultScreen(
     }
 
     val lang = currentAppLanguage()
+    val animLevel = LocalAnimationLevel.current
+    val batterySaver = LocalBatterySaverEnabled.current
+    val animationsOff = animLevel == AnimationLevel.OFF || batterySaver
     val isLastRound = roundResult.roundNumber >= totalRounds || matchSummary != null
     val displayPlayer = localizedPlayerName(playerName, lang)
     val displayOpponent = localizedOpponentName(roundResult.opponentName, lang)
@@ -157,6 +170,18 @@ fun RoundResultScreen(
         roundResult.evaluations.size == Category.entries.size &&
             roundResult.evaluations.all { it.playerAnswer.isNotBlank() }
     }
+    val didPlayerWinMatch = remember(matchSummary, roundResult.localPlayerId) {
+        if (matchSummary == null) {
+            false
+        } else if (matchSummary.standings.size > 1) {
+            val sorted = matchSummary.standings.sortedByDescending { it.totalScore }
+            val topScore = sorted.firstOrNull()?.totalScore ?: 0
+            val tops = sorted.filter { it.totalScore == topScore }
+            topScore > 0 && tops.size == 1 && tops.first().id == roundResult.localPlayerId
+        } else {
+            matchSummary.playerTotalScore > matchSummary.botTotalScore
+        }
+    }
     var resultConfettiTriggerKey by remember(
         roundResult.roundNumber,
         roundResult.targetLetter,
@@ -164,8 +189,14 @@ fun RoundResultScreen(
     ) {
         mutableIntStateOf(0)
     }
-    LaunchedEffect(allTwentyAnswered, roundResult.roundNumber, roundResult.targetLetter) {
-        if (allTwentyAnswered) {
+    LaunchedEffect(
+        allTwentyAnswered,
+        didPlayerWinMatch,
+        roundResult.roundNumber,
+        roundResult.targetLetter,
+        animationsOff,
+    ) {
+        if (!animationsOff && (allTwentyAnswered || didPlayerWinMatch)) {
             resultConfettiTriggerKey += 1
         }
     }
@@ -596,17 +627,24 @@ fun RoundResultScreen(
                         items = roundResult.evaluations,
                         key = { it.category.id },
                     ) { eval ->
-                        Card(
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                            modifier = Modifier.fillMaxWidth(),
+                        val evalAccentBorder = when {
+                            eval.playerScore >= 10 -> ScoreTenGreen.copy(alpha = 0.55f)
+                            eval.playerScore > 0 -> RoyalGold.copy(alpha = 0.6f)
+                            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)
+                        }
+                        val evalAccentLip = when {
+                            eval.playerScore >= 10 -> EmeraldPlayLip.copy(alpha = 0.45f)
+                            eval.playerScore > 0 -> RoyalGoldLip.copy(alpha = 0.45f)
+                            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.34f)
+                        }
+                        Game3DSurfaceCard(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            borderColor = evalAccentBorder,
+                            lipColor = evalAccentLip,
+                            cornerRadius = 18.dp,
+                            lipHeight = 3.dp,
+                            contentPadding = 14.dp,
                         ) {
-                            Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -918,7 +956,6 @@ fun RoundResultScreen(
                                     GeminiVerdictCategoryBadge(verdict = aiVerdict)
                                 }
                             }
-                        }
                     }
                     item { Spacer(modifier = Modifier.height(12.dp)) }
                 }
@@ -1141,6 +1178,11 @@ private fun AnimatedMatchSummaryCard(
     lang: com.example.model.AppLanguage,
 ) {
     val persona = currentPersonaProfile()
+    val animLevel = LocalAnimationLevel.current
+    val batterySaver = LocalBatterySaverEnabled.current
+    val use3d = LocalEnable3dSurfaces.current
+    val animationsOff = animLevel == AnimationLevel.OFF || batterySaver
+
     val sortedStandings = remember(matchSummary.standings) {
         matchSummary.standings.sortedByDescending { it.totalScore }
     }
@@ -1163,29 +1205,33 @@ private fun AnimatedMatchSummaryCard(
 
     val animatedPlayerTotal by animateIntAsState(
         targetValue = matchSummary.playerTotalScore,
-        animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = if (animationsOff) 0 else 850, easing = FastOutSlowInEasing),
         label = "match_player_total",
     )
     val animatedBotTotal by animateIntAsState(
         targetValue = matchSummary.botTotalScore,
-        animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = if (animationsOff) 0 else 850, easing = FastOutSlowInEasing),
         label = "match_bot_total",
     )
 
-    val badgePop = remember { Animatable(0.35f) }
+    val badgePop = remember(animationsOff) { Animatable(if (animationsOff) 1f else 0.35f) }
     val shakeOffset = remember { Animatable(0f) }
-    LaunchedEffect(playerWon, isTie) {
-        badgePop.snapTo(0.35f)
-        badgePop.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMediumLow,
-            ),
-        )
+    LaunchedEffect(playerWon, isTie, animationsOff) {
+        if (animationsOff) {
+            badgePop.snapTo(1f)
+        } else {
+            badgePop.snapTo(0.35f)
+            badgePop.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            )
+        }
     }
-    LaunchedEffect(playerWon, isTie) {
-        if (!playerWon && !isTie) {
+    LaunchedEffect(playerWon, isTie, animationsOff) {
+        if (!animationsOff && !playerWon && !isTie) {
             val deltas = listOf(-14f, 12f, -9f, 7f, -4f, 0f)
             deltas.forEach { target ->
                 shakeOffset.animateTo(target, animationSpec = tween(durationMillis = 55))
@@ -1197,8 +1243,8 @@ private fun AnimatedMatchSummaryCard(
 
     val particlePhase = remember { Animatable(0f) }
     val iconFloat = remember { Animatable(0f) }
-    LaunchedEffect(playerWon, isTie) {
-        if (playerWon || !isTie) {
+    LaunchedEffect(playerWon, isTie, animationsOff) {
+        if (!animationsOff && (playerWon || !isTie)) {
             particlePhase.snapTo(0f)
             particlePhase.animateTo(
                 targetValue = 1.6f,
@@ -1208,38 +1254,97 @@ private fun AnimatedMatchSummaryCard(
             particlePhase.snapTo(0f)
         }
     }
-    LaunchedEffect(playerWon, isTie) {
-        val bobTargets = listOf(-6f, 4f, -4f, 0f)
-        bobTargets.forEach { target ->
-            iconFloat.animateTo(target, animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing))
+    LaunchedEffect(playerWon, isTie, animationsOff) {
+        if (animationsOff) {
+            iconFloat.snapTo(0f)
+        } else {
+            val bobTargets = listOf(-6f, 4f, -4f, 0f)
+            bobTargets.forEach { target ->
+                iconFloat.animateTo(target, animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing))
+            }
         }
     }
 
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = when {
-                playerWon -> RoyalNavy
-                isTie -> MaterialTheme.colorScheme.secondaryContainer
-                else -> MaterialTheme.colorScheme.surfaceVariant
-            }
-        ),
-        border = BorderStroke(
-            width = 2.dp,
-            color = when {
-                playerWon -> RoyalGold
-                isTie -> PersianTeal.copy(alpha = 0.55f)
-                else -> TerracottaRose.copy(alpha = 0.55f)
-            },
-        ),
+    val sunRotationState = if (playerWon && !animationsOff) {
+        val rayTransition = rememberInfiniteTransition(label = "victory_sunburst")
+        rayTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 12000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "victory_sun_deg",
+        )
+    } else {
+        null
+    }
+
+    val summaryLipHeight = if (use3d) 6.dp else 0.dp
+    val summaryLipColor = when {
+        playerWon -> RoyalGoldLip
+        isTie -> PersianTeal.copy(alpha = 0.65f)
+        else -> TerracottaRose.copy(alpha = 0.65f)
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer { translationX = shakeOffset.value }
+            .padding(bottom = summaryLipHeight)
             .testTag("match_summary_card"),
     ) {
+        if (use3d) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .offset(y = summaryLipHeight)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(summaryLipColor),
+            )
+        }
+        Card(
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = when {
+                    playerWon -> RoyalNavy
+                    isTie -> MaterialTheme.colorScheme.secondaryContainer
+                    else -> MaterialTheme.colorScheme.surfaceVariant
+                }
+            ),
+            border = BorderStroke(
+                width = 2.dp,
+                color = when {
+                    playerWon -> RoyalGold
+                    isTie -> PersianTeal.copy(alpha = 0.55f)
+                    else -> TerracottaRose.copy(alpha = 0.55f)
+                },
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = if (use3d) 6.dp else 2.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            // Animated Celebration Confetti / Defeat Particle Canvas
+            // Animated Celebration Confetti / Sunburst / Defeat Particle Canvas
             Canvas(modifier = Modifier.matchParentSize()) {
+                val sunDeg = sunRotationState?.value
+                if (playerWon && sunDeg != null) {
+                    rotate(degrees = sunDeg, pivot = Offset(size.width * 0.5f, 54.dp.toPx())) {
+                        val rayCenter = Offset(size.width * 0.5f, 54.dp.toPx())
+                        for (r in 0 until 12) {
+                            val angleRad = (r * 30.0) * Math.PI / 180.0
+                            val end = Offset(
+                                x = rayCenter.x + (cos(angleRad) * size.maxDimension * 0.45f).toFloat(),
+                                y = rayCenter.y + (sin(angleRad) * size.maxDimension * 0.45f).toFloat(),
+                            )
+                            drawLine(
+                                color = RoyalGoldTop.copy(alpha = 0.14f),
+                                start = rayCenter,
+                                end = end,
+                                strokeWidth = 10.dp.toPx(),
+                            )
+                        }
+                    }
+                }
                 val phase = particlePhase.value
                 if (playerWon && phase in 0.001f..1.599f) {
                     val colors = listOf(RoyalGold, EmeraldPlayTop, TerracottaRose, Color.White)
@@ -1593,6 +1698,7 @@ private fun AnimatedMatchSummaryCard(
                     }
                 }
             }
+        }
         }
     }
 }

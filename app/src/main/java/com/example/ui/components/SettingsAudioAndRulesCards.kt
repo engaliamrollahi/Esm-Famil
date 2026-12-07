@@ -25,14 +25,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Animation
-import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -67,13 +64,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.model.AnimationLevel
 import com.example.model.AppLanguage
-import com.example.model.AppSpeedPreset
 import com.example.model.BotDifficulty
 import com.example.model.EconomyAndEnergyEngine
 import com.example.model.GameSettings
-import com.example.model.GraphicsQuality
 import com.example.model.LetterPickMode
 import com.example.model.MusicGenre
 import com.example.model.MusicTrack
@@ -372,26 +366,21 @@ fun LanguageAndBehaviorCard(
     onSetLanguage: (AppLanguage) -> Unit,
     onSetKeepScreenOn: (Boolean) -> Unit,
     onSetConfirmBeforeStop: (Boolean) -> Unit,
-    onSetReduceAnimations: (Boolean) -> Unit,
-    onSetAppSpeedPreset: (AppSpeedPreset) -> Unit = {},
-    onSetAnimationLevel: (AnimationLevel) -> Unit = {},
-    onSetGraphicsQuality: (GraphicsQuality) -> Unit = {},
-    onSetBatterySaverEnabled: (Boolean) -> Unit = {},
 ) {
-    val speedLabel = when (settings.appSpeedPreset) {
-        AppSpeedPreset.NORMAL -> tr(language, "عادی", "Normal")
-        AppSpeedPreset.FAST -> tr(language, "سریع", "Fast")
-        AppSpeedPreset.TURBO -> tr(language, "توربو ⚡", "Turbo ⚡")
-    }
-    val summary = "${settings.language.nativeTitle} • $speedLabel" +
-        if (settings.batterySaverEnabled) {
-            " • " + tr(language, "ذخیره باتری", "Battery Saver")
-        } else {
-            ""
+    val summary = buildString {
+        append(settings.language.nativeTitle)
+        if (settings.keepScreenOn) {
+            append(" • ")
+            append(tr(language, "صفحه بیدار", "Screen Awake"))
         }
+        if (settings.confirmBeforeStop) {
+            append(" • ")
+            append(tr(language, "تایید استاپ", "Confirm Stop"))
+        }
+    }
 
     SettingsAccordionCard(
-        title = trTone(language, "زبان و رفتار هوشمند برنامه", "زبون و اخلاقِ برنامه 😂", "Language & Smart Behavior"),
+        title = trTone(language, "زبان و رفتار مسابقه", "زبون و اخلاقِ مسابقه 😂", "Language & Match Behavior"),
         summary = summary,
         icon = Icons.Rounded.Translate,
         accentColor = EmeraldPlay,
@@ -437,114 +426,6 @@ fun LanguageAndBehaviorCard(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(Icons.Rounded.Speed, contentDescription = null, tint = EmeraldPlay, modifier = Modifier.size(18.dp))
-                Text(
-                    text = tr(language, "سرعت اجرا و پاسخ‌دهی برنامه:", "App Speed & Responsiveness:"),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                AppSpeedPreset.entries.forEach { preset ->
-                    FilterChip(
-                        selected = settings.appSpeedPreset == preset,
-                        onClick = { onSetAppSpeedPreset(preset) },
-                        label = {
-                            Text(
-                                text = tr(language, preset.titleFa, preset.titleEn),
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        },
-                        modifier = Modifier.testTag("settings_speed_${preset.name.lowercase()}"),
-                    )
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(Icons.Rounded.Animation, contentDescription = null, tint = LapisBlue, modifier = Modifier.size(18.dp))
-                Text(
-                    text = tr(language, "سطح انیمیشن‌ها و افکت حرکتی:", "Animation Level:"),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                AnimationLevel.entries.forEach { level ->
-                    FilterChip(
-                        selected = settings.animationLevel == level,
-                        onClick = { onSetAnimationLevel(level) },
-                        label = {
-                            Text(
-                                text = tr(language, level.titleFa, level.titleEn),
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        },
-                        modifier = Modifier.testTag("settings_anim_${level.name.lowercase()}"),
-                    )
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(Icons.Rounded.HighQuality, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
-                Text(
-                    text = tr(language, "کیفیت گرافیک و سایه‌ها:", "Graphics Quality & Shadows:"),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                GraphicsQuality.entries.forEach { quality ->
-                    FilterChip(
-                        selected = settings.graphicsQuality == quality,
-                        onClick = { onSetGraphicsQuality(quality) },
-                        label = {
-                            Text(
-                                text = tr(language, quality.titleFa, quality.titleEn),
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        },
-                        modifier = Modifier.testTag("settings_gfx_${quality.name.lowercase()}"),
-                    )
-                }
-            }
-        }
-
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-
-        SettingsSwitchRow(
-            icon = Icons.Rounded.BatterySaver,
-            title = trTone(language, "حالت ذخیره انرژی باتری", "ذخیره شارژ باتری 🔋", "Smart Battery Saver"),
-            subtitle = trTone(
-                language,
-                "کاهش انیمیشن، غیرفعال‌سازی کاغذرنگی سنگین و افت کیفیت سایه برای دوام بیشتر باتری",
-                "انیمیشن سبک، بی‌خیال کاغذرنگی و شارژ بیشتر برای راندهای طولانی!",
-                "Reduces motion, blurs, and shadows to save battery",
-            ),
-            checked = settings.batterySaverEnabled,
-            onCheckedChange = onSetBatterySaverEnabled,
-            switchTestTag = "settings_battery_saver_switch",
-        )
-
         SettingsSwitchRow(
             icon = Icons.Rounded.BrightnessHigh,
             title = trTone(language, "روشن ماندن صفحه هنگام بازی", "بیدار نگه داشتن صفحه وسط بازی", "Keep Screen Awake During Match"),
@@ -571,20 +452,6 @@ fun LanguageAndBehaviorCard(
             checked = settings.confirmBeforeStop,
             onCheckedChange = onSetConfirmBeforeStop,
             switchTestTag = "settings_confirm_stop_switch",
-        )
-
-        SettingsSwitchRow(
-            icon = Icons.Rounded.Animation,
-            title = trTone(language, "کاهش انیمیشن‌ها (حالت آرام)", "حالت ذن و بی‌سروصدا", "Reduce Motion & Confetti"),
-            subtitle = trTone(
-                language,
-                "مناسب برای تمرکز بیشتر و صرفه‌جویی در باتری",
-                "رقص و کاغذرنگی کمتر، تمرکز و باتری بیشتر!",
-                "Minimal motion effects and battery-friendly UI",
-            ),
-            checked = settings.reduceAnimations,
-            onCheckedChange = onSetReduceAnimations,
-            switchTestTag = "settings_reduce_animations_switch",
         )
     }
 }
@@ -979,7 +846,7 @@ fun GameplayRulesCard(
 }
 
 @Composable
-private fun SettingsSwitchRow(
+internal fun SettingsSwitchRow(
     icon: ImageVector,
     title: String,
     subtitle: String,

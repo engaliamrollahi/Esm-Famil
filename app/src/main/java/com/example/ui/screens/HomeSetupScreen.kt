@@ -11,6 +11,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -70,6 +73,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.data.DailyChallengeEngine
+import com.example.model.AnimationLevel
 import com.example.model.AppStats
 import com.example.model.DailyChallengeUiState
 import com.example.model.DiscoveredPeer
@@ -110,6 +114,9 @@ import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.EmeraldPlayLip
 import com.example.ui.theme.EmeraldPlayTop
 import com.example.ui.theme.LapisBlue
+import com.example.ui.theme.LocalAnimationLevel
+import com.example.ui.theme.LocalBatterySaverEnabled
+import com.example.ui.theme.LocalEnable3dSurfaces
 import com.example.ui.theme.PersianTeal
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.RoyalGoldLip
@@ -156,12 +163,15 @@ fun HomeSetupScreen(
     onSyncOfflineProgress: () -> Unit = {},
     energyState: EnergyState = EnergyState(),
     onOpenTiredDialog: () -> Unit = {},
+    onOpenCoinShop: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
     val lang = currentAppLanguage()
     val persona = currentPersonaProfile()
     val context = LocalContext.current
+    val use3d = LocalEnable3dSurfaces.current
+    val animationsOff = LocalAnimationLevel.current == AnimationLevel.OFF || LocalBatterySaverEnabled.current
 
     val rulesChipInteraction = remember { MutableInteractionSource() }
 
@@ -193,6 +203,7 @@ fun HomeSetupScreen(
             RoyalHudTopBar(
                 onOpenAchievements = onOpenAchievements,
                 coins = stats.coins,
+                onOpenCoinShop = onOpenCoinShop,
                 energyRemaining = energyState.clampedEnergy,
                 energyMax = energyState.maxEnergy,
                 energyState = energyState,
@@ -224,8 +235,8 @@ fun HomeSetupScreen(
                             label = "mode_scale_${mode.name}",
                         )
                         val lipHeight by animateDpAsState(
-                            targetValue = if (selected) 4.dp else 2.dp,
-                            animationSpec = tween(180),
+                            targetValue = if (!use3d) 0.dp else if (selected) 4.dp else 2.dp,
+                            animationSpec = tween(if (animationsOff) 0 else 180),
                             label = "mode_lip_${mode.name}",
                         )
                         val modeAccent = when (mode) {
@@ -239,7 +250,7 @@ fun HomeSetupScreen(
                             } else {
                                 MaterialTheme.colorScheme.surface
                             },
-                            animationSpec = tween(200),
+                            animationSpec = tween(if (animationsOff) 0 else 200),
                             label = "mode_bg_${mode.name}",
                         )
                         val borderColor by animateColorAsState(
@@ -248,7 +259,7 @@ fun HomeSetupScreen(
                             } else {
                                 MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)
                             },
-                            animationSpec = tween(200),
+                            animationSpec = tween(if (animationsOff) 0 else 200),
                             label = "mode_border_${mode.name}",
                         )
                         val icon = when (mode) {
@@ -261,18 +272,20 @@ fun HomeSetupScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .graphicsLayer {
-                                    scaleX = selectedScale
-                                    scaleY = selectedScale
+                                    scaleX = if (animationsOff) 1f else selectedScale
+                                    scaleY = if (animationsOff) 1f else selectedScale
                                 }
                                 .padding(bottom = lipHeight),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .offset(y = lipHeight)
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(if (selected) modeAccent.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                            )
+                            if (use3d && lipHeight > 0.dp) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .offset(y = lipHeight)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(if (selected) modeAccent.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                                )
+                            }
                             Surface(
                                 onClick = { onSelectGameMode(mode) },
                                 interactionSource = modeInteraction,
@@ -332,7 +345,16 @@ fun HomeSetupScreen(
             AnimatedContent(
                 targetState = selectedGameMode,
                 transitionSpec = {
-                    fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(160))
+                    if (animationsOff) {
+                        fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
+                    } else {
+                        val dir = if (targetState.ordinal < initialState.ordinal) -1 else 1
+                        (slideInHorizontally(tween(240)) { (it * 0.14f * dir).toInt() } +
+                            fadeIn(tween(220)) +
+                            scaleIn(initialScale = 0.96f, animationSpec = tween(220))) togetherWith
+                            (slideOutHorizontally(tween(160)) { -(it * 0.10f * dir).toInt() } +
+                                fadeOut(tween(150)))
+                    }
                 },
                 label = "mode_detail_panel",
             ) { mode ->
@@ -533,25 +555,28 @@ fun HomeSetupScreen(
                                         label = "variant_border_${variant.id}",
                                     )
 
+                                    val variantLipDepth = if (!use3d) 0.dp else if (selected) 3.dp else 2.dp
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
                                             .graphicsLayer {
-                                                scaleX = scale
-                                                scaleY = scale
+                                                scaleX = if (animationsOff) 1f else scale
+                                                scaleY = if (animationsOff) 1f else scale
                                             }
-                                            .padding(bottom = if (selected) 3.dp else 2.dp),
+                                            .padding(bottom = variantLipDepth),
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .matchParentSize()
-                                                .offset(y = if (selected) 3.dp else 2.dp)
-                                                .clip(RoundedCornerShape(16.dp))
-                                                .background(
-                                                    if (selected) accent.copy(alpha = 0.6f)
-                                                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                                                ),
-                                        )
+                                        if (use3d) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .matchParentSize()
+                                                    .offset(y = variantLipDepth)
+                                                    .clip(RoundedCornerShape(16.dp))
+                                                    .background(
+                                                        if (selected) accent.copy(alpha = 0.6f)
+                                                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                                                    ),
+                                            )
+                                        }
                                         Surface(
                                             onClick = { onSelectGameVariant(variant) },
                                             interactionSource = variantInteraction,

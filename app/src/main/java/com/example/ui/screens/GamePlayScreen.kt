@@ -19,7 +19,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -127,6 +131,7 @@ import com.example.ui.theme.LapisBlue
 import com.example.ui.theme.LocalAnimationLevel
 import com.example.ui.theme.LocalAppSpeedPreset
 import com.example.ui.theme.LocalBatterySaverEnabled
+import com.example.ui.theme.LocalEnable3dSurfaces
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.RoyalGoldTop
 import com.example.ui.theme.RoyalNavy
@@ -271,6 +276,29 @@ fun GamePlayScreen(
         )
     } else {
         null
+    }
+
+    val use3d = LocalEnable3dSurfaces.current
+    var showRoundStartBanner by remember(
+        roundState.roundNumber,
+        roundState.targetLetter,
+        instantNoAnimations,
+    ) {
+        mutableStateOf(!instantNoAnimations)
+    }
+    LaunchedEffect(
+        roundState.roundNumber,
+        roundState.targetLetter,
+        instantNoAnimations,
+        animScale,
+    ) {
+        if (!instantNoAnimations) {
+            showRoundStartBanner = true
+            delay((1150f * animScale).toLong().coerceIn(450L, 1400L))
+            showRoundStartBanner = false
+        } else {
+            showRoundStartBanner = false
+        }
     }
 
     Box(
@@ -607,18 +635,38 @@ fun GamePlayScreen(
                         }
                         val hasHintsAvailable = isAiMode && availableHints.isNotEmpty()
 
-                        Card(
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(if (isNonEmpty) 1.5.dp else 1.dp, borderColor),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        val lipDepth = if (use3d) 4.dp else 0.dp
+                        val lipColor = when {
+                            isNonEmpty && startsCorrect -> ScoreTenGreen.copy(alpha = 0.65f)
+                            isNonEmpty && !startsCorrect -> ScoreZeroRed.copy(alpha = 0.65f)
+                            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.36f)
+                        }
+
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .graphicsLayer {
                                     alpha = entranceAlpha.value
                                     translationY = entranceOffset.value
-                                },
+                                }
+                                .padding(bottom = lipDepth),
                         ) {
+                            if (use3d) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .offset(y = lipDepth)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(lipColor),
+                                )
+                            }
+                            Card(
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(if (isNonEmpty) 1.5.dp else 1.dp, borderColor),
+                                elevation = CardDefaults.cardElevation(defaultElevation = if (use3d) 3.dp else 1.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
                             Column(
                                 modifier = Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1027,11 +1075,55 @@ fun GamePlayScreen(
                                 )
                             }
                         }
+                        }
                     }
                 }
             }
         }
     }
+
+        AnimatedVisibility(
+            visible = showRoundStartBanner,
+            enter = slideInVertically(tween(220)) { -it / 2 } + fadeIn(tween(200)) + scaleIn(
+                initialScale = 0.85f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+            ),
+            exit = slideOutVertically(tween(200)) { -it / 2 } + fadeOut(tween(180)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 74.dp)
+                .testTag("gameplay_round_start_banner"),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = RoyalNavy.copy(alpha = 0.94f),
+                border = BorderStroke(1.5.dp, RoyalGold),
+                shadowElevation = 6.dp,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = RoyalGoldTop,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = tr(
+                            "دور ${formatNum(roundState.roundNumber)} با حرف «${roundState.targetLetter}» شروع شد! ⚡",
+                            "Round ${formatNum(roundState.roundNumber)} («${roundState.targetLetter}») — GO! ⚡",
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                    )
+                }
+            }
+        }
 
         All20CompletedCelebrationBanner(
             visible = show20CompletedBanner,
