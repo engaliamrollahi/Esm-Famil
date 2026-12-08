@@ -64,6 +64,7 @@ import com.example.model.AppFontPreset
 import com.example.model.AppLanguage
 import com.example.model.AppSpeedPreset
 import com.example.model.AppStats
+import com.example.model.BackgroundAtmosphere
 import com.example.model.BotDifficulty
 import com.example.model.FontScalePreset
 import com.example.model.GameSettings
@@ -71,6 +72,7 @@ import com.example.model.GraphicsQuality
 import com.example.model.LetterPickMode
 import com.example.model.MusicTrack
 import com.example.model.OpenAiModelPreset
+import com.example.model.AppCardStyle
 import com.example.model.PlayerAnalyticsState
 import com.example.model.SoundEffectPack
 import com.example.model.ThemeMode
@@ -132,6 +134,7 @@ fun SettingsScreen(
     onSetColorPalette: (AppColorPalette) -> Unit = {},
     onSetCustomColors: (Long, Long) -> Unit = { _, _ -> },
     onSetCornerStyle: (AppCornerStyle) -> Unit = {},
+    onSetCardStyle: (AppCardStyle) -> Unit = {},
     onSetFontPreset: (AppFontPreset) -> Unit = {},
     onPickCustomFont: (Uri) -> Unit = {},
     onClearCustomFont: () -> Unit = {},
@@ -147,6 +150,7 @@ fun SettingsScreen(
     onSetGraphicsQuality: (GraphicsQuality) -> Unit = {},
     onSetBatterySaverEnabled: (Boolean) -> Unit = {},
     onSetEnable3dSurfaces: (Boolean) -> Unit = {},
+    onSetBackgroundAtmosphere: (BackgroundAtmosphere) -> Unit = {},
     onResetCustomizationDefaults: () -> Unit = {},
     onSetTimerSeconds: (Int) -> Unit,
     onSetRoundsCount: (Int) -> Unit = {},
@@ -383,6 +387,7 @@ fun SettingsScreen(
                     onSetColorPalette = onSetColorPalette,
                     onSetCustomColors = onSetCustomColors,
                     onSetCornerStyle = onSetCornerStyle,
+                    onSetCardStyle = onSetCardStyle,
                 )
 
                 TypographyCustomizationCard(
@@ -433,6 +438,7 @@ fun SettingsScreen(
                     onSetEnable3dSurfaces = onSetEnable3dSurfaces,
                     onSetGraphicsQuality = onSetGraphicsQuality,
                     onSetBatterySaverEnabled = onSetBatterySaverEnabled,
+                    onSetBackgroundAtmosphere = onSetBackgroundAtmosphere,
                 )
             }
 
@@ -577,8 +583,8 @@ private fun OverviewPill(
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.small,
-        color = accent.copy(alpha = 0.10f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f)),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.48f)),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -595,6 +601,7 @@ private fun OverviewPill(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -24,12 +24,14 @@ import com.example.model.AiThinkingPreset
 import com.example.model.AiTtsGender
 import com.example.model.AiTtsLanguage
 import com.example.model.AnimationLevel
+import com.example.model.AppCardStyle
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
 import com.example.model.AppFontPreset
 import com.example.model.AppLanguage
 import com.example.model.AppSpeedPreset
 import com.example.model.AppStats
+import com.example.model.BackgroundAtmosphere
 import com.example.model.BotDifficulty
 import com.example.model.CachedCategoryDescriptor
 import com.example.model.Category
@@ -47,8 +49,11 @@ import com.example.model.GameMode
 import com.example.model.GameSettings
 import com.example.model.GameVariant
 import com.example.model.GraphicsQuality
+import com.example.model.HeartPurchaseResult
+import com.example.model.HeartPurchaseStatus
 import com.example.model.HonorBadge
 import com.example.model.LetterPickMode
+import com.example.model.LevelProgression
 import com.example.model.LocalCacheStatus
 import com.example.model.MatchCoinBreakdown
 import com.example.model.MatchOutcome
@@ -60,6 +65,9 @@ import com.example.model.PersianCalendarHelper
 import com.example.model.PlayerAnalyticsState
 import com.example.model.PlayerAvatar
 import com.example.model.PlayerGender
+import com.example.model.PromoCodeCatalog
+import com.example.model.PromoCodeRedeemResult
+import com.example.model.PromoCodeRedeemStatus
 import com.example.model.REFEREE_AUTO
 import com.example.model.RoundResult
 import com.example.model.SoundEffectPack
@@ -180,6 +188,9 @@ class SettingsRepository(private val context: Context) {
 
         // Coins & Daily Coffee Energy
         val PLAYER_COINS = intPreferencesKey("player_coins")
+        val PLAYER_HEARTS = intPreferencesKey("player_hearts")
+        val LEVEL_POINTS = intPreferencesKey("level_points")
+        val REDEEMED_PROMO_CODES = stringSetPreferencesKey("redeemed_promo_codes")
         val ENERGY_REMAINING = intPreferencesKey("energy_remaining")
         val ENERGY_DATE_KEY = stringPreferencesKey("energy_date_key")
         val ENERGY_NEXT_RECOVERY_MS = longPreferencesKey("energy_next_recovery_ms")
@@ -187,6 +198,8 @@ class SettingsRepository(private val context: Context) {
         val REWARDED_ACHIEVEMENT_IDS = stringSetPreferencesKey("rewarded_achievement_ids")
         val REWARDED_BADGE_IDS = stringSetPreferencesKey("rewarded_badge_ids")
         val ENABLE_3D_SURFACES = booleanPreferencesKey("enable_3d_surfaces")
+        val BACKGROUND_ATMOSPHERE = stringPreferencesKey("background_atmosphere")
+        val CARD_STYLE = stringPreferencesKey("card_style")
         val DAILY_PROMO_CLAIMED_DATE = stringPreferencesKey("daily_promo_claimed_date")
         val DAILY_PROMO_CLAIMED_IDS = stringSetPreferencesKey("daily_promo_claimed_ids")
     }
@@ -271,6 +284,8 @@ class SettingsRepository(private val context: Context) {
             appSpeedPreset = AppSpeedPreset.fromId(prefs[Keys.APP_SPEED_PRESET]),
             batterySaverEnabled = prefs[Keys.BATTERY_SAVER_ENABLED] ?: false,
             enable3dSurfaces = prefs[Keys.ENABLE_3D_SURFACES] ?: true,
+            backgroundAtmosphere = BackgroundAtmosphere.fromId(prefs[Keys.BACKGROUND_ATMOSPHERE]),
+            cardStyle = AppCardStyle.fromId(prefs[Keys.CARD_STYLE]),
         )
     }
 
@@ -309,6 +324,10 @@ class SettingsRepository(private val context: Context) {
         } else {
             emptySet()
         }
+    }
+
+    val redeemedPromoCodesFlow: Flow<Set<String>> = context.dataStore.data.map { prefs ->
+        prefs[Keys.REDEEMED_PROMO_CODES] ?: emptySet()
     }
 
     val analyticsFlow: Flow<PlayerAnalyticsState> = context.dataStore.data.map { prefs ->
@@ -395,6 +414,8 @@ class SettingsRepository(private val context: Context) {
             hardWins = prefs[Keys.HARD_WINS] ?: 0,
             perfectRounds = prefs[Keys.PERFECT_ROUNDS] ?: 0,
             coins = prefs[Keys.PLAYER_COINS] ?: 0,
+            hearts = (prefs[Keys.PLAYER_HEARTS] ?: EconomyAndEnergyEngine.DEFAULT_HEARTS).coerceAtLeast(0),
+            levelPoints = (prefs[Keys.LEVEL_POINTS] ?: 0).coerceAtLeast(0),
         )
     }
 
@@ -478,6 +499,8 @@ class SettingsRepository(private val context: Context) {
                 appSpeedPreset = AppSpeedPreset.fromId(prefs[Keys.APP_SPEED_PRESET]),
                 batterySaverEnabled = prefs[Keys.BATTERY_SAVER_ENABLED] ?: false,
                 enable3dSurfaces = prefs[Keys.ENABLE_3D_SURFACES] ?: true,
+                backgroundAtmosphere = BackgroundAtmosphere.fromId(prefs[Keys.BACKGROUND_ATMOSPHERE]),
+                cardStyle = AppCardStyle.fromId(prefs[Keys.CARD_STYLE]),
             )
 
             val updated = transform(current)
@@ -531,6 +554,8 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.APP_SPEED_PRESET] = updated.appSpeedPreset.id
             prefs[Keys.BATTERY_SAVER_ENABLED] = updated.batterySaverEnabled
             prefs[Keys.ENABLE_3D_SURFACES] = updated.enable3dSurfaces
+            prefs[Keys.BACKGROUND_ATMOSPHERE] = updated.backgroundAtmosphere.id
+            prefs[Keys.CARD_STYLE] = updated.cardStyle.id
         }
     }
 
@@ -744,6 +769,12 @@ class SettingsRepository(private val context: Context) {
             val nextCareerScore = oldStats.totalCareerScore + earnedCareer
             val nextHighScore = maxOf(oldStats.highScore, playerScore)
             val nextPerfectRounds = oldStats.perfectRounds + perfectRoundsEarned
+            val matchXp = when {
+                isWin -> LevelProgression.XP_PER_WIN
+                resolvedOutcome == MatchOutcome.DRAW -> LevelProgression.XP_PER_DRAW
+                else -> LevelProgression.XP_PER_LOSS
+            }
+            val nextLevelPoints = oldStats.effectiveLevelXp + matchXp
 
             prefs[Keys.TOTAL_GAMES] = oldStats.totalGamesPlayed + 1
             prefs[Keys.TOTAL_WINS] = nextWins
@@ -755,6 +786,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.BEST_WIN_STREAK] = nextBestStreak
             prefs[Keys.HARD_WINS] = nextHardWins
             prefs[Keys.PERFECT_ROUNDS] = nextPerfectRounds
+            prefs[Keys.LEVEL_POINTS] = nextLevelPoints
             prefs[Keys.PROGRESS_PENDING_SYNC] = true
 
             val currentAnalytics = PlayerAnalyticsState.decode(prefs[Keys.ANALYTICS_DATA])
@@ -778,8 +810,25 @@ class SettingsRepository(private val context: Context) {
                 bestWinStreak = nextBestStreak,
                 hardWins = nextHardWins,
                 perfectRounds = nextPerfectRounds,
+                levelPoints = nextLevelPoints,
             )
             val newLevel = newStats.levelInfo
+            if (newLevel.level > oldLevel.level) {
+                val nowMs = System.currentTimeMillis()
+                val todayKey = EconomyAndEnergyEngine.localTodayDateKey(nowMs)
+                val rawEnergy = EnergyState(
+                    currentEnergy = prefs[Keys.ENERGY_REMAINING] ?: EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+                    maxEnergy = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+                    lastResetDateKey = prefs[Keys.ENERGY_DATE_KEY].orEmpty(),
+                    nextRecoveryAtMs = prefs[Keys.ENERGY_NEXT_RECOVERY_MS] ?: 0L,
+                    energyDrinkBoostActive = prefs[Keys.ENERGY_DRINK_BOOST_ACTIVE] ?: false,
+                )
+                val refilled = EconomyAndEnergyEngine.applyLevelUpEnergyRefill(rawEnergy, todayKey, nowMs)
+                prefs[Keys.ENERGY_REMAINING] = refilled.currentEnergy
+                prefs[Keys.ENERGY_DATE_KEY] = refilled.lastResetDateKey
+                prefs[Keys.ENERGY_NEXT_RECOVERY_MS] = refilled.nextRecoveryAtMs
+                prefs[Keys.ENERGY_DRINK_BOOST_ACTIVE] = refilled.energyDrinkBoostActive
+            }
             val newlyUnlocked = newStats.unlockedBadges.filterNot { it in oldBadges }
 
             val trackerSnapshot = readTrackerFromPrefs(prefs)
@@ -1086,6 +1135,34 @@ class SettingsRepository(private val context: Context) {
         return outcome
     }
 
+    suspend fun purchaseHeartsPack(
+        packAmount: Int = EconomyAndEnergyEngine.HEART_PACK_AMOUNT,
+        costCoins: Int = EconomyAndEnergyEngine.HEART_PACK_COST_COINS,
+    ): HeartPurchaseResult {
+        var outcome = HeartPurchaseResult(
+            status = HeartPurchaseStatus.INSUFFICIENT_COINS,
+            heartsAfter = EconomyAndEnergyEngine.DEFAULT_HEARTS,
+            remainingCoins = 0,
+            addedHearts = 0,
+            requiredCoins = costCoins,
+        )
+        context.dataStore.edit { prefs ->
+            val currentHearts = (prefs[Keys.PLAYER_HEARTS] ?: EconomyAndEnergyEngine.DEFAULT_HEARTS).coerceAtLeast(0)
+            val currentCoins = (prefs[Keys.PLAYER_COINS] ?: 0).coerceAtLeast(0)
+            outcome = EconomyAndEnergyEngine.purchaseHeartsPack(
+                currentHearts = currentHearts,
+                currentCoins = currentCoins,
+                packAmount = packAmount,
+                costCoins = costCoins,
+            )
+            if (outcome.succeeded) {
+                prefs[Keys.PLAYER_HEARTS] = outcome.heartsAfter
+                prefs[Keys.PLAYER_COINS] = outcome.remainingCoins
+            }
+        }
+        return outcome
+    }
+
     suspend fun drinkEnergyDrinkForBoostWithPayment(): EnergyPurchaseResult {
         val nowMs = System.currentTimeMillis()
         val todayKey = EconomyAndEnergyEngine.localTodayDateKey(nowMs)
@@ -1157,6 +1234,79 @@ class SettingsRepository(private val context: Context) {
             }
         }
         return granted to newBalance
+    }
+
+    suspend fun redeemPromoCode(rawCode: String): PromoCodeRedeemResult {
+        val clean = rawCode.trim()
+        if (clean.isEmpty()) {
+            return PromoCodeRedeemResult(status = PromoCodeRedeemStatus.EMPTY_CODE)
+        }
+        val reward = PromoCodeCatalog.find(clean)
+            ?: return PromoCodeRedeemResult(status = PromoCodeRedeemStatus.INVALID_CODE)
+
+        val nowMs = System.currentTimeMillis()
+        val todayKey = EconomyAndEnergyEngine.localTodayDateKey(nowMs)
+        var outcome = PromoCodeRedeemResult(status = PromoCodeRedeemStatus.INVALID_CODE)
+        context.dataStore.edit { prefs ->
+            val redeemedSet = prefs[Keys.REDEEMED_PROMO_CODES] ?: emptySet()
+            val normalizedCode = reward.code.lowercase(java.util.Locale.US)
+            if (normalizedCode in redeemedSet) {
+                outcome = PromoCodeRedeemResult(
+                    status = PromoCodeRedeemStatus.ALREADY_REDEEMED,
+                    reward = reward,
+                )
+                return@edit
+            }
+            val oldStats = readStatsFromPrefs(prefs)
+            val oldLevel = oldStats.levelInfo.level
+            val nextHearts = (oldStats.hearts + reward.hearts).coerceAtLeast(0)
+            val nextXp = oldStats.effectiveLevelXp + reward.levelUpXp
+            val nextLevel = LevelProgression.fromXp(nextXp).level
+            val nextCoins = (oldStats.coins + reward.coins).coerceAtLeast(0)
+
+            val rawEnergy = EnergyState(
+                currentEnergy = prefs[Keys.ENERGY_REMAINING] ?: EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+                maxEnergy = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
+                lastResetDateKey = prefs[Keys.ENERGY_DATE_KEY].orEmpty(),
+                nextRecoveryAtMs = prefs[Keys.ENERGY_NEXT_RECOVERY_MS] ?: 0L,
+                energyDrinkBoostActive = prefs[Keys.ENERGY_DRINK_BOOST_ACTIVE] ?: false,
+            )
+            var nextEnergyState = if (reward.coffeeEnergy > 0) {
+                EconomyAndEnergyEngine.grantPromoCoffeeEnergy(rawEnergy, reward.coffeeEnergy, todayKey, nowMs)
+            } else {
+                EconomyAndEnergyEngine.normalizeEnergyForDate(rawEnergy, todayKey, nowMs)
+            }
+            var refilledOnLevelUp = false
+            if (nextLevel > oldLevel && nextEnergyState.currentEnergy < EconomyAndEnergyEngine.LEVEL_UP_REFILL_ENERGY) {
+                nextEnergyState = EconomyAndEnergyEngine.applyLevelUpEnergyRefill(nextEnergyState, todayKey, nowMs)
+                refilledOnLevelUp = true
+            } else if (nextLevel > oldLevel) {
+                refilledOnLevelUp = true
+            }
+
+            prefs[Keys.REDEEMED_PROMO_CODES] = redeemedSet + normalizedCode
+            prefs[Keys.PLAYER_HEARTS] = nextHearts
+            prefs[Keys.LEVEL_POINTS] = nextXp
+            if (reward.coins > 0) {
+                prefs[Keys.PLAYER_COINS] = nextCoins
+            }
+            prefs[Keys.ENERGY_REMAINING] = nextEnergyState.currentEnergy
+            prefs[Keys.ENERGY_DATE_KEY] = nextEnergyState.lastResetDateKey
+            prefs[Keys.ENERGY_NEXT_RECOVERY_MS] = nextEnergyState.nextRecoveryAtMs
+            prefs[Keys.ENERGY_DRINK_BOOST_ACTIVE] = nextEnergyState.energyDrinkBoostActive
+
+            outcome = PromoCodeRedeemResult(
+                status = PromoCodeRedeemStatus.SUCCESS,
+                reward = reward,
+                energyAfter = nextEnergyState.currentEnergy,
+                heartsAfter = nextHearts,
+                levelPointsAfter = nextXp,
+                oldLevel = oldLevel,
+                newLevel = nextLevel,
+                levelUpEnergyRefilled = refilledOnLevelUp,
+            )
+        }
+        return outcome
     }
 
     suspend fun drinkCoffeeForOneEnergy(): EnergyState {
@@ -1250,6 +1400,8 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.HARD_WINS] = 0
             prefs[Keys.PERFECT_ROUNDS] = 0
             prefs[Keys.PLAYER_COINS] = 0
+            prefs[Keys.PLAYER_HEARTS] = EconomyAndEnergyEngine.DEFAULT_HEARTS
+            prefs[Keys.LEVEL_POINTS] = 0
             prefs[Keys.ANALYTICS_DATA] = ""
             prefs[Keys.REWARDED_ACHIEVEMENT_IDS] = emptySet()
             prefs[Keys.REWARDED_BADGE_IDS] = emptySet()

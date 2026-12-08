@@ -49,12 +49,14 @@ import com.example.model.AiTtsGender
 import com.example.model.AiTtsLanguage
 import com.example.model.AnimationLevel
 import com.example.model.OpenAiModelPreset
+import com.example.model.AppCardStyle
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
 import com.example.model.AppFontPreset
 import com.example.model.AppLanguage
 import com.example.model.AppSpeedPreset
 import com.example.model.AppStats
+import com.example.model.BackgroundAtmosphere
 import com.example.model.BotDifficulty
 import com.example.model.CachedCategoryDescriptor
 import com.example.model.Category
@@ -73,6 +75,7 @@ import com.example.model.GameMode
 import com.example.model.GameSettings
 import com.example.model.GameVariant
 import com.example.model.GraphicsQuality
+import com.example.model.HeartPurchaseStatus
 import com.example.model.LetterPickMode
 import com.example.model.LocalCacheStatus
 import com.example.model.LocalConnectionStatus
@@ -93,6 +96,8 @@ import com.example.model.PersonaProfile
 import com.example.model.PlayerAnalyticsState
 import com.example.model.PlayerAvatar
 import com.example.model.PlayerGender
+import com.example.model.PromoCodeRedeemResult
+import com.example.model.PromoCodeRedeemStatus
 import com.example.model.REFEREE_AUTO
 import com.example.model.REFEREE_SELF
 import com.example.model.RoundResult
@@ -179,6 +184,12 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
 
     val dailyPromoClaimedIds: StateFlow<Set<String>> = repository.dailyPromoClaimedIdsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    val redeemedPromoCodes: StateFlow<Set<String>> = repository.redeemedPromoCodesFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    private val _promoRedeemState = MutableStateFlow<PromoCodeRedeemResult?>(null)
+    val promoRedeemState: StateFlow<PromoCodeRedeemResult?> = _promoRedeemState.asStateFlow()
 
     val analytics: StateFlow<PlayerAnalyticsState> = repository.analyticsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, PlayerAnalyticsState())
@@ -272,6 +283,9 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
 
     private val _showTiredEnergyDialog = MutableStateFlow(false)
     val showTiredEnergyDialog: StateFlow<Boolean> = _showTiredEnergyDialog.asStateFlow()
+
+    private val _showHeartShopDialog = MutableStateFlow(false)
+    val showHeartShopDialog: StateFlow<Boolean> = _showHeartShopDialog.asStateFlow()
 
     private val localAccountsFlow: StateFlow<List<LocalAccountRecord>> = repository.localAccountsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -1984,6 +1998,20 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setBackgroundAtmosphere(atmosphere: BackgroundAtmosphere) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(backgroundAtmosphere = atmosphere) }
+        }
+    }
+
+    fun setCardStyle(style: AppCardStyle) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(cardStyle = style) }
+        }
+    }
+
     fun setCornerStyle(style: AppCornerStyle) {
         soundManager.playTap()
         viewModelScope.launch {
@@ -2612,6 +2640,48 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         _showTiredEnergyDialog.value = false
     }
 
+    fun openHeartShopDialog() {
+        soundManager.playTap()
+        _showHeartShopDialog.value = true
+    }
+
+    fun dismissHeartShopDialog() {
+        _showHeartShopDialog.value = false
+    }
+
+    fun purchaseHeartsPack(
+        packAmount: Int = EconomyAndEnergyEngine.HEART_PACK_AMOUNT,
+        costCoins: Int = EconomyAndEnergyEngine.HEART_PACK_COST_COINS,
+    ) {
+        soundManager.playTap()
+        val lang = settings.value.language
+        val voc = PersianHumorAndPersonaEngine.vocative(currentPersona(), lang)
+        viewModelScope.launch {
+            val outcome = repository.purchaseHeartsPack(packAmount = packAmount, costCoins = costCoins)
+            val prefix = if (voc != null) "$voc، " else ""
+            when (outcome.status) {
+                HeartPurchaseStatus.INSUFFICIENT_COINS -> {
+                    _syncNotice.value = trTone(
+                        lang,
+                        "${prefix}سکه کافی نیست! برای خرید ${packAmount} قلب به ${costCoins} سکه نیاز دارید (موجودی: ${outcome.remainingCoins} سکه).",
+                        "${prefix}سکه کم داری رفیق! بسته ${packAmount} تا قلب ${costCoins} سکه میخواد (الان ${outcome.remainingCoins} تا سکه داری) 🪙❤️",
+                        "${prefix}Not enough coins! ${packAmount} hearts cost ${costCoins} coins (you have ${outcome.remainingCoins}).",
+                    )
+                }
+                HeartPurchaseStatus.SUCCESS -> {
+                    soundManager.playVictoryChime()
+                    _showHeartShopDialog.value = false
+                    _syncNotice.value = trTone(
+                        lang,
+                        "${prefix}+${outcome.addedHearts} قلب با موفقیت اضافه شد! ❤️ (کل قلب‌ها: ${outcome.heartsAfter})",
+                        "${prefix}ایول! +${outcome.addedHearts} تا قلب تازه اومد تو حسابت ❤️✨ (کل: ${outcome.heartsAfter})",
+                        "${prefix}+${outcome.addedHearts} hearts added! ❤️ (Total: ${outcome.heartsAfter})",
+                    )
+                }
+            }
+        }
+    }
+
     fun drinkCoffeeForEnergy() {
         soundManager.playTap()
         _showTiredEnergyDialog.value = false
@@ -2700,6 +2770,75 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 "دمت گرم رفیق! بخاطر حمایتت +$reward سکه طلایی رفت تو جیبت (کل سکه: $newBalance) 🪙💛",
                 "Thanks for supporting the app! +$reward bonus coins added (Balance: $newBalance).",
             )
+        }
+    }
+
+    fun clearPromoRedeemState() {
+        _promoRedeemState.value = null
+    }
+
+    fun redeemPromoCode(rawCode: String) {
+        val lang = settings.value.language
+        viewModelScope.launch {
+            val outcome = repository.redeemPromoCode(rawCode)
+            _promoRedeemState.value = outcome
+            when (outcome.status) {
+                PromoCodeRedeemStatus.EMPTY_CODE -> {
+                    soundManager.playTap()
+                    _syncNotice.value = tr(
+                        lang,
+                        "لطفاً ابتدا کد جایزه را وارد کنید.",
+                        "Please enter a gift code first.",
+                    )
+                }
+                PromoCodeRedeemStatus.INVALID_CODE -> {
+                    soundManager.playDefeatTone()
+                    _syncNotice.value = tr(
+                        lang,
+                        "کد جایزه واردشده معتبر نیست.",
+                        "The entered gift code is invalid.",
+                    )
+                }
+                PromoCodeRedeemStatus.ALREADY_REDEEMED -> {
+                    soundManager.playTap()
+                    _syncNotice.value = tr(
+                        lang,
+                        "این کد جایزه قبلاً برای حساب شما ثبت شده است.",
+                        "This gift code has already been redeemed.",
+                    )
+                }
+                PromoCodeRedeemStatus.SUCCESS -> {
+                    soundManager.playVictoryChime()
+                    val reward = outcome.reward
+                    val rewardPartsFa = buildList {
+                        if ((reward?.coffeeEnergy ?: 0) > 0) add("+${reward!!.coffeeEnergy} قهوه")
+                        if ((reward?.hearts ?: 0) > 0) add("+${reward!!.hearts} قلب")
+                        if ((reward?.levelUpXp ?: 0) > 0) add("+${reward!!.levelUpXp} امتیاز سطح")
+                        if ((reward?.coins ?: 0) > 0) add("+${reward!!.coins} سکه")
+                    }.joinToString(" • ")
+                    val rewardPartsEn = buildList {
+                        if ((reward?.coffeeEnergy ?: 0) > 0) add("+${reward!!.coffeeEnergy} Coffee")
+                        if ((reward?.hearts ?: 0) > 0) add("+${reward!!.hearts} Hearts")
+                        if ((reward?.levelUpXp ?: 0) > 0) add("+${reward!!.levelUpXp} Level XP")
+                        if ((reward?.coins ?: 0) > 0) add("+${reward!!.coins} Coins")
+                    }.joinToString(" • ")
+                    val levelUpNoteFa = if (outcome.leveledUp) {
+                        " 🎉 ارتقا به سطح ${outcome.newLevel} و شارژ کامل ۱۰ قهوه!"
+                    } else {
+                        ""
+                    }
+                    val levelUpNoteEn = if (outcome.leveledUp) {
+                        " 🎉 Leveled up to Lv.${outcome.newLevel} (10 Coffee refilled)!"
+                    } else {
+                        ""
+                    }
+                    _syncNotice.value = tr(
+                        lang,
+                        "هدیه با موفقیت دریافت شد: $rewardPartsFa$levelUpNoteFa",
+                        "Gift redeemed: $rewardPartsEn$levelUpNoteEn",
+                    )
+                }
+            }
         }
     }
 
@@ -3909,6 +4048,14 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
                 )
                 val allNewlyUnlocked = mergedDelta.newlyUnlockedAchievements
                 announceUnlockedAchievements(allNewlyUnlocked)
+                if (mergedDelta.leveledUp && allNewlyUnlocked.isEmpty()) {
+                    val lang = settings.value.language
+                    _syncNotice.value = tr(
+                        lang,
+                        "🎉 تبریک! به سطح ${mergedDelta.newLevel.level} (${mergedDelta.newLevel.titleFa}) رسیدید و نوار انرژی قهوه به ۱۰ پر شد! ☕✨",
+                        "🎉 Level Up! Reached Lv.${mergedDelta.newLevel.level} and Coffee Energy refilled to 10! ☕✨",
+                    )
+                }
                 val updatedStats = stats.value
                 if (updatedStats.isGoogleSignedIn) {
                     onlineRepository.syncUserProfile(

@@ -13,6 +13,7 @@ import com.google.android.play.core.install.model.AppUpdateType
 import com.example.model.AppColorPalette
 import com.example.model.AppLanguage
 import com.example.model.AppSpeedPreset
+import com.example.model.BackgroundAtmosphere
 import com.example.model.BotDifficulty
 import com.example.model.Category
 import com.example.model.DailyPromoTier
@@ -200,12 +201,24 @@ class V42FeaturesAndPoliciesTest {
     }
 
     @Test
-    fun `release history starts on Azar 1 and ends on Azar 16 at version 62`() {
+    fun `release history starts on Azar 1 and ends on Azar 17 at version 64`() {
         val entries = ReleaseHistoryCatalog.entries
-        assertEquals(62, entries.size)
+        assertEquals(64, entries.size)
         assertEquals("۱۴۰۵/۰۹/۰۱", entries.first().localizedDate(AppLanguage.PERSIAN))
-        assertEquals("۱۴۰۵/۰۹/۱۶", entries.last().localizedDate(AppLanguage.PERSIAN))
+        assertEquals("۱۴۰۵/۰۹/۱۷", entries.last().localizedDate(AppLanguage.PERSIAN))
         assertTrue(entries.zipWithNext().all { (a, b) -> b.releaseGregorianDate >= a.releaseGregorianDate })
+
+        val defaults = GameSettings()
+        assertEquals(BackgroundAtmosphere.LEAF_FALL, defaults.backgroundAtmosphere)
+        assertEquals(com.example.model.AppCardStyle.QUIZ_BLUE, defaults.cardStyle)
+        assertEquals(5, com.example.model.AppCardStyle.entries.size)
+        assertEquals(com.example.model.AppCardStyle.ROYAL_GOLD_BLUE, com.example.model.AppCardStyle.fromId("royal_gold_blue"))
+        assertEquals(com.example.model.AppCardStyle.QUIZ_BLUE, com.example.model.AppCardStyle.fromId("unknown_style"))
+        assertEquals(6, BackgroundAtmosphere.entries.size)
+        assertEquals(BackgroundAtmosphere.RAIN, BackgroundAtmosphere.fromId("rain"))
+        assertEquals(BackgroundAtmosphere.SNOW, BackgroundAtmosphere.fromId("SNOW"))
+        assertEquals(BackgroundAtmosphere.MOONLIGHT, BackgroundAtmosphere.fromId("moonlight"))
+        assertEquals(BackgroundAtmosphere.LEAF_FALL, BackgroundAtmosphere.fromId("invalid_mode"))
     }
 
     @Test
@@ -313,7 +326,7 @@ class V42FeaturesAndPoliciesTest {
     fun `play delta update state formats patch progress and chooses flexible vs immediate update type`() {
         val downloading = PlayInAppUpdateState(
             status = PlayInAppUpdateStatus.DOWNLOADING,
-            availableVersionCode = 63,
+            availableVersionCode = 64,
             bytesDownloaded = 15L * 1024L * 1024L,
             totalBytesToDownload = 30L * 1024L * 1024L,
             isFlexibleAllowed = true,

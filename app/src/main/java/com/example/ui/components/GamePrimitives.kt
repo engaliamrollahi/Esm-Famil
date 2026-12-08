@@ -15,6 +15,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +24,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -42,6 +44,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.SmartToy
@@ -50,34 +53,48 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -86,9 +103,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.VariantTextHelper
 import com.example.model.AnimationLevel
+import com.example.model.AppCardStyle
 import com.example.model.AppLanguage
+import com.example.model.BackgroundAtmosphere
 import com.example.model.EconomyAndEnergyEngine
 import com.example.model.EnergyState
 import com.example.model.GameVariant
@@ -99,7 +119,9 @@ import com.example.model.PersonaProfile
 import com.example.model.PlayerAvatar
 import com.example.model.PlayerGender
 import com.example.ui.theme.LocalAnimationLevel
+import com.example.ui.theme.LocalAppCardStyle
 import com.example.ui.theme.LocalAppSpeedPreset
+import com.example.ui.theme.LocalBackgroundAtmosphere
 import com.example.ui.theme.LocalBatterySaverEnabled
 import com.example.ui.theme.LocalEnable3dSurfaces
 import com.example.ui.theme.LocalGraphicsQuality
@@ -130,28 +152,272 @@ import com.example.ui.theme.ScoreTenGreen
 import com.example.ui.theme.ScoreZeroRed
 import com.example.ui.theme.TerracottaRose
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * Ambient Persian geometric tilework + royal radial glow backdrop shared across screens.
+ * Scenic atmospheric backdrop (leaf fall, sunshine, rain, snow, moonlight) or clean Persian tilework.
  */
 @Composable
 fun PersianTileBackdrop(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.25f || isSystemInDarkTheme() && MaterialTheme.colorScheme.background.luminance() < 0.35f
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.25f ||
+        (isSystemInDarkTheme() && MaterialTheme.colorScheme.background.luminance() < 0.35f)
     val bgColor = MaterialTheme.colorScheme.background
     val graphicsQuality = LocalGraphicsQuality.current
     val batterySaver = LocalBatterySaverEnabled.current
-    val patternTint = if (isDark) Color(0xFF4CC9F0).copy(alpha = 0.045f) else SaffronGold.copy(alpha = 0.065f)
-    val topGlow = if (isDark) PersianTeal.copy(alpha = 0.18f) else RoyalGoldTop.copy(alpha = 0.14f)
+    val animationLevel = LocalAnimationLevel.current
+    val atmosphere = LocalBackgroundAtmosphere.current
+    val patternTint = if (isDark) Color(0xFF4CC9F0).copy(alpha = 0.055f) else Color(0xFF38BDF8).copy(alpha = 0.085f)
+    val topGlow = if (isDark) Color(0xFF1E88E5).copy(alpha = 0.22f) else Color(0xFF60A5FA).copy(alpha = 0.18f)
+
+    val animateParticles = atmosphere != BackgroundAtmosphere.OFF &&
+        animationLevel != AnimationLevel.OFF &&
+        !batterySaver &&
+        graphicsQuality != GraphicsQuality.LOW
+    var animTimeSec by remember(atmosphere) { mutableFloatStateOf(1.25f) }
+    LaunchedEffect(animateParticles, animationLevel, atmosphere) {
+        if (!animateParticles) return@LaunchedEffect
+        var lastNanos = 0L
+        val pace = if (animationLevel == AnimationLevel.REDUCED) 0.55f else 1.0f
+        while (isActive) {
+            withFrameNanos { frameNanos ->
+                if (lastNanos != 0L) {
+                    val dt = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                    animTimeSec += dt * pace
+                }
+                lastNanos = frameNanos
+            }
+        }
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(bgColor),
     ) {
-        if (graphicsQuality != GraphicsQuality.LOW && !batterySaver) {
+        if (atmosphere != BackgroundAtmosphere.OFF) {
+            val scenicDrawable = when (atmosphere) {
+                BackgroundAtmosphere.LEAF_FALL, BackgroundAtmosphere.SUNSHINE -> R.drawable.img_bg_meadow_day
+                BackgroundAtmosphere.RAIN -> R.drawable.img_bg_rainy_clouds
+                BackgroundAtmosphere.SNOW -> R.drawable.img_bg_snowy_winter
+                BackgroundAtmosphere.MOONLIGHT -> R.drawable.img_bg_night_moon
+                BackgroundAtmosphere.OFF -> R.drawable.img_bg_meadow_day
+            }
+            val imageAlpha = when (atmosphere) {
+                BackgroundAtmosphere.MOONLIGHT -> if (isDark) 0.72f else 0.56f
+                BackgroundAtmosphere.RAIN -> if (isDark) 0.45f else 0.78f
+                BackgroundAtmosphere.SNOW -> if (isDark) 0.42f else 0.78f
+                BackgroundAtmosphere.LEAF_FALL, BackgroundAtmosphere.SUNSHINE -> if (isDark) 0.36f else 0.84f
+                BackgroundAtmosphere.OFF -> 0f
+            }
+            Image(
+                painter = painterResource(id = scenicDrawable),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alpha = imageAlpha,
+                modifier = Modifier.fillMaxSize(),
+            )
+            // Adaptive readability veil so foreground cards and headers always stay crisp
+            val veilColors = when {
+                isDark -> listOf(
+                    bgColor.copy(alpha = if (atmosphere == BackgroundAtmosphere.MOONLIGHT) 0.32f else 0.52f),
+                    bgColor.copy(alpha = if (atmosphere == BackgroundAtmosphere.MOONLIGHT) 0.24f else 0.44f),
+                    bgColor.copy(alpha = 0.50f),
+                )
+                atmosphere == BackgroundAtmosphere.MOONLIGHT -> listOf(
+                    bgColor.copy(alpha = 0.68f),
+                    Color(0xFF0B1633).copy(alpha = 0.14f),
+                    bgColor.copy(alpha = 0.28f),
+                )
+                atmosphere == BackgroundAtmosphere.RAIN -> listOf(
+                    bgColor.copy(alpha = 0.42f),
+                    bgColor.copy(alpha = 0.12f),
+                    bgColor.copy(alpha = 0.22f),
+                )
+                else -> listOf(
+                    bgColor.copy(alpha = 0.28f),
+                    bgColor.copy(alpha = 0.06f),
+                    bgColor.copy(alpha = 0.14f),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Brush.verticalGradient(colors = veilColors)),
+            )
+
+            if (graphicsQuality != GraphicsQuality.LOW) {
+                val particleCountScale = if (graphicsQuality == GraphicsQuality.BALANCED || animationLevel == AnimationLevel.REDUCED) 0.6f else 1f
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    val t = animTimeSec
+                    when (atmosphere) {
+                        BackgroundAtmosphere.LEAF_FALL -> {
+                            // Lush green leafy foliage accent on top-left and top-right corners
+                            val cornerGreenA = Color(0xFF2E7D32).copy(alpha = if (isDark) 0.45f else 0.62f)
+                            val cornerGreenB = Color(0xFF66BB6A).copy(alpha = if (isDark) 0.36f else 0.52f)
+                            drawCircle(color = cornerGreenA, radius = 34.dp.toPx(), center = Offset(8.dp.toPx(), 12.dp.toPx()))
+                            drawCircle(color = cornerGreenB, radius = 24.dp.toPx(), center = Offset(34.dp.toPx(), 6.dp.toPx()))
+                            drawCircle(color = cornerGreenA, radius = 32.dp.toPx(), center = Offset(w - 6.dp.toPx(), 16.dp.toPx()))
+                            drawCircle(color = cornerGreenB, radius = 22.dp.toPx(), center = Offset(w - 30.dp.toPx(), 4.dp.toPx()))
+
+                            val leafCount = (14 * particleCountScale).toInt().coerceAtLeast(6)
+                            for (i in 0 until leafCount) {
+                                val seed = i * 0.618f
+                                val cycle = (t * (0.09f + (i % 4) * 0.025f) + seed) % 1f
+                                val baseX = if (i % 3 == 0) w * (0.08f + (i % 5) * 0.06f)
+                                else if (i % 3 == 1) w * (0.92f - (i % 5) * 0.06f)
+                                else w * ((0.14f + (i * 0.13f)) % 0.88f)
+                                val sway = sin(t * 2.1f + i * 1.4f) * 24.dp.toPx()
+                                val lx = (baseX + sway).coerceIn(-16f, w + 16f)
+                                val ly = -24.dp.toPx() + cycle * (h + 48.dp.toPx())
+                                val angle = (t * 48f + i * 37f) % 360f
+                                val leafLen = (11f + (i % 3) * 3.5f).dp.toPx()
+                                val leafW = leafLen * 0.56f
+                                val leafColor = when (i % 4) {
+                                    0 -> Color(0xFF4CAF50)
+                                    1 -> Color(0xFF8BC34A)
+                                    2 -> Color(0xFFD4E157)
+                                    else -> Color(0xFFFFB300)
+                                }.copy(alpha = 0.85f)
+                                rotate(degrees = angle, pivot = Offset(lx, ly)) {
+                                    val leafPath = Path().apply {
+                                        moveTo(lx, ly - leafLen * 0.5f)
+                                        quadraticTo(lx + leafW, ly, lx, ly + leafLen * 0.5f)
+                                        quadraticTo(lx - leafW, ly, lx, ly - leafLen * 0.5f)
+                                        close()
+                                    }
+                                    drawPath(leafPath, color = leafColor)
+                                    drawLine(
+                                        color = Color.White.copy(alpha = 0.35f),
+                                        start = Offset(lx, ly - leafLen * 0.38f),
+                                        end = Offset(lx, ly + leafLen * 0.38f),
+                                        strokeWidth = 1.dp.toPx(),
+                                    )
+                                }
+                            }
+                        }
+
+                        BackgroundAtmosphere.SUNSHINE -> {
+                            val pulse = 0.78f + 0.22f * sin(t * 1.6f)
+                            val sunCenter = Offset(w * 0.86f, h * 0.06f)
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        Color(0xFFFFF59D).copy(alpha = 0.45f * pulse),
+                                        Color(0xFFFFD54F).copy(alpha = 0.16f * pulse),
+                                        Color.Transparent,
+                                    ),
+                                    center = sunCenter,
+                                    radius = w * 0.55f,
+                                ),
+                                center = sunCenter,
+                                radius = w * 0.55f,
+                            )
+                            for (r in 0 until 5) {
+                                val spread = 0.14f + r * 0.16f
+                                val endOffset = Offset(w * (0.05f + spread * 0.8f), h * 0.65f)
+                                drawLine(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(Color(0xFFFFF176).copy(alpha = 0.20f * pulse), Color.Transparent),
+                                        start = sunCenter,
+                                        end = endOffset,
+                                    ),
+                                    start = sunCenter,
+                                    end = endOffset,
+                                    strokeWidth = (28f + r * 10f).dp.toPx(),
+                                )
+                            }
+                            val moteCount = (18 * particleCountScale).toInt().coerceAtLeast(8)
+                            for (i in 0 until moteCount) {
+                                val mx = w * ((0.09f + i * 0.17f + sin(t * 0.4f + i) * 0.04f) % 1f)
+                                val my = h * ((0.85f - ((t * 0.04f + i * 0.13f) % 0.82f)))
+                                val alphaMote = (0.28f + 0.42f * (0.5f + 0.5f * sin(t * 2.2f + i)))
+                                drawCircle(
+                                    color = Color(0xFFFFF9C4).copy(alpha = alphaMote),
+                                    radius = (2.2f + (i % 3) * 1.2f).dp.toPx(),
+                                    center = Offset(mx, my),
+                                )
+                            }
+                        }
+
+                        BackgroundAtmosphere.RAIN -> {
+                            val dropCount = (34 * particleCountScale).toInt().coerceAtLeast(14)
+                            for (i in 0 until dropCount) {
+                                val cycle = (t * (0.68f + (i % 4) * 0.14f) + i * 0.31f) % 1f
+                                val rx = ((w * (i * 0.137f % 1.05f)) - cycle * w * 0.16f + w) % w
+                                val ry = -32.dp.toPx() + cycle * (h + 64.dp.toPx())
+                                val len = (14f + (i % 3) * 7f).dp.toPx()
+                                drawLine(
+                                    color = Color(0xFFCAE9FF).copy(alpha = if (isDark) 0.46f else 0.58f),
+                                    start = Offset(rx, ry),
+                                    end = Offset(rx - len * 0.26f, ry + len),
+                                    strokeWidth = (1.3f + (i % 2) * 0.6f).dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                )
+                            }
+                        }
+
+                        BackgroundAtmosphere.SNOW -> {
+                            val flakeCount = (28 * particleCountScale).toInt().coerceAtLeast(12)
+                            for (i in 0 until flakeCount) {
+                                val cycle = (t * (0.11f + (i % 4) * 0.03f) + i * 0.27f) % 1f
+                                val sx = (w * ((i * 0.193f) % 1f) + sin(t * 1.6f + i * 1.1f) * 18.dp.toPx() + w) % w
+                                val sy = -18.dp.toPx() + cycle * (h + 36.dp.toPx())
+                                val radius = (2.4f + (i % 4) * 1.3f).dp.toPx()
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.34f),
+                                    radius = radius * 1.7f,
+                                    center = Offset(sx, sy),
+                                )
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.88f),
+                                    radius = radius,
+                                    center = Offset(sx, sy),
+                                )
+                            }
+                        }
+
+                        BackgroundAtmosphere.MOONLIGHT -> {
+                            val moonCenter = Offset(w * 0.18f, h * 0.14f)
+                            val glowPulse = 0.86f + 0.14f * sin(t * 1.3f)
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        Color(0xFFE0F2FE).copy(alpha = 0.34f * glowPulse),
+                                        Color(0xFF93C5FD).copy(alpha = 0.12f * glowPulse),
+                                        Color.Transparent,
+                                    ),
+                                    center = moonCenter,
+                                    radius = w * 0.42f,
+                                ),
+                                center = moonCenter,
+                                radius = w * 0.42f,
+                            )
+                            val starCount = (26 * particleCountScale).toInt().coerceAtLeast(10)
+                            for (i in 0 until starCount) {
+                                val stX = w * ((0.06f + i * 0.217f) % 0.96f)
+                                val stY = h * ((0.05f + i * 0.143f) % 0.62f)
+                                val twinkle = 0.22f + 0.72f * (0.5f + 0.5f * sin(t * (1.8f + (i % 3) * 0.7f) + i))
+                                drawCircle(
+                                    color = Color(0xFFF8FAFC).copy(alpha = twinkle),
+                                    radius = (1.5f + (i % 3) * 0.9f).dp.toPx(),
+                                    center = Offset(stX, stY),
+                                )
+                            }
+                        }
+
+                        BackgroundAtmosphere.OFF -> Unit
+                    }
+                }
+            }
+        } else if (graphicsQuality != GraphicsQuality.LOW && !batterySaver) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawRect(
                     brush = Brush.verticalGradient(
@@ -347,34 +613,396 @@ fun Game3DButton(
     }
 }
 
+data class ResolvedCardAppearance(
+    val topColor: Color,
+    val midColor: Color,
+    val bottomColor: Color,
+    val borderColor: Color,
+    val lipColor: Color,
+    val usesDarkSurfaceContent: Boolean,
+)
+
+@Composable
+fun resolveCardAppearance(
+    cardStyle: AppCardStyle = LocalAppCardStyle.current,
+    explicitContainerColor: Color = Color.Unspecified,
+    explicitBorderColor: Color = Color.Unspecified,
+    explicitLipColor: Color = Color.Unspecified,
+): ResolvedCardAppearance {
+    val baseSurface = MaterialTheme.colorScheme.surface
+    val isDarkApp = baseSurface.luminance() < 0.45f
+    val useCustomExplicit = explicitContainerColor != Color.Unspecified && explicitContainerColor != baseSurface
+
+    if (useCustomExplicit) {
+        val top = lerp(explicitContainerColor, Color.White, 0.08f)
+        val bottom = lerp(explicitContainerColor, Color.Black, 0.06f)
+        val border = if (explicitBorderColor != Color.Unspecified) {
+            explicitBorderColor
+        } else {
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+        }
+        val lip = if (explicitLipColor != Color.Unspecified) {
+            explicitLipColor
+        } else {
+            lerp(explicitContainerColor, Color.Black, 0.25f)
+        }
+        return ResolvedCardAppearance(
+            topColor = top,
+            midColor = explicitContainerColor,
+            bottomColor = bottom,
+            borderColor = border,
+            lipColor = lip,
+            usesDarkSurfaceContent = explicitContainerColor.luminance() < 0.36f,
+        )
+    }
+
+    val (top, mid, bottom, defaultBorder, defaultLip, darkContent) = when (cardStyle) {
+        AppCardStyle.QUIZ_BLUE -> CardPaletteTuple(
+            top = Color(0xFF2288DA),
+            mid = Color(0xFF1267B5),
+            bottom = Color(0xFF0A4A8A),
+            border = Color(0xFF7AD0FF),
+            lip = Color(0xFF063466),
+            darkContent = true,
+        )
+        AppCardStyle.SKY_BLUE -> if (isDarkApp) {
+            CardPaletteTuple(
+                top = Color(0xFF184C75),
+                mid = Color(0xFF11395A),
+                bottom = Color(0xFF0B2842),
+                border = Color(0xFF5FB5F5),
+                lip = Color(0xFF061B2E),
+                darkContent = true,
+            )
+        } else {
+            CardPaletteTuple(
+                top = Color(0xFFEAF6FF),
+                mid = Color(0xFFD7EEFF),
+                bottom = Color(0xFFC0E3FD),
+                border = Color(0xFF53ADEF),
+                lip = Color(0xFF2F8FD6),
+                darkContent = false,
+            )
+        }
+        AppCardStyle.ROYAL_GOLD_BLUE -> CardPaletteTuple(
+            top = Color(0xFF1C538A),
+            mid = Color(0xFF113A66),
+            bottom = Color(0xFF092545),
+            border = RoyalGold,
+            lip = RoyalGoldLip,
+            darkContent = true,
+        )
+        AppCardStyle.GLASS_WHITE -> if (isDarkApp) {
+            CardPaletteTuple(
+                top = Color(0xFF1E2B3E),
+                mid = Color(0xFF172130),
+                bottom = Color(0xFF111926),
+                border = Color(0xFF425B7A),
+                lip = Color(0xFF0A1019),
+                darkContent = true,
+            )
+        } else {
+            CardPaletteTuple(
+                top = Color(0xFFFFFFFF),
+                mid = Color(0xFFF6FAFE),
+                bottom = Color(0xFFEBF3FB),
+                border = Color(0xFFB3D0EA),
+                lip = Color(0xFF93BADB),
+                darkContent = false,
+            )
+        }
+        AppCardStyle.THEME_MATCHED -> CardPaletteTuple(
+            top = lerp(baseSurface, Color.White, 0.06f),
+            mid = baseSurface,
+            bottom = lerp(baseSurface, Color.Black, 0.035f),
+            border = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+            lip = lerp(baseSurface, Color.Black, 0.24f),
+            darkContent = isDarkApp,
+        )
+    }
+
+    val resolvedBorder = if (
+        explicitBorderColor != Color.Unspecified &&
+        cardStyle == AppCardStyle.THEME_MATCHED
+    ) {
+        explicitBorderColor
+    } else if (
+        explicitBorderColor != Color.Unspecified &&
+        explicitBorderColor != MaterialTheme.colorScheme.outline.copy(alpha = 0.45f) &&
+        explicitBorderColor != MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+    ) {
+        if (darkContent && explicitBorderColor.luminance() < 0.42f) {
+            lerp(explicitBorderColor, Color.White, 0.45f)
+        } else {
+            explicitBorderColor
+        }
+    } else {
+        defaultBorder
+    }
+
+    return ResolvedCardAppearance(
+        topColor = top,
+        midColor = mid,
+        bottomColor = bottom,
+        borderColor = resolvedBorder,
+        lipColor = defaultLip,
+        usesDarkSurfaceContent = darkContent,
+    )
+}
+
+private data class CardPaletteTuple(
+    val top: Color,
+    val mid: Color,
+    val bottom: Color,
+    val border: Color,
+    val lip: Color,
+    val darkContent: Boolean,
+)
+
+@Composable
+fun isDarkCardSurface(): Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.45f
+
+@Composable
+fun cardSurfaceAccent(rawAccent: Color): Color {
+    val onDarkSurface = isDarkCardSurface()
+    return if (onDarkSurface && rawAccent.luminance() < 0.48f) {
+        lerp(rawAccent, Color.White, 0.62f)
+    } else {
+        rawAccent
+    }
+}
+
+@Composable
+fun cardInnerSurfaceColor(
+    accent: Color? = null,
+    alpha: Float = 0.52f,
+): Color {
+    return if (isDarkCardSurface()) {
+        val base = Color(0xFF08396B)
+        if (accent != null) {
+            val lightAccent = if (accent.luminance() < 0.45f) lerp(accent, Color.White, 0.58f) else accent
+            lerp(base, lightAccent, 0.16f).copy(alpha = 0.88f)
+        } else {
+            base.copy(alpha = 0.82f)
+        }
+    } else {
+        if (accent != null) {
+            accent.copy(alpha = 0.10f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = alpha)
+        }
+    }
+}
+
+@Composable
+fun cardFilterChipColors(
+    selectedAccent: Color = RoyalGoldTop,
+): SelectableChipColors {
+    val dark = isDarkCardSurface()
+    return if (dark) {
+        val selectedDarkInk = selectedAccent.luminance() > 0.45f
+        FilterChipDefaults.filterChipColors(
+            containerColor = Color(0xFF08396B).copy(alpha = 0.88f),
+            labelColor = Color.White,
+            iconColor = Color(0xFFBAE6FD),
+            selectedContainerColor = selectedAccent,
+            selectedLabelColor = if (selectedDarkInk) Color(0xFF082848) else Color.White,
+            selectedLeadingIconColor = if (selectedDarkInk) Color(0xFF082848) else Color.White,
+        )
+    } else {
+        val selectedDarkInk = selectedAccent.luminance() > 0.55f
+        FilterChipDefaults.filterChipColors(
+            containerColor = Color(0xFFE2F2FE),
+            labelColor = Color(0xFF082848),
+            iconColor = Color(0xFF0E63B3),
+            selectedContainerColor = selectedAccent,
+            selectedLabelColor = if (selectedDarkInk) Color(0xFF082848) else Color.White,
+            selectedLeadingIconColor = if (selectedDarkInk) Color(0xFF082848) else Color.White,
+        )
+    }
+}
+
+@Composable
+fun cardOutlinedTextFieldColors(): TextFieldColors {
+    val dark = isDarkCardSurface()
+    return if (dark) {
+        OutlinedTextFieldDefaults.colors(
+            focusedTextColor = Color.White,
+            unfocusedTextColor = Color.White,
+            cursorColor = RoyalGoldTop,
+            focusedBorderColor = RoyalGoldTop,
+            unfocusedBorderColor = Color(0xFF7AD0FF).copy(alpha = 0.72f),
+            focusedLabelColor = RoyalGoldTop,
+            unfocusedLabelColor = Color(0xFFE0F2FE),
+            focusedPlaceholderColor = Color(0xFFB9DCF7),
+            unfocusedPlaceholderColor = Color(0xFFB9DCF7),
+            focusedContainerColor = Color(0xFF08396B).copy(alpha = 0.75f),
+            unfocusedContainerColor = Color(0xFF07325E).copy(alpha = 0.60f),
+            focusedTrailingIconColor = Color.White,
+            unfocusedTrailingIconColor = Color(0xFFBAE6FD),
+            focusedLeadingIconColor = RoyalGoldTop,
+            unfocusedLeadingIconColor = Color(0xFFBAE6FD),
+            focusedSupportingTextColor = Color(0xFFE0F2FE),
+            unfocusedSupportingTextColor = Color(0xFFB9DCF7),
+        )
+    } else {
+        OutlinedTextFieldDefaults.colors(
+            focusedTextColor = Color(0xFF082848),
+            unfocusedTextColor = Color(0xFF082848),
+            cursorColor = Color(0xFF0E63B3),
+            focusedBorderColor = Color(0xFF0E63B3),
+            unfocusedBorderColor = Color(0xFF53ADEF),
+            focusedLabelColor = Color(0xFF0E63B3),
+            unfocusedLabelColor = Color(0xFF1A4B78),
+            focusedPlaceholderColor = Color(0xFF3E6C96),
+            unfocusedPlaceholderColor = Color(0xFF3E6C96),
+            focusedContainerColor = Color(0xFFF4FAFF),
+            unfocusedContainerColor = Color(0xFFEAF6FF),
+        )
+    }
+}
+
+@Composable
+private fun rememberAdaptedCardColorScheme(
+    base: ColorScheme,
+    cardStyle: AppCardStyle,
+    usesDarkSurfaceContent: Boolean,
+): ColorScheme {
+    return remember(base, cardStyle, usesDarkSurfaceContent) {
+        when {
+            cardStyle == AppCardStyle.QUIZ_BLUE || cardStyle == AppCardStyle.ROYAL_GOLD_BLUE -> base.copy(
+                background = Color(0xFF0B4E8A),
+                onBackground = Color.White,
+                surface = Color(0xFF0E589E),
+                onSurface = Color.White,
+                surfaceVariant = Color(0xFF094078),
+                onSurfaceVariant = Color(0xFFE0F2FE),
+                primary = RoyalGoldTop,
+                onPrimary = Color(0xFF082848),
+                primaryContainer = Color(0xFF083E73),
+                onPrimaryContainer = Color.White,
+                secondary = Color(0xFF8CE99A),
+                onSecondary = Color(0xFF073B1A),
+                secondaryContainer = Color(0xFF0A4B88),
+                onSecondaryContainer = Color(0xFFE0F2FE),
+                tertiaryContainer = Color(0xFF0A447A),
+                onTertiaryContainer = Color.White,
+                outline = Color(0xFF7AD0FF),
+                outlineVariant = Color(0xFF4CA8EB),
+                error = Color(0xFFFFB4AB),
+                onError = Color(0xFF690005),
+                errorContainer = Color(0xFF93000A),
+                onErrorContainer = Color.White,
+                surfaceContainerLowest = Color(0xFF073361),
+                surfaceContainerLow = Color(0xFF0A4785),
+                surfaceContainer = Color(0xFF0C5194),
+                surfaceContainerHigh = Color(0xFF1060AC),
+                surfaceContainerHighest = Color(0xFF156EC2),
+            )
+            usesDarkSurfaceContent -> base.copy(
+                background = Color(0xFF0A2447),
+                onBackground = Color.White,
+                surface = Color(0xFF0E315E),
+                onSurface = Color.White,
+                surfaceVariant = Color(0xFF143E75),
+                onSurfaceVariant = Color(0xFFE0F2FE),
+                primary = if (base.primary.luminance() < 0.45f) RoyalGoldTop else base.primary,
+                onPrimary = Color(0xFF082848),
+                primaryContainer = Color(0xFF092A52),
+                onPrimaryContainer = Color.White,
+                secondaryContainer = Color(0xFF12386B),
+                onSecondaryContainer = Color(0xFFE0F2FE),
+                outline = if (base.outline.luminance() < 0.45f) Color(0xFF7AD0FF) else base.outline,
+                outlineVariant = Color(0xFF3E82C4),
+                error = Color(0xFFFFB4AB),
+                errorContainer = Color(0xFF93000A),
+                onErrorContainer = Color.White,
+                surfaceContainerLow = Color(0xFF0C2A52),
+                surfaceContainer = Color(0xFF0E315E),
+                surfaceContainerHigh = Color(0xFF133D73),
+                surfaceContainerHighest = Color(0xFF184988),
+            )
+            else -> base
+        }
+    }
+}
+
 /**
- * Tactile beveled 3D card container with subtle bottom rim lip.
+ * Tactile beveled 3D card container with customizable Quiz-Blue & royal card styles.
  */
 @Composable
 fun Game3DSurfaceCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
-    borderColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
-    lipColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+    containerColor: Color = Color.Unspecified,
+    borderColor: Color = Color.Unspecified,
+    lipColor: Color = Color.Unspecified,
     cornerRadius: Dp = 20.dp,
     lipHeight: Dp = 3.5.dp,
     contentPadding: Dp = 14.dp,
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val use3d = LocalEnable3dSurfaces.current
+    val cardStyle = LocalAppCardStyle.current
+    val appearance = resolveCardAppearance(
+        cardStyle = cardStyle,
+        explicitContainerColor = containerColor,
+        explicitBorderColor = borderColor,
+        explicitLipColor = lipColor,
+    )
     val effectiveLip = if (use3d) lipHeight else 0.dp
-    val surfaceTop = if (use3d) lerp(containerColor, Color.White, 0.06f) else containerColor
-    val surfaceBottom = if (use3d) lerp(containerColor, Color.Black, 0.035f) else containerColor
-    val effectiveLipColor = if (lipColor == MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)) {
-        lerp(containerColor, Color.Black, 0.24f)
-    } else {
-        lipColor
+    val adaptedColors = rememberAdaptedCardColorScheme(
+        base = MaterialTheme.colorScheme,
+        cardStyle = cardStyle,
+        usesDarkSurfaceContent = appearance.usesDarkSurfaceContent,
+    )
+    val interactionSource = remember { MutableInteractionSource() }
+
+    val cardBody: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    brush = if (use3d) {
+                        Brush.verticalGradient(listOf(appearance.topColor, appearance.midColor, appearance.bottomColor))
+                    } else {
+                        Brush.verticalGradient(listOf(appearance.midColor, appearance.midColor))
+                    },
+                ),
+        ) {
+            if (use3d) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .padding(horizontal = (cornerRadius.value * 0.45f).dp)
+                        .background(Color.White.copy(alpha = if (appearance.usesDarkSurfaceContent) 0.28f else 0.45f)),
+                )
+            }
+            val innerContent: @Composable () -> Unit = {
+                Column(
+                    modifier = Modifier.padding(contentPadding),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    content = content,
+                )
+            }
+            if (appearance.usesDarkSurfaceContent) {
+                MaterialTheme(colorScheme = adaptedColors) {
+                    CompositionLocalProvider(LocalContentColor provides Color.White) {
+                        innerContent()
+                    }
+                }
+            } else {
+                innerContent()
+            }
+        }
     }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = effectiveLip),
+            .padding(bottom = effectiveLip)
+            .let { if (onClick != null) it.bouncyPressScale(interactionSource, pressedScale = 0.96f) else it },
     ) {
         if (use3d && effectiveLip > 0.dp) {
             Box(
@@ -382,52 +1010,49 @@ fun Game3DSurfaceCard(
                     .matchParentSize()
                     .offset(y = effectiveLip)
                     .clip(RoundedCornerShape(cornerRadius))
-                    .background(effectiveLipColor),
+                    .background(appearance.lipColor),
             )
         }
-        Surface(
-            shape = RoundedCornerShape(cornerRadius),
-            color = Color.Transparent,
-            border = BorderStroke(if (use3d) 1.35.dp else 1.dp, borderColor),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Box(
+        if (onClick != null) {
+            Surface(
+                onClick = onClick,
+                interactionSource = interactionSource,
+                shape = RoundedCornerShape(cornerRadius),
+                color = Color.Transparent,
+                border = BorderStroke(if (use3d) 1.4.dp else 1.dp, appearance.borderColor),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        brush = Brush.verticalGradient(listOf(surfaceTop, containerColor, surfaceBottom)),
-                    ),
-            ) {
-                if (use3d) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.dp)
-                            .padding(horizontal = (cornerRadius.value * 0.45f).dp)
-                            .background(Color.White.copy(alpha = 0.24f)),
-                    )
-                }
-                Column(
-                    modifier = Modifier.padding(contentPadding),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    content = content,
-                )
-            }
+                    .minimumInteractiveComponentSize(),
+                content = cardBody,
+            )
+        } else {
+            Surface(
+                shape = RoundedCornerShape(cornerRadius),
+                color = Color.Transparent,
+                border = BorderStroke(if (use3d) 1.4.dp else 1.dp, appearance.borderColor),
+                modifier = Modifier.fillMaxWidth(),
+                content = cardBody,
+            )
         }
     }
 }
 
 /**
- * Clean top HUD bar: Coins on the right, Coffee Energy bar on the left.
+ * Glossy 3D single-row 4-item HUD bar: Coins (+), Hearts (+), Coffee 10-bar, and Fillable Level XP bar.
  */
 @Composable
 fun RoyalHudTopBar(
     level: Int = 1,
+    currentLevelXp: Int = 0,
+    nextLevelXp: Int? = 100,
+    levelProgress: Float = 0f,
     careerScore: Int = 0,
     winStreak: Int = 0,
+    hearts: Int = EconomyAndEnergyEngine.DEFAULT_HEARTS,
     onOpenProfile: () -> Unit = {},
     onOpenAchievements: () -> Unit,
     onOpenCoinShop: (() -> Unit)? = null,
+    onOpenHeartShop: (() -> Unit)? = null,
     coins: Int = 0,
     energyRemaining: Int = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
     energyMax: Int = EconomyAndEnergyEngine.MAX_DAILY_ENERGY,
@@ -446,7 +1071,7 @@ fun RoyalHudTopBar(
     val use3d = LocalEnable3dSurfaces.current
 
     val crownScaleAnim = remember { Animatable(1f) }
-    LaunchedEffect(coins, safeEnergy) {
+    LaunchedEffect(coins, safeEnergy, hearts, level) {
         crownScaleAnim.snapTo(0.92f)
         crownScaleAnim.animateTo(
             targetValue = 1.08f,
@@ -477,6 +1102,8 @@ fun RoyalHudTopBar(
 
     val coffeeBrown = Color(0xFF6F4E37)
     val energyOrange = Color(0xFFF57C00)
+    val heartCrimson = Color(0xFFE53935)
+    val heartLip = Color(0xFFB71C1C)
     val coffeeAccent = when {
         isOrangeBoost -> energyOrange
         exhausted -> ScoreZeroRed
@@ -484,129 +1111,293 @@ fun RoyalHudTopBar(
         else -> coffeeBrown
     }
     val energyInteraction = remember { MutableInteractionSource() }
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val levelInteraction = remember { MutableInteractionSource() }
+    val animatedLevelProgress by animateFloatAsState(
+        targetValue = levelProgress.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        label = "hud_level_xp_progress",
+    )
 
-    val coinsSlot: @Composable () -> Unit = {
-        HudResourcePill(
-            icon = Icons.Rounded.MonetizationOn,
-            iconTint = RoyalGoldTop,
-            iconScaleProvider = { crownScaleAnim.value },
-            label = tr("${formatNum(coins)} سکه", "${formatNum(coins)} Coins"),
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            borderColor = RoyalGold.copy(alpha = 0.72f),
-            lipColor = RoyalGoldLip.copy(alpha = 0.52f),
-            onClick = onOpenAchievements,
-            onPlusClick = onOpenCoinShop,
-            modifier = Modifier.testTag("hud_coins_pill"),
-        )
-    }
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val isCompactHud = maxWidth < 460.dp
+        val isUltraCompact = maxWidth < 360.dp
+        val pillHeight = if (isCompactHud) 40.dp else 44.dp
+        val pillGap = if (isCompactHud) 4.dp else 7.dp
 
-    val energyBarSlot: @Composable () -> Unit = {
-        val pillLip = if (use3d) 3.dp else 0.dp
-        Box(
-            modifier = Modifier
-                .padding(bottom = pillLip)
-                .bouncyPressScale(energyInteraction, pressedScale = 0.94f),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(pillGap),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (use3d) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .offset(y = pillLip)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(coffeeAccent.copy(alpha = 0.38f)),
-                )
-            }
-            Surface(
-                onClick = onEnergyClick,
-                interactionSource = energyInteraction,
-                shape = RoundedCornerShape(999.dp),
-                color = when {
-                    isOrangeBoost -> energyOrange.copy(alpha = 0.14f)
-                    exhausted -> ScoreZeroRed.copy(alpha = 0.14f)
-                    else -> MaterialTheme.colorScheme.surface
-                },
-                border = BorderStroke(1.3.dp, coffeeAccent.copy(alpha = 0.74f)),
-                shadowElevation = if (use3d) 0.dp else 2.dp,
+            // 1. Coins + (+) button
+            HudResourcePill(
+                icon = Icons.Rounded.MonetizationOn,
+                iconTint = RoyalGoldTop,
+                iconScaleProvider = { crownScaleAnim.value },
+                label = formatNum(coins),
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                borderColor = RoyalGold.copy(alpha = 0.85f),
+                lipColor = RoyalGoldLip.copy(alpha = 0.56f),
+                onClick = onOpenAchievements,
+                onPlusClick = onOpenCoinShop,
+                plusTestTag = "hud_coins_plus_button",
+                plusContentDescription = tr(lang, "پکیج روزانه سکه", "Daily Coin Store"),
+                compact = isCompactHud,
+                ultraCompact = isUltraCompact,
+                pillHeight = pillHeight,
+                modifier = Modifier.testTag("hud_coins_pill"),
+            )
+
+            // 2. Hearts + (+) button
+            HudResourcePill(
+                icon = Icons.Rounded.Favorite,
+                iconTint = heartCrimson,
+                iconScaleProvider = { crownScaleAnim.value },
+                label = formatNum(hearts),
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                borderColor = heartCrimson.copy(alpha = 0.72f),
+                lipColor = heartLip.copy(alpha = 0.45f),
+                onClick = onOpenProfile,
+                onPlusClick = onOpenHeartShop,
+                plusTestTag = "hud_hearts_plus_button",
+                plusContentDescription = tr(lang, "فروشگاه قلب", "Hearts Store"),
+                compact = isCompactHud,
+                ultraCompact = isUltraCompact,
+                pillHeight = pillHeight,
+                modifier = Modifier.testTag("hud_hearts_pill"),
+            )
+
+            // 3. Coffee Energy 10-bar
+            val energyLip = if (use3d) 3.dp else 0.dp
+            Box(
                 modifier = Modifier
-                    .height(40.dp)
-                    .minimumInteractiveComponentSize()
-                    .testTag("hud_coffee_energy_pill"),
+                    .weight(1f)
+                    .padding(bottom = energyLip)
+                    .bouncyPressScale(energyInteraction, pressedScale = 0.94f),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.LocalCafe,
-                        contentDescription = tr("انرژی قهوه", "Coffee Energy"),
-                        tint = coffeeAccent,
-                        modifier = Modifier.size(17.dp),
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                if (use3d) {
+                    Box(
                         modifier = Modifier
-                            .width(if (showTimer) 54.dp else 70.dp)
-                            .testTag("coffee_energy_segments_row"),
-                    ) {
-                        for (idx in 0 until safeMax) {
-                            val active = idx < safeEnergy
-                            val segColor = when {
-                                !active -> MaterialTheme.colorScheme.surfaceVariant
-                                isOrangeBoost -> energyOrange
-                                safeEnergy <= 2 -> TerracottaRose
-                                safeEnergy <= 5 -> RoyalGold
-                                else -> EmeraldPlay
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(segColor),
-                            )
-                        }
-                    }
-                    Text(
-                        text = "${formatNum(safeEnergy)}/${formatNum(safeMax)}",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = when {
-                            isOrangeBoost -> energyOrange
-                            exhausted -> ScoreZeroRed
-                            else -> MaterialTheme.colorScheme.onSurface
-                        },
-                        maxLines = 1,
+                            .matchParentSize()
+                            .offset(y = energyLip)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(coffeeAccent.copy(alpha = 0.42f)),
                     )
-                    if (showTimer) {
-                        Text(
-                            text = formatClockText(remainingSeconds, lang),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = coffeeAccent,
-                            maxLines = 1,
-                            modifier = Modifier.testTag("hud_energy_countdown_text"),
+                }
+                Surface(
+                    onClick = onEnergyClick,
+                    interactionSource = energyInteraction,
+                    shape = RoundedCornerShape(999.dp),
+                    color = when {
+                        isOrangeBoost -> energyOrange.copy(alpha = 0.16f)
+                        exhausted -> ScoreZeroRed.copy(alpha = 0.14f)
+                        else -> MaterialTheme.colorScheme.surface
+                    },
+                    border = BorderStroke(1.3.dp, coffeeAccent.copy(alpha = 0.78f)),
+                    shadowElevation = if (use3d) 0.dp else 2.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(pillHeight)
+                        .minimumInteractiveComponentSize()
+                        .testTag("hud_coffee_energy_pill"),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(if (isCompactHud) 4.dp else 6.dp),
+                        modifier = Modifier.padding(
+                            horizontal = if (isCompactHud) 6.dp else 9.dp,
+                            vertical = 3.dp,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.LocalCafe,
+                            contentDescription = tr(lang, "انرژی قهوه", "Coffee Energy"),
+                            tint = coffeeAccent,
+                            modifier = Modifier.size(if (isCompactHud) 15.dp else 17.dp),
                         )
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = "${formatNum(safeEnergy)}/${formatNum(safeMax)}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = if (isUltraCompact) 9.sp else 10.sp,
+                                    ),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = when {
+                                        isOrangeBoost -> energyOrange
+                                        exhausted -> ScoreZeroRed
+                                        else -> MaterialTheme.colorScheme.onSurface
+                                    },
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                                if (showTimer) {
+                                    Text(
+                                        text = formatClockText(remainingSeconds, lang),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = if (isUltraCompact) 8.5.sp else 9.sp,
+                                        ),
+                                        fontWeight = FontWeight.Bold,
+                                        color = coffeeAccent,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.testTag("hud_energy_countdown_text"),
+                                    )
+                                }
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("coffee_energy_segments_row"),
+                            ) {
+                                for (idx in 0 until safeMax) {
+                                    val active = idx < safeEnergy
+                                    val segColor = when {
+                                        !active -> MaterialTheme.colorScheme.surfaceVariant
+                                        isOrangeBoost -> energyOrange
+                                        safeEnergy <= 2 -> TerracottaRose
+                                        safeEnergy <= 5 -> RoyalGold
+                                        else -> EmeraldPlay
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(if (isCompactHud) 6.5.dp else 8.dp)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(segColor),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
-        }
-    }
 
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (isRtl) {
-            coinsSlot()
-            energyBarSlot()
-        } else {
-            energyBarSlot()
-            coinsSlot()
+            // 4. Fillable Level XP Bar (e.g. Lv.8 • 1650/2000)
+            val levelLip = if (use3d) 3.dp else 0.dp
+            Box(
+                modifier = Modifier
+                    .weight(1.06f)
+                    .padding(bottom = levelLip)
+                    .bouncyPressScale(levelInteraction, pressedScale = 0.94f),
+            ) {
+                if (use3d) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .offset(y = levelLip)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(RoyalGoldLip.copy(alpha = 0.7f)),
+                    )
+                }
+                Surface(
+                    onClick = onOpenProfile,
+                    interactionSource = levelInteraction,
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.3.dp, RoyalGold),
+                    shadowElevation = if (use3d) 0.dp else 2.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(pillHeight)
+                        .minimumInteractiveComponentSize()
+                        .testTag("hud_level_pill"),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(if (isCompactHud) 4.dp else 6.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                brush = Brush.verticalGradient(
+                                    listOf(Color(0xFF196CB8), Color(0xFF0C4A86)),
+                                ),
+                            )
+                            .padding(
+                                horizontal = if (isCompactHud) 6.dp else 9.dp,
+                                vertical = 3.dp,
+                            ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = tr(lang, "سطح بازیکن", "Player Level"),
+                            tint = RoyalGoldTop,
+                            modifier = Modifier.size(if (isCompactHud) 15.dp else 17.dp),
+                        )
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = if (isCompactHud) {
+                                        tr(lang, "س.${formatNum(level)}", "Lv.${formatNum(level)}")
+                                    } else {
+                                        tr(lang, "سطح ${formatNum(level)}", "Lv.${formatNum(level)}")
+                                    },
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = if (isUltraCompact) 9.sp else 9.5.sp,
+                                    ),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                                Text(
+                                    text = if (nextLevelXp != null) {
+                                        "${formatNum(currentLevelXp)}/${formatNum(nextLevelXp)}"
+                                    } else {
+                                        "MAX"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = if (isUltraCompact) 8.5.sp else 9.sp,
+                                    ),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = RoyalGoldTop,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.testTag("hud_level_xp_text"),
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(if (isCompactHud) 6.5.dp else 8.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color.White.copy(alpha = 0.22f))
+                                    .testTag("hud_level_progress_bar"),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(animatedLevelProgress.coerceAtLeast(0.04f))
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(
+                                            brush = Brush.horizontalGradient(
+                                                listOf(RoyalGoldTop, RoyalGold),
+                                            ),
+                                        ),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -623,6 +1414,11 @@ private fun HudResourcePill(
     lipColor: Color = borderColor.copy(alpha = 0.55f),
     onClick: () -> Unit,
     onPlusClick: (() -> Unit)? = null,
+    plusTestTag: String = "hud_coins_plus_button",
+    plusContentDescription: String = "",
+    compact: Boolean = false,
+    ultraCompact: Boolean = false,
+    pillHeight: Dp = 40.dp,
     modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -652,17 +1448,22 @@ private fun HudResourcePill(
             border = BorderStroke(1.3.dp, borderColor),
             shadowElevation = if (use3d) 0.dp else 2.dp,
             modifier = Modifier
-                .height(40.dp)
+                .height(pillHeight)
                 .minimumInteractiveComponentSize(),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
                 modifier = Modifier.padding(
-                    start = 10.dp,
-                    end = if (onPlusClick != null) 5.dp else 12.dp,
-                    top = 4.dp,
-                    bottom = 4.dp,
+                    start = if (compact) 6.dp else 9.dp,
+                    end = when {
+                        onPlusClick != null && compact -> 3.dp
+                        onPlusClick != null -> 5.dp
+                        compact -> 7.dp
+                        else -> 11.dp
+                    },
+                    top = 3.dp,
+                    bottom = 3.dp,
                 ),
             ) {
                 Icon(
@@ -670,39 +1471,43 @@ private fun HudResourcePill(
                     contentDescription = null,
                     tint = iconTint,
                     modifier = Modifier
-                        .size(18.dp)
+                        .size(if (ultraCompact) 14.dp else if (compact) 15.dp else 18.dp)
                         .graphicsLayer {
                             val s = iconScaleProvider()
                             scaleX = s
                             scaleY = s
                         },
                 )
-                Spacer(modifier = Modifier.width(5.dp))
+                Spacer(modifier = Modifier.width(if (compact) 3.dp else 5.dp))
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = if (ultraCompact) 10.sp else if (compact) 11.sp else 12.sp,
+                    ),
                     fontWeight = FontWeight.ExtraBold,
                     color = contentColor,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
                 )
                 if (onPlusClick != null) {
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(if (compact) 3.dp else 5.dp))
                     Surface(
                         onClick = onPlusClick,
                         shape = RoundedCornerShape(999.dp),
                         color = EmeraldPlayTop,
                         border = BorderStroke(1.dp, EmeraldPlay),
                         modifier = Modifier
-                            .size(28.dp)
-                            .testTag("hud_coins_plus_button"),
+                            .size(if (ultraCompact) 20.dp else if (compact) 22.dp else 26.dp)
+                            .testTag(plusTestTag),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.Add,
-                                contentDescription = tr(lang, "پکیج روزانه سکه", "Daily Coin Store"),
+                                contentDescription = plusContentDescription.ifBlank {
+                                    tr(lang, "افزایش موجودی", "Add More")
+                                },
                                 tint = Color.White,
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(if (compact) 13.dp else 15.dp),
                             )
                         }
                     }
@@ -1244,34 +2049,46 @@ fun LetterRouletteBanner(
 fun SectionCrownHeader(
     title: String,
     icon: ImageVector = Icons.Rounded.AutoAwesome,
-    accentColor: Color = RoyalGold,
+    accentColor: Color = RoyalGoldTop,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    val visibleAccent = if (accentColor.luminance() < 0.48f) {
+        lerp(accentColor, Color.White, 0.58f)
+    } else {
+        accentColor
+    }
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = Color(0xFF0C4F8D).copy(alpha = 0.86f),
+        border = BorderStroke(1.dp, Color(0xFF7AD0FF).copy(alpha = 0.55f)),
         modifier = modifier,
     ) {
-        Surface(
-            shape = CircleShape,
-            color = accentColor.copy(alpha = 0.18f),
-            modifier = Modifier.size(28.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(16.dp),
-                )
+            Surface(
+                shape = CircleShape,
+                color = visibleAccent.copy(alpha = 0.22f),
+                modifier = Modifier.size(26.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = visibleAccent,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
             }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+            )
         }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.primary,
-        )
     }
 }
 
@@ -1300,6 +2117,8 @@ fun DailyCoffeeEnergyBarCard(
         contentPadding = 12.dp,
         modifier = modifier.testTag("daily_coffee_energy_card"),
     ) {
+        val visibleAccent = cardSurfaceAccent(accentColor)
+        val visibleExhaustedRed = cardSurfaceAccent(ScoreZeroRed)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1312,14 +2131,14 @@ fun DailyCoffeeEnergyBarCard(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = accentColor.copy(alpha = 0.14f),
+                    color = visibleAccent.copy(alpha = 0.22f),
                     modifier = Modifier.size(36.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.LocalCafe,
                             contentDescription = tr("انرژی روزانه قهوه", "Daily Coffee Energy"),
-                            tint = accentColor,
+                            tint = visibleAccent,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -1344,15 +2163,15 @@ fun DailyCoffeeEnergyBarCard(
                             )
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (exhausted) ScoreZeroRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (exhausted) visibleExhaustedRed else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             Surface(
                 onClick = onOpenTiredDialog,
                 shape = RoundedCornerShape(999.dp),
-                color = accentColor.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.5f)),
+                color = cardInnerSurfaceColor(visibleAccent),
+                border = BorderStroke(1.dp, visibleAccent.copy(alpha = 0.65f)),
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .testTag("coffee_energy_badge_button"),
@@ -1361,7 +2180,7 @@ fun DailyCoffeeEnergyBarCard(
                     text = "${formatNum(current)} / ${formatNum(max)}",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    color = accentColor,
+                    color = visibleAccent,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                 )
             }
@@ -1439,13 +2258,16 @@ fun TiredEnergyDialog(
     val nextIntervalMinutes = EconomyAndEnergyEngine.recoveryDurationMinutesForEnergy(safeEnergy)
 
     val coffeeBrown = Color(0xFF6F4E37)
+    val visibleCoffee = cardSurfaceAccent(coffeeBrown)
     val energyOrange = Color(0xFFF57C00)
+    val visibleRed = cardSurfaceAccent(ScoreZeroRed)
+    val visibleGold = cardSurfaceAccent(RoyalGoldLip)
 
     val iconTint = when {
         isOrangeBoost -> energyOrange
-        isFull -> EmeraldPlay
-        isExhausted -> ScoreZeroRed
-        else -> coffeeBrown
+        isFull -> cardSurfaceAccent(EmeraldPlay)
+        isExhausted -> visibleRed
+        else -> visibleCoffee
     }
     val iconVector = when {
         isFull && !isOrangeBoost -> Icons.Rounded.CheckCircle
@@ -1505,7 +2327,7 @@ fun TiredEnergyDialog(
                             Icon(
                                 imageVector = Icons.Rounded.MonetizationOn,
                                 contentDescription = null,
-                                tint = RoyalGoldLip,
+                                tint = visibleGold,
                                 modifier = Modifier.size(16.dp),
                             )
                             Text(
@@ -1559,8 +2381,8 @@ fun TiredEnergyDialog(
                     !isExhausted -> {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = coffeeBrown.copy(alpha = 0.09f),
-                            border = BorderStroke(1.dp, coffeeBrown.copy(alpha = 0.28f)),
+                            color = visibleCoffee.copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, visibleCoffee.copy(alpha = 0.35f)),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
@@ -1575,7 +2397,7 @@ fun TiredEnergyDialog(
                                     Icon(
                                         imageVector = Icons.Rounded.Timer,
                                         contentDescription = null,
-                                        tint = coffeeBrown,
+                                        tint = visibleCoffee,
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Text(
@@ -1594,7 +2416,7 @@ fun TiredEnergyDialog(
                                         },
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = coffeeBrown,
+                                        color = visibleCoffee,
                                     )
                                 }
                                 Text(
@@ -1679,8 +2501,8 @@ fun TiredEnergyDialog(
                         if (remainingSeconds > 0) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = ScoreZeroRed.copy(alpha = 0.08f),
-                                border = BorderStroke(1.dp, ScoreZeroRed.copy(alpha = 0.28f)),
+                                color = visibleRed.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, visibleRed.copy(alpha = 0.35f)),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Row(
@@ -1691,7 +2513,7 @@ fun TiredEnergyDialog(
                                     Icon(
                                         imageVector = Icons.Rounded.Timer,
                                         contentDescription = null,
-                                        tint = ScoreZeroRed,
+                                        tint = visibleRed,
                                         modifier = Modifier.size(17.dp),
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -1703,7 +2525,7 @@ fun TiredEnergyDialog(
                                         ),
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = ScoreZeroRed,
+                                        color = visibleRed,
                                     )
                                 }
                             }
@@ -1774,8 +2596,8 @@ fun TiredEnergyDialog(
                             OutlinedButton(
                                 onClick = onDismiss,
                                 shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.2.dp, ScoreZeroRed.copy(alpha = 0.65f)),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = ScoreZeroRed),
+                                border = BorderStroke(1.2.dp, visibleRed.copy(alpha = 0.65f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = visibleRed),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .minimumInteractiveComponentSize()
@@ -1799,5 +2621,230 @@ fun TiredEnergyDialog(
             }
         },
         confirmButton = {},
+    )
+}
+
+@Composable
+fun HeartsShopDialog(
+    currentHearts: Int,
+    playerCoins: Int,
+    onBuyPack: (packAmount: Int, costCoins: Int) -> Unit,
+    onOpenCoinShop: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val lang = currentAppLanguage()
+    val heartCrimson = Color(0xFFE53935)
+    val smallAmount = EconomyAndEnergyEngine.HEART_PACK_AMOUNT
+    val smallCost = EconomyAndEnergyEngine.HEART_PACK_COST_COINS
+    val megaAmount = EconomyAndEnergyEngine.HEART_MEGA_PACK_AMOUNT
+    val megaCost = EconomyAndEnergyEngine.HEART_MEGA_PACK_COST_COINS
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Surface(
+                shape = CircleShape,
+                color = heartCrimson.copy(alpha = 0.16f),
+                modifier = Modifier.size(62.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Favorite,
+                        contentDescription = tr(lang, "فروشگاه قلب", "Hearts Store"),
+                        tint = heartCrimson,
+                        modifier = Modifier.size(34.dp),
+                    )
+                }
+            }
+        },
+        title = {
+            Text(
+                text = trTone(
+                    lang,
+                    "افزایش قلب‌های بازی ❤️",
+                    "قلب اضافه کن و با خیال راحت بجنگ! ❤️✨",
+                    "Refill & Stock Up Hearts ❤️",
+                ),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("hearts_shop_dialog_title"),
+            )
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = heartCrimson.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, heartCrimson.copy(alpha = 0.45f)),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Favorite,
+                                contentDescription = null,
+                                tint = heartCrimson,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = tr(lang, "قلب: ${formatNum(currentHearts)}", "Hearts: ${formatNum(currentHearts)}"),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = RoyalGoldTop.copy(alpha = 0.18f),
+                        border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.45f)),
+                    ) {
+                        val visibleGold = cardSurfaceAccent(RoyalGoldLip)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MonetizationOn,
+                                contentDescription = null,
+                                tint = visibleGold,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = tr(lang, "سکه: ${formatNum(playerCoins)}", "Coins: ${formatNum(playerCoins)}"),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = trTone(
+                        lang,
+                        "برای تمدید جان در رقابت‌ها و شروع مسابقات بیشتر می‌توانید با سکه‌های خود قلب تهیه کنید.",
+                        "با سکه‌هایی که جمع کردی قلب بخر یا از پکیج سکه روزانه سکه رایگان بگیر!",
+                        "Exchange your coins for extra Hearts so you never slow down in tough matches.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Button(
+                    onClick = { onBuyPack(smallAmount, smallCost) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = heartCrimson,
+                        contentColor = Color.White,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("heart_pack_small_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Favorite,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = trTone(
+                            lang,
+                            "+${formatNum(smallAmount)} قلب • ${formatNum(smallCost)} سکه",
+                            "پک سریع: +${formatNum(smallAmount)} قلب (${formatNum(smallCost)} سکه)",
+                            "+${formatNum(smallAmount)} Hearts • ${formatNum(smallCost)} Coins",
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+
+                Button(
+                    onClick = { onBuyPack(megaAmount, megaCost) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = RoyalNavy,
+                        contentColor = RoyalGoldTop,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("heart_pack_mega_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = trTone(
+                            lang,
+                            "بسته ویژه: +${formatNum(megaAmount)} قلب • ${formatNum(megaCost)} سکه",
+                            "بسته طلایی: +${formatNum(megaAmount)} قلب (${formatNum(megaCost)} سکه) 🔥",
+                            "Mega Pack: +${formatNum(megaAmount)} Hearts • ${formatNum(megaCost)} Coins",
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+
+                if (playerCoins < smallCost) {
+                    val visibleShopGold = cardSurfaceAccent(RoyalGoldLip)
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onOpenCoinShop()
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.2.dp, RoyalGold),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .testTag("heart_shop_get_coins_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MonetizationOn,
+                            contentDescription = null,
+                            tint = visibleShopGold,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = tr(lang, "دریافت سکه رایگان روزانه", "Get Free Daily Coins"),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("heart_shop_exit_button"),
+            ) {
+                Text(
+                    text = trTone(lang, "بستن", "باشه", "Close"),
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        },
     )
 }

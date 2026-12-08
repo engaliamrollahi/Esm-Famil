@@ -65,8 +65,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -100,6 +102,9 @@ import com.example.ui.components.OnlineLobbyCard
 import com.example.ui.components.RoyalHudTopBar
 import com.example.ui.components.SectionCrownHeader
 import com.example.ui.components.bouncyPressScale
+import com.example.ui.components.cardSurfaceAccent
+import com.example.ui.components.resolveCardAppearance
+import com.example.ui.theme.LocalAppCardStyle
 import com.example.ui.localization.badge
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.currentPersonaProfile
@@ -164,6 +169,7 @@ fun HomeSetupScreen(
     energyState: EnergyState = EnergyState(),
     onOpenTiredDialog: () -> Unit = {},
     onOpenCoinShop: () -> Unit = {},
+    onOpenHeartShop: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
@@ -199,11 +205,18 @@ fun HomeSetupScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Top HUD Strip: Coins on the right, Coffee Energy bar on the left
+            // Top HUD Strip: Single-row 4-item bar (Coins+, Hearts+, Coffee 10-bar, Fillable Level XP)
             RoyalHudTopBar(
+                level = stats.levelInfo.level,
+                currentLevelXp = stats.effectiveLevelXp,
+                nextLevelXp = stats.levelInfo.nextLevelXp,
+                levelProgress = stats.levelInfo.progressFractionXp(stats.effectiveLevelXp),
+                hearts = stats.hearts,
+                onOpenProfile = onOpenProfile,
                 onOpenAchievements = onOpenAchievements,
                 coins = stats.coins,
                 onOpenCoinShop = onOpenCoinShop,
+                onOpenHeartShop = onOpenHeartShop,
                 energyRemaining = energyState.clampedEnergy,
                 energyMax = energyState.maxEnergy,
                 energyState = energyState,
@@ -226,6 +239,7 @@ fun HomeSetupScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    val cardStyle = LocalAppCardStyle.current
                     GameMode.entries.forEach { mode ->
                         val selected = selectedGameMode == mode
                         val modeInteraction = remember(mode) { MutableInteractionSource() }
@@ -235,7 +249,7 @@ fun HomeSetupScreen(
                             label = "mode_scale_${mode.name}",
                         )
                         val lipHeight by animateDpAsState(
-                            targetValue = if (!use3d) 0.dp else if (selected) 4.dp else 2.dp,
+                            targetValue = if (!use3d) 0.dp else if (selected) 4.5.dp else 2.5.dp,
                             animationSpec = tween(if (animationsOff) 0 else 180),
                             label = "mode_lip_${mode.name}",
                         )
@@ -244,21 +258,28 @@ fun HomeSetupScreen(
                             GameMode.LOCAL_NETWORK -> LapisBlue
                             GameMode.ONLINE -> RoyalGold
                         }
-                        val containerColor by animateColorAsState(
+                        val cardAppearance = resolveCardAppearance(cardStyle = cardStyle)
+                        val visibleAccent = cardSurfaceAccent(modeAccent)
+                        val topTone by animateColorAsState(
                             targetValue = if (selected) {
-                                modeAccent.copy(alpha = 0.14f)
+                                lerp(cardAppearance.topColor, modeAccent, if (cardAppearance.usesDarkSurfaceContent) 0.34f else 0.20f)
                             } else {
-                                MaterialTheme.colorScheme.surface
+                                cardAppearance.topColor
                             },
                             animationSpec = tween(if (animationsOff) 0 else 200),
-                            label = "mode_bg_${mode.name}",
+                            label = "mode_top_${mode.name}",
+                        )
+                        val bottomTone by animateColorAsState(
+                            targetValue = if (selected) {
+                                lerp(cardAppearance.bottomColor, modeAccent, if (cardAppearance.usesDarkSurfaceContent) 0.28f else 0.14f)
+                            } else {
+                                cardAppearance.bottomColor
+                            },
+                            animationSpec = tween(if (animationsOff) 0 else 200),
+                            label = "mode_bottom_${mode.name}",
                         )
                         val borderColor by animateColorAsState(
-                            targetValue = if (selected) {
-                                modeAccent
-                            } else {
-                                MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)
-                            },
+                            targetValue = if (selected) visibleAccent else cardAppearance.borderColor,
                             animationSpec = tween(if (animationsOff) 0 else 200),
                             label = "mode_border_${mode.name}",
                         )
@@ -283,16 +304,16 @@ fun HomeSetupScreen(
                                         .matchParentSize()
                                         .offset(y = lipHeight)
                                         .clip(RoundedCornerShape(18.dp))
-                                        .background(if (selected) modeAccent.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                                        .background(if (selected) lerp(cardAppearance.lipColor, modeAccent, 0.45f) else cardAppearance.lipColor),
                                 )
                             }
                             Surface(
                                 onClick = { onSelectGameMode(mode) },
                                 interactionSource = modeInteraction,
                                 shape = RoundedCornerShape(18.dp),
-                                color = containerColor,
+                                color = Color.Transparent,
                                 border = BorderStroke(
-                                    width = if (selected) 2.dp else 1.dp,
+                                    width = if (selected) 2.dp else 1.2.dp,
                                     color = borderColor,
                                 ),
                                 modifier = Modifier
@@ -304,7 +325,10 @@ fun HomeSetupScreen(
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(Brush.verticalGradient(listOf(topTone, bottomTone)))
+                                        .padding(horizontal = 8.dp, vertical = 12.dp),
                                 ) {
                                     Box(
                                         contentAlignment = Alignment.Center,
@@ -312,13 +336,13 @@ fun HomeSetupScreen(
                                             .size(40.dp)
                                             .clip(CircleShape)
                                             .background(
-                                                if (selected) modeAccent else modeAccent.copy(alpha = 0.14f)
+                                                if (selected) modeAccent else visibleAccent.copy(alpha = 0.22f)
                                             ),
                                     ) {
                                         Icon(
                                             imageVector = icon,
                                             contentDescription = mode.title(lang),
-                                            tint = if (selected) Color.White else modeAccent,
+                                            tint = if (selected) Color.White else visibleAccent,
                                             modifier = Modifier.size(22.dp),
                                         )
                                     }
@@ -327,13 +351,13 @@ fun HomeSetupScreen(
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.ExtraBold,
                                         textAlign = TextAlign.Center,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = if (cardAppearance.usesDarkSurfaceContent) Color.White else MaterialTheme.colorScheme.onSurface,
                                     )
                                     Text(
                                         text = mode.shortSubtitle(lang),
                                         style = MaterialTheme.typography.labelSmall,
                                         textAlign = TextAlign.Center,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (cardAppearance.usesDarkSurfaceContent) Color(0xFFE0F2FE) else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }

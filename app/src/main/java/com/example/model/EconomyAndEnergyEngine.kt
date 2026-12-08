@@ -35,8 +35,8 @@ data class EnergyState(
 ) {
     val isExhausted: Boolean get() = currentEnergy <= 0
     val isFullOrBoosted: Boolean get() = currentEnergy >= maxEnergy
-    val clampedEnergy: Int get() = currentEnergy.coerceIn(0, EconomyAndEnergyEngine.MAX_BOOSTED_ENERGY)
-    val isOrangeBoosted: Boolean get() = energyDrinkBoostActive && currentEnergy > maxEnergy
+    val clampedEnergy: Int get() = currentEnergy.coerceIn(0, EconomyAndEnergyEngine.MAX_STORED_ENERGY)
+    val isOrangeBoosted: Boolean get() = (energyDrinkBoostActive || currentEnergy > maxEnergy) && currentEnergy > maxEnergy
 
     fun remainingRecoveryMs(nowMs: Long = System.currentTimeMillis()): Long {
         if (currentEnergy >= maxEnergy || nextRecoveryAtMs <= 0L) return 0L
@@ -59,6 +59,21 @@ data class EnergyPurchaseResult(
     val succeeded: Boolean get() = status == EnergyPurchaseStatus.SUCCESS
 }
 
+enum class HeartPurchaseStatus {
+    SUCCESS,
+    INSUFFICIENT_COINS,
+}
+
+data class HeartPurchaseResult(
+    val status: HeartPurchaseStatus,
+    val heartsAfter: Int,
+    val remainingCoins: Int,
+    val addedHearts: Int,
+    val requiredCoins: Int,
+) {
+    val succeeded: Boolean get() = status == HeartPurchaseStatus.SUCCESS
+}
+
 enum class DailyPromoTier(
     val id: String,
     val coinReward: Int,
@@ -73,16 +88,74 @@ enum class DailyPromoTier(
     GOLD("tier_gold", 100, 15, "پکیج طلایی", "Gold Pack", "بیشترین سکه", "Best Value"),
 }
 
+data class PromoCodeReward(
+    val code: String,
+    val coffeeEnergy: Int = 0,
+    val hearts: Int = 0,
+    val levelUpXp: Int = 0,
+    val coins: Int = 0,
+    val titleFa: String,
+    val titleEn: String,
+)
+
+enum class PromoCodeRedeemStatus {
+    SUCCESS,
+    EMPTY_CODE,
+    INVALID_CODE,
+    ALREADY_REDEEMED,
+}
+
+data class PromoCodeRedeemResult(
+    val status: PromoCodeRedeemStatus,
+    val reward: PromoCodeReward? = null,
+    val energyAfter: Int = 0,
+    val heartsAfter: Int = 0,
+    val levelPointsAfter: Int = 0,
+    val oldLevel: Int = 1,
+    val newLevel: Int = 1,
+    val levelUpEnergyRefilled: Boolean = false,
+) {
+    val leveledUp: Boolean get() = newLevel > oldLevel
+}
+
+object PromoCodeCatalog {
+    val codes: List<PromoCodeReward> = listOf(
+        PromoCodeReward(
+            code = "new",
+            coffeeEnergy = 10,
+            hearts = 10,
+            levelUpXp = 100,
+            coins = 0,
+            titleFa = "هدیه شروع طلایی",
+            titleEn = "New Player Gift Pack",
+        ),
+    )
+
+    fun find(rawCode: String?): PromoCodeReward? {
+        val clean = rawCode?.trim()?.lowercase(Locale.US).orEmpty()
+        if (clean.isEmpty()) return null
+        return codes.firstOrNull { it.code.equals(clean, ignoreCase = true) }
+    }
+}
+
 object EconomyAndEnergyEngine {
+    const val DEFAULT_HEARTS = 5
     const val COINS_FOR_WIN = 100
     const val COINS_FOR_DRAW = 50
     const val COINS_FOR_LOSS = 10
     const val COINS_PER_GAME_POINT = 1
     const val MAX_DAILY_ENERGY = 10
+    const val LEVEL_UP_REFILL_ENERGY = 10
     const val ENERGY_DRINK_AMOUNT = 15
     const val MAX_BOOSTED_ENERGY = 15
+    const val MAX_STORED_ENERGY = 99
     const val COFFEE_COST_COINS = 10
     const val ENERGY_DRINK_COST_COINS = 100
+    const val HEART_PACK_AMOUNT = 5
+    const val HEART_PACK_COST_COINS = 50
+    const val HEART_MEGA_PACK_AMOUNT = 15
+    const val HEART_MEGA_PACK_COST_COINS = 120
+    const val MAX_STORED_HEARTS = 999
     const val REWARDED_AD_SHOWCASE_COINS = 15
 
     fun localTodayDateKey(nowMs: Long = System.currentTimeMillis()): String {
@@ -161,13 +234,13 @@ object EconomyAndEnergyEngine {
         state: EnergyState,
         nowMs: Long = System.currentTimeMillis(),
     ): EnergyState {
-        var energy = state.currentEnergy.coerceIn(0, MAX_BOOSTED_ENERGY)
+        var energy = state.currentEnergy.coerceIn(0, MAX_STORED_ENERGY)
         if (energy >= MAX_DAILY_ENERGY) {
             return state.copy(
                 currentEnergy = energy,
                 maxEnergy = MAX_DAILY_ENERGY,
                 nextRecoveryAtMs = 0L,
-                energyDrinkBoostActive = state.energyDrinkBoostActive && energy > MAX_DAILY_ENERGY,
+                energyDrinkBoostActive = (state.energyDrinkBoostActive || energy > MAX_DAILY_ENERGY) && energy > MAX_DAILY_ENERGY,
             )
         }
         var nextAt = state.nextRecoveryAtMs
@@ -196,7 +269,7 @@ object EconomyAndEnergyEngine {
         todayDateKey: String = localTodayDateKey(),
         nowMs: Long = System.currentTimeMillis(),
     ): EnergyState {
-        val clamped = state.currentEnergy.coerceIn(0, MAX_BOOSTED_ENERGY)
+        val clamped = state.currentEnergy.coerceIn(0, MAX_STORED_ENERGY)
         if (state.lastResetDateKey != todayDateKey) {
             return if (clamped < MAX_DAILY_ENERGY) {
                 EnergyState(
@@ -212,7 +285,7 @@ object EconomyAndEnergyEngine {
                     maxEnergy = MAX_DAILY_ENERGY,
                     lastResetDateKey = todayDateKey,
                     nextRecoveryAtMs = 0L,
-                    energyDrinkBoostActive = state.energyDrinkBoostActive && clamped > MAX_DAILY_ENERGY,
+                    energyDrinkBoostActive = (state.energyDrinkBoostActive || clamped > MAX_DAILY_ENERGY) && clamped > MAX_DAILY_ENERGY,
                 )
             }
         }
@@ -353,6 +426,74 @@ object EconomyAndEnergyEngine {
             lastResetDateKey = todayDateKey,
             nextRecoveryAtMs = 0L,
             energyDrinkBoostActive = false,
+        )
+    }
+
+    fun grantPromoCoffeeEnergy(
+        state: EnergyState,
+        coffeeAmount: Int,
+        todayDateKey: String = localTodayDateKey(),
+        nowMs: Long = System.currentTimeMillis(),
+    ): EnergyState {
+        val normalized = normalizeEnergyForDate(state, todayDateKey, nowMs)
+        val safeAdd = coffeeAmount.coerceAtLeast(0)
+        val nextEnergy = (normalized.currentEnergy + safeAdd).coerceIn(0, MAX_STORED_ENERGY)
+        val nextTimer = if (nextEnergy >= MAX_DAILY_ENERGY) {
+            0L
+        } else {
+            nowMs + recoveryDurationMsForEnergy(nextEnergy)
+        }
+        return normalized.copy(
+            currentEnergy = nextEnergy,
+            maxEnergy = MAX_DAILY_ENERGY,
+            lastResetDateKey = todayDateKey,
+            nextRecoveryAtMs = nextTimer,
+            energyDrinkBoostActive = normalized.energyDrinkBoostActive || nextEnergy > MAX_DAILY_ENERGY,
+        )
+    }
+
+    fun applyLevelUpEnergyRefill(
+        state: EnergyState,
+        todayDateKey: String = localTodayDateKey(),
+        nowMs: Long = System.currentTimeMillis(),
+    ): EnergyState {
+        val normalized = normalizeEnergyForDate(state, todayDateKey, nowMs)
+        val nextEnergy = maxOf(normalized.currentEnergy, LEVEL_UP_REFILL_ENERGY)
+        return normalized.copy(
+            currentEnergy = nextEnergy,
+            maxEnergy = MAX_DAILY_ENERGY,
+            lastResetDateKey = todayDateKey,
+            nextRecoveryAtMs = 0L,
+            energyDrinkBoostActive = normalized.energyDrinkBoostActive && nextEnergy > MAX_DAILY_ENERGY,
+        )
+    }
+
+    fun purchaseHeartsPack(
+        currentHearts: Int,
+        currentCoins: Int,
+        packAmount: Int = HEART_PACK_AMOUNT,
+        costCoins: Int = HEART_PACK_COST_COINS,
+    ): HeartPurchaseResult {
+        val safeHearts = currentHearts.coerceAtLeast(0)
+        val safeCoins = currentCoins.coerceAtLeast(0)
+        val safePack = packAmount.coerceAtLeast(1)
+        val safeCost = costCoins.coerceAtLeast(0)
+        if (safeCoins < safeCost) {
+            return HeartPurchaseResult(
+                status = HeartPurchaseStatus.INSUFFICIENT_COINS,
+                heartsAfter = safeHearts,
+                remainingCoins = safeCoins,
+                addedHearts = 0,
+                requiredCoins = safeCost,
+            )
+        }
+        val nextHearts = (safeHearts + safePack).coerceAtMost(MAX_STORED_HEARTS)
+        return HeartPurchaseResult(
+            status = HeartPurchaseStatus.SUCCESS,
+            heartsAfter = nextHearts,
+            remainingCoins = (safeCoins - safeCost).coerceAtLeast(0),
+            addedHearts = nextHearts - safeHearts,
+            requiredCoins = safeCost,
         )
     }
 }

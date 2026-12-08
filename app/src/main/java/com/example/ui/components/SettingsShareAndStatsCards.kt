@@ -139,9 +139,6 @@ fun AppShareSettingsCard(
     }
 
     Game3DSurfaceCard(
-        containerColor = MaterialTheme.colorScheme.surface,
-        borderColor = if (shareExpanded) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-        lipColor = if (shareExpanded) MaterialTheme.colorScheme.primary.copy(alpha = 0.38f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
         cornerRadius = 20.dp,
         lipHeight = if (shareExpanded) 4.dp else 3.dp,
         contentPadding = 14.dp,
@@ -150,7 +147,7 @@ fun AppShareSettingsCard(
             Surface(
                 onClick = { shareExpanded = !shareExpanded },
                 shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (shareExpanded) 0.42f else 0.22f),
+                color = if (shareExpanded) cardInnerSurfaceColor(MaterialTheme.colorScheme.primary, 0.2f) else cardInnerSurfaceColor(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .minimumInteractiveComponentSize()
@@ -165,7 +162,7 @@ fun AppShareSettingsCard(
                 ) {
                     Surface(
                         shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
                         modifier = Modifier.size(40.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -216,7 +213,7 @@ fun AppShareSettingsCard(
 
                     compatibilityReport?.let { report ->
                         val isUniversal = report.isUniversalStandalone
-                        val pillColor = if (isUniversal) EmeraldPlay else RoyalGold
+                        val pillColor = cardSurfaceAccent(if (isUniversal) EmeraldPlay else RoyalGold)
                         val statusText = if (isUniversal) {
                             tr(
                                 language,
@@ -232,8 +229,8 @@ fun AppShareSettingsCard(
                         }
                         Surface(
                             shape = MaterialTheme.shapes.small,
-                            color = pillColor.copy(alpha = 0.11f),
-                            border = BorderStroke(1.dp, pillColor.copy(alpha = 0.32f)),
+                            color = cardInnerSurfaceColor(pillColor, 0.15f),
+                            border = BorderStroke(1.dp, pillColor.copy(alpha = 0.48f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("settings_share_compatibility_badge"),
@@ -249,6 +246,8 @@ fun AppShareSettingsCard(
 
                     // Option 1: Direct Send
                     val directInteraction = remember { MutableInteractionSource() }
+                    val visibleEmerald = cardSurfaceAccent(EmeraldPlay)
+                    val visibleLapis = cardSurfaceAccent(LapisBlue)
                     Surface(
                         onClick = {
                             if (isPreparingDirectShare || exportingFormat != null) return@Surface
@@ -297,8 +296,8 @@ fun AppShareSettingsCard(
                         },
                         interactionSource = directInteraction,
                         shape = MaterialTheme.shapes.medium,
-                        color = EmeraldPlay.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, EmeraldPlay.copy(alpha = 0.4f)),
+                        color = cardInnerSurfaceColor(visibleEmerald, 0.14f),
+                        border = BorderStroke(1.dp, visibleEmerald.copy(alpha = 0.55f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()
@@ -314,21 +313,21 @@ fun AppShareSettingsCard(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = EmeraldPlay.copy(alpha = 0.18f),
+                                color = visibleEmerald.copy(alpha = 0.22f),
                                 modifier = Modifier.size(38.dp),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     if (isPreparingDirectShare) {
                                         CircularProgressIndicator(
                                             strokeWidth = 2.5.dp,
-                                            color = EmeraldPlay,
+                                            color = visibleEmerald,
                                             modifier = Modifier.size(20.dp),
                                         )
                                     } else {
                                         Icon(
                                             imageVector = Icons.Rounded.SendToMobile,
                                             contentDescription = null,
-                                            tint = EmeraldPlay,
+                                            tint = visibleEmerald,
                                         )
                                     }
                                 }
@@ -358,10 +357,10 @@ fun AppShareSettingsCard(
                         onClick = { saveFormatsExpanded = !saveFormatsExpanded },
                         interactionSource = saveInteraction,
                         shape = MaterialTheme.shapes.medium,
-                        color = LapisBlue.copy(alpha = if (saveFormatsExpanded) 0.16f else 0.10f),
+                        color = cardInnerSurfaceColor(visibleLapis, if (saveFormatsExpanded) 0.18f else 0.12f),
                         border = BorderStroke(
                             width = if (saveFormatsExpanded) 1.5.dp else 1.dp,
-                            color = LapisBlue.copy(alpha = 0.45f),
+                            color = visibleLapis.copy(alpha = 0.55f),
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -378,14 +377,14 @@ fun AppShareSettingsCard(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = LapisBlue.copy(alpha = 0.18f),
+                                color = visibleLapis.copy(alpha = 0.22f),
                                 modifier = Modifier.size(38.dp),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Rounded.Download,
                                         contentDescription = null,
-                                        tint = LapisBlue,
+                                        tint = visibleLapis,
                                     )
                                 }
                             }
@@ -499,8 +498,8 @@ fun AppShareSettingsCard(
                                 val sizeLabel = Formatter.formatShortFileSize(context, saved.bytesWritten)
                                 Surface(
                                     shape = MaterialTheme.shapes.small,
-                                    color = EmeraldPlay.copy(alpha = 0.12f),
-                                    border = BorderStroke(1.dp, EmeraldPlay.copy(alpha = 0.35f)),
+                                    color = cardInnerSurfaceColor(visibleEmerald, 0.16f),
+                                    border = BorderStroke(1.dp, visibleEmerald.copy(alpha = 0.48f)),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("settings_export_result_banner"),
@@ -513,7 +512,7 @@ fun AppShareSettingsCard(
                                         Icon(
                                             imageVector = Icons.Rounded.CheckCircle,
                                             contentDescription = null,
-                                            tint = EmeraldPlay,
+                                            tint = visibleEmerald,
                                             modifier = Modifier.size(18.dp),
                                         )
                                         Text(
@@ -547,13 +546,14 @@ private fun AppExportFormatChip(
     modifier: Modifier = Modifier,
 ) {
     val interaction = remember(format) { MutableInteractionSource() }
+    val safeAccent = cardSurfaceAccent(accentColor)
     Surface(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interaction,
         shape = MaterialTheme.shapes.medium,
-        color = accentColor.copy(alpha = 0.12f),
-        border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.45f)),
+        color = cardInnerSurfaceColor(safeAccent, 0.16f),
+        border = BorderStroke(1.2.dp, safeAccent.copy(alpha = 0.55f)),
         modifier = modifier
             .minimumInteractiveComponentSize()
             .bouncyPressScale(interaction, pressedScale = 0.94f),
@@ -566,14 +566,14 @@ private fun AppExportFormatChip(
             if (isLoading) {
                 CircularProgressIndicator(
                     strokeWidth = 2.4.dp,
-                    color = accentColor,
+                    color = safeAccent,
                     modifier = Modifier.size(22.dp),
                 )
             } else {
                 Icon(
                     imageVector = icon,
                     contentDescription = format.label,
-                    tint = accentColor,
+                    tint = safeAccent,
                     modifier = Modifier.size(22.dp),
                 )
             }

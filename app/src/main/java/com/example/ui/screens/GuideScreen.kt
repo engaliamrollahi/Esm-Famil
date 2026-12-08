@@ -85,7 +85,9 @@ import com.example.ai.GeminiTextAssistUiState
 import com.example.data.VariantTextHelper
 import com.example.model.Category
 import com.example.model.GameVariant
+import com.example.ui.components.Game3DSurfaceCard
 import com.example.ui.components.GeminiTextAssistCard
+import com.example.ui.components.cardSurfaceAccent
 import com.example.ui.localization.badge
 import com.example.ui.localization.currentAiBrand
 import com.example.ui.localization.currentAppLanguage
@@ -370,14 +372,13 @@ private fun ScoringAndRefereeSection() {
         icon = Icons.Rounded.Close,
     )
 
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)),
-        border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.55f)),
+    Game3DSurfaceCard(
+        cornerRadius = 18.dp,
+        borderColor = RoyalGold.copy(alpha = 0.65f),
+        contentPadding = 14.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -409,7 +410,7 @@ private fun ScoringAndRefereeSection() {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(Icons.Rounded.Groups, contentDescription = null, tint = PersianTeal, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Groups, contentDescription = null, tint = cardSurfaceAccent(PersianTeal), modifier = Modifier.size(16.dp))
                 Text(
                     text = tr(
                         "• هم شبکه محلی (وای‌فای/بلوتوث) و هم بازی آنلاین تا ۱۲ بازیکن همزمان را پشتیبانی می‌کنند.",
@@ -493,16 +494,16 @@ private fun GameVariantsSection(lang: com.example.model.AppLanguage) {
 
     variantDetails.forEach { (variant, stylePair, desc) ->
         val (accent, icon) = stylePair
-        Card(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.3.dp, accent.copy(alpha = 0.5f)),
+        val visibleAccent = cardSurfaceAccent(accent)
+        Game3DSurfaceCard(
+            cornerRadius = 18.dp,
+            borderColor = visibleAccent.copy(alpha = 0.65f),
+            contentPadding = 14.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("guide_variant_card_${variant.id}"),
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
@@ -516,11 +517,11 @@ private fun GameVariantsSection(lang: com.example.model.AppLanguage) {
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = accent.copy(alpha = 0.16f),
+                            color = visibleAccent.copy(alpha = 0.22f),
                             modifier = Modifier.size(34.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                                Icon(icon, contentDescription = null, tint = visibleAccent, modifier = Modifier.size(18.dp))
                             }
                         }
                         Text(
@@ -569,23 +570,23 @@ private fun ConvertersSection(
     var reverseInput by rememberSaveable { mutableStateOf("علی") }
     val reverseOutput = remember(reverseInput) { VariantTextHelper.reverseText(reverseInput) }
 
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.3.dp, Color(0xFF7C3AED).copy(alpha = 0.55f)),
+    val reverseVisibleAccent = cardSurfaceAccent(Color(0xFF7C3AED))
+    Game3DSurfaceCard(
+        cornerRadius = 20.dp,
+        borderColor = reverseVisibleAccent.copy(alpha = 0.7f),
+        contentPadding = 14.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("guide_reverse_converter_card"),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(Icons.Rounded.SwapHoriz, contentDescription = null, tint = Color(0xFF7C3AED))
+                Icon(Icons.Rounded.SwapHoriz, contentDescription = null, tint = reverseVisibleAccent)
                 Text(
                     text = tr("مبدل کلمه فارسی ↔ وارانه (برعکس)", "Persian ↔ Reverse Word Converter"),
                     style = MaterialTheme.typography.titleMedium,
@@ -602,7 +603,7 @@ private fun ConvertersSection(
                     onClick = { reverseToPersianMode = false },
                     label = { Text(tr("فارسی ← وارانه", "Persian → Reverse")) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF7C3AED).copy(alpha = 0.16f),
+                        selectedContainerColor = Color(0xFF7C3AED).copy(alpha = 0.28f),
                     ),
                     modifier = Modifier.weight(1f),
                 )
@@ -611,7 +612,7 @@ private fun ConvertersSection(
                     onClick = { reverseToPersianMode = true },
                     label = { Text(tr("وارانه ← فارسی", "Reverse → Persian")) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF7C3AED).copy(alpha = 0.16f),
+                        selectedContainerColor = Color(0xFF7C3AED).copy(alpha = 0.28f),
                     ),
                     modifier = Modifier.weight(1f),
                 )
@@ -660,8 +661,8 @@ private fun ConvertersSection(
 
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF7C3AED).copy(alpha = 0.1f),
-                border = BorderStroke(1.dp, Color(0xFF7C3AED).copy(alpha = 0.35f)),
+                color = reverseVisibleAccent.copy(alpha = 0.16f),
+                border = BorderStroke(1.dp, reverseVisibleAccent.copy(alpha = 0.45f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -673,7 +674,7 @@ private fun ConvertersSection(
                         Text(
                             text = if (!reverseToPersianMode) tr("خروجی وارانه:", "Reversed Output:") else tr("کلمه اصلی فارسی:", "Forward Word:"),
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF7C3AED),
+                            color = reverseVisibleAccent,
                         )
                         Text(
                             text = reverseOutput.ifBlank { "—" },
@@ -690,7 +691,7 @@ private fun ConvertersSection(
                                 onShowMessage(msg)
                             },
                         ) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = tr("کپی", "Copy"), tint = Color(0xFF7C3AED))
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = tr("کپی", "Copy"), tint = reverseVisibleAccent)
                         }
                     }
                 }
@@ -709,23 +710,23 @@ private fun ConvertersSection(
         }
     }
 
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.3.dp, PersianTeal.copy(alpha = 0.55f)),
+    val finglishVisibleAccent = cardSurfaceAccent(PersianTeal)
+    Game3DSurfaceCard(
+        cornerRadius = 20.dp,
+        borderColor = finglishVisibleAccent.copy(alpha = 0.65f),
+        contentPadding = 14.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("guide_finglish_converter_card"),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(Icons.Rounded.Translate, contentDescription = null, tint = PersianTeal)
+                Icon(Icons.Rounded.Translate, contentDescription = null, tint = finglishVisibleAccent)
                 Text(
                     text = tr("مبدل کلمه فارسی ↔ فینگلیش", "Persian ↔ Finglish Converter"),
                     style = MaterialTheme.typography.titleMedium,
@@ -747,7 +748,7 @@ private fun ConvertersSection(
                     },
                     label = { Text(tr("فارسی ← فینگلیش", "Persian → Finglish")) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = PersianTeal.copy(alpha = 0.16f),
+                        selectedContainerColor = PersianTeal.copy(alpha = 0.25f),
                     ),
                     modifier = Modifier.weight(1f),
                 )
@@ -761,7 +762,7 @@ private fun ConvertersSection(
                     },
                     label = { Text(tr("فینگلیش ← فارسی", "Finglish → Persian")) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = PersianTeal.copy(alpha = 0.16f),
+                        selectedContainerColor = PersianTeal.copy(alpha = 0.25f),
                     ),
                     modifier = Modifier.weight(1f),
                 )
@@ -814,8 +815,8 @@ private fun ConvertersSection(
 
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = PersianTeal.copy(alpha = 0.1f),
-                border = BorderStroke(1.dp, PersianTeal.copy(alpha = 0.35f)),
+                color = finglishVisibleAccent.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, finglishVisibleAccent.copy(alpha = 0.42f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -827,7 +828,7 @@ private fun ConvertersSection(
                         Text(
                             text = if (!finglishToPersianMode) tr("معادل فینگلیش:", "Finglish Output:") else tr("معادل فارسی:", "Persian Output:"),
                             style = MaterialTheme.typography.labelSmall,
-                            color = PersianTeal,
+                            color = finglishVisibleAccent,
                         )
                         Text(
                             text = finglishOutput.ifBlank { "—" },
@@ -844,7 +845,7 @@ private fun ConvertersSection(
                                 onShowMessage(msg)
                             },
                         ) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = tr("کپی", "Copy"), tint = PersianTeal)
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = tr("کپی", "Copy"), tint = finglishVisibleAccent)
                         }
                     }
                 }
@@ -859,16 +860,16 @@ private fun ConvertersSection(
         VariantTextHelper.translateLocalBilingual(bilingualInput, toEnglish = bilingualToEnglish)
     }
 
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.3.dp, RoyalGold.copy(alpha = 0.65f)),
+    val visibleLapis = cardSurfaceAccent(LapisBlue)
+    Game3DSurfaceCard(
+        cornerRadius = 20.dp,
+        borderColor = RoyalGold.copy(alpha = 0.65f),
+        contentPadding = 14.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("guide_bilingual_converter_card"),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
@@ -908,7 +909,7 @@ private fun ConvertersSection(
                     },
                     label = { Text(tr("فارسی ← انگلیسی", "Persian → English")) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = RoyalGold.copy(alpha = 0.2f),
+                        selectedContainerColor = RoyalGold.copy(alpha = 0.24f),
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -925,7 +926,7 @@ private fun ConvertersSection(
                     },
                     label = { Text(tr("انگلیسی ← فارسی", "English → Persian")) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = RoyalGold.copy(alpha = 0.2f),
+                        selectedContainerColor = RoyalGold.copy(alpha = 0.24f),
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -998,8 +999,8 @@ private fun ConvertersSection(
 
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = RoyalGold.copy(alpha = 0.12f),
-                border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.42f)),
+                color = RoyalGold.copy(alpha = 0.16f),
+                border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.48f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -1021,7 +1022,7 @@ private fun ConvertersSection(
                                     tr("در دیتابیس محلی یافت نشد", "Not in local dictionary")
                                 },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = LapisBlue,
+                                color = visibleLapis,
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
@@ -1043,7 +1044,7 @@ private fun ConvertersSection(
                                     onShowMessage(copiedMsg)
                                 },
                             ) {
-                                Icon(Icons.Rounded.ContentCopy, contentDescription = tr("کپی", "Copy"), tint = LapisBlue)
+                                Icon(Icons.Rounded.ContentCopy, contentDescription = tr("کپی", "Copy"), tint = visibleLapis)
                             }
                         }
                     }
@@ -1052,7 +1053,7 @@ private fun ConvertersSection(
                         Text(
                             text = guideTranslateState.message,
                             style = MaterialTheme.typography.labelSmall,
-                            color = ScoreZeroRed,
+                            color = cardSurfaceAccent(ScoreZeroRed),
                         )
                     }
 
@@ -1060,13 +1061,13 @@ private fun ConvertersSection(
                         onClick = { onTranslateBilingualWithAi(bilingualInput, bilingualToEnglish) },
                         enabled = bilingualInput.isNotBlank() && !aiBusy,
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = LapisBlue),
+                        colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = CarvedWoodInk),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("bilingual_ai_translate_button"),
                     ) {
                         if (aiBusy) {
-                            CircularProgressIndicator(strokeWidth = 2.dp, color = Color.White, modifier = Modifier.size(16.dp))
+                            CircularProgressIndicator(strokeWidth = 2.dp, color = CarvedWoodInk, modifier = Modifier.size(16.dp))
                         } else {
                             Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(17.dp))
                         }
@@ -1090,11 +1091,10 @@ private fun GuideStepCard(
     description: String,
     icon: ImageVector,
 ) {
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.2.dp, RoyalGold.copy(alpha = 0.45f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    Game3DSurfaceCard(
+        cornerRadius = 18.dp,
+        borderColor = RoyalGold.copy(alpha = 0.55f),
+        contentPadding = 0.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(

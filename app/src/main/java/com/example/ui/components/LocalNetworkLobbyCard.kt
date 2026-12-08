@@ -148,16 +148,14 @@ fun LocalNetworkLobbyCard(
         action()
     }
 
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+    Game3DSurfaceCard(
+        cornerRadius = 22.dp,
+        contentPadding = 16.dp,
         modifier = modifier
             .fillMaxWidth()
             .testTag("local_network_lobby_card"),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(

@@ -18,7 +18,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -28,7 +31,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
@@ -64,17 +69,31 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -109,8 +128,10 @@ import com.example.model.LocalLobbyState
 import com.example.model.OnlineLobbyState
 import com.example.model.PersonaProfile
 import com.example.model.PlayerAnalyticsState
+import com.example.model.PromoCodeRedeemResult
 import com.example.ui.components.DailyLeaderboardDialog
 import com.example.ui.components.DailyPromoRewardsDialog
+import com.example.ui.components.HeartsShopDialog
 import com.example.ui.components.PersianTileBackdrop
 import com.example.ui.components.TiredEnergyDialog
 import com.example.ui.localization.tr
@@ -194,7 +215,10 @@ fun EsmFamilApp(
     val isUnbeatableBotGenerating by viewModel.isUnbeatableBotGenerating.collectAsStateWithLifecycle()
     val energyState by viewModel.energyState.collectAsStateWithLifecycle()
     val showTiredEnergyDialog by viewModel.showTiredEnergyDialog.collectAsStateWithLifecycle()
+    val showHeartShopDialog by viewModel.showHeartShopDialog.collectAsStateWithLifecycle()
     val dailyPromoClaimedIds by viewModel.dailyPromoClaimedIds.collectAsStateWithLifecycle()
+    val redeemedPromoCodes by viewModel.redeemedPromoCodes.collectAsStateWithLifecycle()
+    val promoRedeemState by viewModel.promoRedeemState.collectAsStateWithLifecycle()
     val localAuthUiState by viewModel.localAuthUiState.collectAsStateWithLifecycle()
     val welcomeSpeechEvent by viewModel.welcomeSpeechEvent.collectAsStateWithLifecycle()
     val localizedWelcomeName by viewModel.localizedWelcomeName.collectAsStateWithLifecycle()
@@ -276,6 +300,8 @@ fun EsmFamilApp(
         appSpeedPreset = settings.appSpeedPreset,
         batterySaverEnabled = settings.batterySaverEnabled,
         enable3dSurfaces = settings.enable3dSurfaces,
+        backgroundAtmosphere = settings.backgroundAtmosphere,
+        cardStyle = settings.cardStyle,
         hapticsEnabled = settings.hapticsEnabled,
         aiAutoReadAloud = settings.aiAutoReadAloud,
         aiProvider = settings.aiProvider,
@@ -465,6 +491,8 @@ fun EsmFamilApp(
                         playInAppUpdateState = playInAppUpdateState,
                         localAuthUiState = localAuthUiState,
                         localizedWelcomeName = localizedWelcomeName,
+                        redeemedPromoCodes = redeemedPromoCodes,
+                        promoRedeemState = promoRedeemState,
                         ttsController = ttsController,
                         onOpenDailyLeaderboard = {
                             viewModel.refreshDailyLeaderboard(showLoading = true)
@@ -511,6 +539,16 @@ fun EsmFamilApp(
                 onDismiss = { showDailyPromoDialog = false },
             )
         }
+
+        if (showHeartShopDialog) {
+            HeartsShopDialog(
+                currentHearts = stats.hearts,
+                playerCoins = stats.coins,
+                onBuyPack = viewModel::purchaseHeartsPack,
+                onOpenCoinShop = { showDailyPromoDialog = true },
+                onDismiss = viewModel::dismissHeartShopDialog,
+            )
+        }
     }
 }
 
@@ -541,6 +579,8 @@ private fun MainHubScaffold(
     playInAppUpdateState: PlayInAppUpdateState,
     localAuthUiState: LocalAccountUiState,
     localizedWelcomeName: String,
+    redeemedPromoCodes: Set<String>,
+    promoRedeemState: PromoCodeRedeemResult?,
     ttsController: AiTtsController,
     onOpenDailyLeaderboard: () -> Unit,
     onOpenDailyPromo: () -> Unit,
@@ -599,26 +639,27 @@ private fun MainHubScaffold(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(2.dp)
+                                .height(2.5.dp)
                                 .background(
                                     Brush.horizontalGradient(
                                         colors = listOf(
-                                            Color.Transparent,
-                                            RoyalGold.copy(alpha = 0.7f),
-                                            Color.Transparent,
+                                            Color(0xFF7AD0FF).copy(alpha = 0.35f),
+                                            RoyalGold.copy(alpha = 0.90f),
+                                            Color(0xFF7AD0FF).copy(alpha = 0.35f),
                                         )
                                     )
                                 ),
                         )
                         NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 6.dp,
+                            containerColor = Color(0xFF0B4B86),
+                            contentColor = Color.White,
+                            tonalElevation = 8.dp,
                         ) {
                             MainTab.entries.forEach { tab ->
                                 val selected = currentRoute == tab.route
                                 val tabTitle = tab.localizedTitle(settings.language)
                                 val iconScale by animateFloatAsState(
-                                    targetValue = if (selected) 1.15f else 1f,
+                                    targetValue = if (selected) 1.18f else 1f,
                                     animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
                                     label = "nav_icon_${tab.route}",
                                 )
@@ -626,13 +667,17 @@ private fun MainHubScaffold(
                                     selected = selected,
                                     onClick = { navigateToTab(tab) },
                                     colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                                        indicatorColor = RoyalGold.copy(alpha = 0.22f),
+                                        selectedIconColor = Color.White,
+                                        selectedTextColor = RoyalGoldTop,
+                                        unselectedIconColor = Color(0xFFBAE6FD),
+                                        unselectedTextColor = Color(0xFFD6EEFF),
+                                        indicatorColor = Color(0xFF1D84D8).copy(alpha = 0.72f),
                                     ),
                                     icon = {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        Colorful3DTabIcon(
+                                            tab = tab,
+                                            selected = selected,
+                                            use3d = settings.enable3dSurfaces,
                                             contentDescription = tabTitle,
                                             modifier = Modifier.graphicsLayer {
                                                 scaleX = iconScale
@@ -644,7 +689,7 @@ private fun MainHubScaffold(
                                         Text(
                                             text = tabTitle,
                                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                                             maxLines = 1,
                                             softWrap = false,
                                             overflow = TextOverflow.Ellipsis,
@@ -667,26 +712,40 @@ private fun MainHubScaffold(
                 ) {
                     if (useNavigationRail) {
                         NavigationRail(
-                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                            containerColor = Color(0xFF0B4B86),
+                            contentColor = Color.White,
                         ) {
                             MainTab.entries.forEach { tab ->
                                 val selected = currentRoute == tab.route
                                 val tabTitle = tab.localizedTitle(settings.language)
+                                val railScale by animateFloatAsState(
+                                    targetValue = if (selected) 1.15f else 1f,
+                                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                    label = "rail_icon_${tab.route}",
+                                )
                                 NavigationRailItem(
                                     selected = selected,
                                     onClick = { navigateToTab(tab) },
                                     colors = NavigationRailItemDefaults.colors(
-                                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                                        indicatorColor = RoyalGold.copy(alpha = 0.22f),
+                                        selectedIconColor = Color.White,
+                                        selectedTextColor = RoyalGoldTop,
+                                        unselectedIconColor = Color(0xFFBAE6FD),
+                                        unselectedTextColor = Color(0xFFD6EEFF),
+                                        indicatorColor = Color(0xFF1D84D8).copy(alpha = 0.72f),
                                     ),
                                     icon = {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        Colorful3DTabIcon(
+                                            tab = tab,
+                                            selected = selected,
+                                            use3d = settings.enable3dSurfaces,
                                             contentDescription = tabTitle,
+                                            modifier = Modifier.graphicsLayer {
+                                                scaleX = railScale
+                                                scaleY = railScale
+                                            },
                                         )
                                     },
-                                    label = { Text(tabTitle) },
+                                    label = { Text(tabTitle, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
                                     modifier = Modifier.testTag("nav_rail_${tab.route}"),
                                 )
                             }
@@ -780,6 +839,7 @@ private fun MainHubScaffold(
                                     energyState = energyState,
                                     onOpenTiredDialog = viewModel::openTiredEnergyDialog,
                                     onOpenCoinShop = onOpenDailyPromo,
+                                    onOpenHeartShop = viewModel::openHeartShopDialog,
                                 )
                             }
                             composable(MainTab.CHEAT_SHEET.route) {
@@ -881,6 +941,7 @@ private fun MainHubScaffold(
                                     onSetColorPalette = viewModel::setColorPalette,
                                     onSetCustomColors = viewModel::setCustomColors,
                                     onSetCornerStyle = viewModel::setCornerStyle,
+                                    onSetCardStyle = viewModel::setCardStyle,
                                     onSetFontPreset = viewModel::setFontPreset,
                                     onPickCustomFont = viewModel::installCustomFont,
                                     onClearCustomFont = viewModel::clearCustomFont,
@@ -896,6 +957,7 @@ private fun MainHubScaffold(
                                     onSetGraphicsQuality = viewModel::setGraphicsQuality,
                                     onSetBatterySaverEnabled = viewModel::setBatterySaverEnabled,
                                     onSetEnable3dSurfaces = viewModel::setEnable3dSurfaces,
+                                    onSetBackgroundAtmosphere = viewModel::setBackgroundAtmosphere,
                                     onResetCustomizationDefaults = viewModel::resetCustomizationDefaults,
                                     onSetTimerSeconds = viewModel::setTimerSeconds,
                                     onSetRoundsCount = viewModel::setRoundsCount,
@@ -972,6 +1034,10 @@ private fun MainHubScaffold(
                                         )
                                     },
                                     onCompletePlayUpdate = viewModel::completePlayDownloadedUpdate,
+                                    redeemedPromoCodes = redeemedPromoCodes,
+                                    promoRedeemState = promoRedeemState,
+                                    onRedeemPromoCode = viewModel::redeemPromoCode,
+                                    onClearPromoRedeemState = viewModel::clearPromoRedeemState,
                                     ttsController = ttsController,
                                 )
                             }
@@ -1009,3 +1075,246 @@ private fun MainHubScaffold(
         }
     }
 }
+
+/**
+ * Glossy Food-Hunt-inspired colorful 3D illustrated Canvas tab icons.
+ */
+@Composable
+private fun Colorful3DTabIcon(
+    tab: MainTab,
+    selected: Boolean,
+    use3d: Boolean,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+) {
+    val alphaFactor = if (selected) 1f else 0.84f
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(28.dp)
+            .semantics { this.contentDescription = contentDescription }
+            .graphicsLayer { alpha = alphaFactor },
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(1.dp)) {
+            val w = size.width
+            val h = size.height
+
+            // Soft 3D drop pedestal shadow underneath active icon
+            if (use3d) {
+                drawOval(
+                    color = Color.Black.copy(alpha = if (selected) 0.22f else 0.12f),
+                    topLeft = Offset(w * 0.14f, h * 0.84f),
+                    size = Size(w * 0.72f, h * 0.14f),
+                )
+            }
+
+            when (tab) {
+                MainTab.HOME -> {
+                    // Colorful 3D Play House (violet-blue walls, crimson-amber roof, gold door)
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(listOf(Color(0xFF8E24AA), Color(0xFF5E35B1))),
+                        topLeft = Offset(w * 0.20f, h * 0.46f),
+                        size = Size(w * 0.60f, h * 0.42f),
+                        cornerRadius = CornerRadius(w * 0.10f, w * 0.10f),
+                    )
+                    // 3D Golden-Orange Pitched Roof
+                    val roof = Path().apply {
+                        moveTo(w * 0.50f, h * 0.10f)
+                        lineTo(w * 0.92f, h * 0.49f)
+                        lineTo(w * 0.08f, h * 0.49f)
+                        close()
+                    }
+                    drawPath(
+                        path = roof,
+                        brush = Brush.verticalGradient(listOf(Color(0xFFFFCA28), Color(0xFFE65100))),
+                    )
+                    // White-cream arch door
+                    drawRoundRect(
+                        color = Color(0xFFFFF8E1),
+                        topLeft = Offset(w * 0.40f, h * 0.58f),
+                        size = Size(w * 0.20f, h * 0.30f),
+                        cornerRadius = CornerRadius(w * 0.10f, w * 0.10f),
+                    )
+                    // Roof shine highlight
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.55f),
+                        start = Offset(w * 0.48f, h * 0.16f),
+                        end = Offset(w * 0.20f, h * 0.43f),
+                        strokeWidth = w * 0.06f,
+                        cap = StrokeCap.Round,
+                    )
+                }
+
+                MainTab.CHEAT_SHEET -> {
+                    // Colorful 3D Cheat-Book / Bazaar Notebook (emerald cover, striped top edge, gold clasp)
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(listOf(Color(0xFF26A69A), Color(0xFF00695C))),
+                        topLeft = Offset(w * 0.16f, h * 0.16f),
+                        size = Size(w * 0.68f, h * 0.74f),
+                        cornerRadius = CornerRadius(w * 0.12f, w * 0.12f),
+                    )
+                    // Cream inner pages edge
+                    drawRoundRect(
+                        color = Color(0xFFFFFDE7),
+                        topLeft = Offset(w * 0.24f, h * 0.24f),
+                        size = Size(w * 0.54f, h * 0.54f),
+                        cornerRadius = CornerRadius(w * 0.07f, w * 0.07f),
+                    )
+                    // Coral bookmark ribbon + golden star badge
+                    drawRoundRect(
+                        color = Color(0xFFEF5350),
+                        topLeft = Offset(w * 0.60f, h * 0.14f),
+                        size = Size(w * 0.12f, h * 0.32f),
+                        cornerRadius = CornerRadius(w * 0.03f, w * 0.03f),
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(listOf(Color(0xFFFFEE58), Color(0xFFFF8F00))),
+                        radius = w * 0.14f,
+                        center = Offset(w * 0.44f, h * 0.51f),
+                    )
+                }
+
+                MainTab.PROFILE -> {
+                    // Colorful 3D Avatar Badge (sky-blue gradient medallion + warm coral shirt + peach head)
+                    drawCircle(
+                        brush = Brush.verticalGradient(listOf(Color(0xFF29B6F6), Color(0xFF0277BD))),
+                        radius = w * 0.42f,
+                        center = Offset(w * 0.50f, h * 0.50f),
+                    )
+                    // Shoulders
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(listOf(Color(0xFFFFB74D), Color(0xFFF57C00))),
+                        topLeft = Offset(w * 0.26f, h * 0.58f),
+                        size = Size(w * 0.48f, h * 0.24f),
+                        cornerRadius = CornerRadius(w * 0.18f, w * 0.18f),
+                    )
+                    // Head
+                    drawCircle(
+                        color = Color(0xFFFFE0B2),
+                        radius = w * 0.16f,
+                        center = Offset(w * 0.50f, h * 0.38f),
+                    )
+                    // Tiny golden crown dot above head
+                    drawCircle(
+                        color = Color(0xFFFFD54F),
+                        radius = w * 0.07f,
+                        center = Offset(w * 0.50f, h * 0.17f),
+                    )
+                }
+
+                MainTab.GUIDE -> {
+                    // Colorful 3D Royal Scroll & Guide (warm parchment + sky-blue ribbon + gold ends)
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(listOf(Color(0xFFFFF3E0), Color(0xFFFFCC80))),
+                        topLeft = Offset(w * 0.18f, h * 0.18f),
+                        size = Size(w * 0.64f, h * 0.68f),
+                        cornerRadius = CornerRadius(w * 0.12f, w * 0.12f),
+                    )
+                    // Wooden/Gold roller top & bottom
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(listOf(Color(0xFF8D6E63), Color(0xFFD7CCC8), Color(0xFF6D4C41))),
+                        topLeft = Offset(w * 0.12f, h * 0.13f),
+                        size = Size(w * 0.76f, h * 0.12f),
+                        cornerRadius = CornerRadius(w * 0.06f, w * 0.06f),
+                    )
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(listOf(Color(0xFF8D6E63), Color(0xFFD7CCC8), Color(0xFF6D4C41))),
+                        topLeft = Offset(w * 0.12f, h * 0.77f),
+                        size = Size(w * 0.76f, h * 0.12f),
+                        cornerRadius = CornerRadius(w * 0.06f, w * 0.06f),
+                    )
+                    // Blue ink lines & emerald seal
+                    drawLine(
+                        color = Color(0xFF0288D1),
+                        start = Offset(w * 0.30f, h * 0.38f),
+                        end = Offset(w * 0.70f, h * 0.38f),
+                        strokeWidth = w * 0.07f,
+                        cap = StrokeCap.Round,
+                    )
+                    drawLine(
+                        color = Color(0xFF0288D1).copy(alpha = 0.7f),
+                        start = Offset(w * 0.30f, h * 0.52f),
+                        end = Offset(w * 0.60f, h * 0.52f),
+                        strokeWidth = w * 0.07f,
+                        cap = StrokeCap.Round,
+                    )
+                    drawCircle(
+                        color = Color(0xFF43A047),
+                        radius = w * 0.10f,
+                        center = Offset(w * 0.64f, h * 0.64f),
+                    )
+                }
+
+                MainTab.SETTINGS -> {
+                    // Colorful 3D Glossy Gear (emerald-cyan rim + amber inner core)
+                    val cx = w * 0.50f
+                    val cy = h * 0.50f
+                    val teeth = 8
+                    for (i in 0 until teeth) {
+                        val angle = (i * 360f / teeth) * (PI / 180.0)
+                        val tx = cx + (w * 0.33f) * cos(angle).toFloat()
+                        val ty = cy + (w * 0.33f) * sin(angle).toFloat()
+                        drawCircle(
+                            color = Color(0xFF1E88E5),
+                            radius = w * 0.10f,
+                            center = Offset(tx, ty),
+                        )
+                    }
+                    drawCircle(
+                        brush = Brush.radialGradient(listOf(Color(0xFF64B5F6), Color(0xFF1565C0))),
+                        radius = w * 0.32f,
+                        center = Offset(cx, cy),
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(listOf(Color(0xFFFFEE58), Color(0xFFFB8C00))),
+                        radius = w * 0.15f,
+                        center = Offset(cx, cy),
+                    )
+                }
+
+                MainTab.ABOUT -> {
+                    // Colorful 3D Golden Star Trophy Emblem (gold cup + crimson ribbon base)
+                    drawArc(
+                        color = Color(0xFFFFB300),
+                        startAngle = 150f,
+                        sweepAngle = 240f,
+                        useCenter = false,
+                        topLeft = Offset(w * 0.15f, h * 0.24f),
+                        size = Size(w * 0.70f, h * 0.38f),
+                        style = Stroke(width = w * 0.08f, cap = StrokeCap.Round),
+                    )
+                    val cup = Path().apply {
+                        moveTo(w * 0.24f, h * 0.16f)
+                        lineTo(w * 0.76f, h * 0.16f)
+                        cubicTo(w * 0.74f, h * 0.52f, w * 0.62f, h * 0.64f, w * 0.50f, h * 0.64f)
+                        cubicTo(w * 0.38f, h * 0.64f, w * 0.26f, h * 0.52f, w * 0.24f, h * 0.16f)
+                        close()
+                    }
+                    drawPath(
+                        path = cup,
+                        brush = Brush.verticalGradient(listOf(Color(0xFFFFEE58), Color(0xFFF57F17))),
+                    )
+                    // Stem + red/gold base
+                    drawRect(
+                        color = Color(0xFFFFB300),
+                        topLeft = Offset(w * 0.44f, h * 0.62f),
+                        size = Size(w * 0.12f, h * 0.14f),
+                    )
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(listOf(Color(0xFFD32F2F), Color(0xFFFF5252))),
+                        topLeft = Offset(w * 0.28f, h * 0.74f),
+                        size = Size(w * 0.44f, h * 0.14f),
+                        cornerRadius = CornerRadius(w * 0.06f, w * 0.06f),
+                    )
+                    // Cup highlight glint
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.65f),
+                        radius = w * 0.06f,
+                        center = Offset(w * 0.37f, h * 0.29f),
+                    )
+                }
+            }
+        }
+    }
+}
+

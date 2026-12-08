@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Male
 import androidx.compose.material.icons.rounded.Female
@@ -103,10 +104,12 @@ import com.example.model.PlayerAnalyticsState
 import com.example.model.PlayerAvatar
 import com.example.model.PlayerGender
 import com.example.ui.components.CategorizedGameAvatarPicker
+import com.example.ui.components.Game3DSurfaceCard
 import com.example.ui.components.PlayerAvatarBadge
 import com.example.ui.components.PlayerReportCard
 import com.example.ui.components.ProfileAuthAndGoogleCard
 import com.example.ui.components.badgeIcon
+import com.example.ui.components.cardSurfaceAccent
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatNum
 import com.example.ui.localization.localizedNextTitle
@@ -500,7 +503,10 @@ fun ProfileScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = tr("پیشرفت سطح (بر اساس بردها)", "Level Progress (by Wins)"),
+                                text = tr(
+                                    "پیشرفت سطح (${formatNum(stats.effectiveLevelXp)} XP)",
+                                    "Level Progress (${formatNum(stats.effectiveLevelXp)} XP)",
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White.copy(alpha = 0.85f),
@@ -509,11 +515,11 @@ fun ProfileScreen(
                                 text = if (levelInfo.isMaxLevel) {
                                     tr("بالاترین سطح!", "Max Level!")
                                 } else {
-                                    val rem = levelInfo.winsRemaining(stats.totalWins)
+                                    val remXp = levelInfo.xpRemaining(stats.effectiveLevelXp)
                                     val nextTitle = levelInfo.localizedNextTitle(lang).orEmpty()
                                     tr(
-                                        "${formatNum(rem)} برد تا «$nextTitle»",
-                                        "${formatNum(rem)} ${if (rem == 1) "win" else "wins"} to «$nextTitle»",
+                                        "${formatNum(remXp)} امتیاز تا «$nextTitle»",
+                                        "${formatNum(remXp)} XP to «$nextTitle»",
                                     )
                                 },
                                 style = MaterialTheme.typography.labelSmall,
@@ -522,7 +528,7 @@ fun ProfileScreen(
                             )
                         }
                         LinearProgressIndicator(
-                            progress = { levelInfo.progressFraction(stats.totalWins) },
+                            progress = { levelInfo.progressFractionXp(stats.effectiveLevelXp) },
                             color = RoyalGold,
                             trackColor = Color.White.copy(alpha = 0.22f),
                             modifier = Modifier
@@ -652,6 +658,56 @@ fun ProfileScreen(
                 }
             }
 
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFFE53935).copy(alpha = 0.11f),
+                border = BorderStroke(1.3.dp, Color(0xFFE53935).copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_hearts_card"),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Favorite,
+                            contentDescription = tr("قلب‌ها", "Hearts"),
+                            tint = Color(0xFFE53935),
+                            modifier = Modifier.size(24.dp),
+                        )
+                        Column {
+                            Text(
+                                text = tr("تعداد قلب‌ها", "Hearts Balance"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = tr(
+                                    "با کد جایزه در بخش درباره قلب و امتیاز لول‌آپ دریافت کنید",
+                                    "Redeem gift codes in About to earn bonus Hearts & Level XP",
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Text(
+                        text = tr("${formatNum(stats.hearts)} قلب", "${formatNum(stats.hearts)}"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFFE53935),
+                    )
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -703,32 +759,30 @@ fun ProfileScreen(
                 modifier = Modifier.padding(top = 4.dp),
             )
 
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+            Game3DSurfaceCard(
+                cornerRadius = 18.dp,
+                contentPadding = 14.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(14.dp),
                 ) {
                     LevelProgression.allTiers().forEach { tier ->
-                        val reached = stats.totalWins >= tier.minWins
+                        val reached = stats.effectiveLevelXp >= tier.minXp
                         val isCurrent = tier.level == levelInfo.level
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = when {
                                 isCurrent -> MaterialTheme.colorScheme.primary
                                 reached -> MaterialTheme.colorScheme.primaryContainer
-                                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
                             },
                         ) {
                             Text(
                                 text = tr(
-                                    "سطح ${formatNum(tier.level)}: ${tier.localizedTitle(lang)} (${formatNum(tier.minWins)}+ برد)",
-                                    "Lv.${formatNum(tier.level)}: ${tier.localizedTitle(lang)} (${formatNum(tier.minWins)}+ wins)",
+                                    "سطح ${formatNum(tier.level)}: ${tier.localizedTitle(lang)} (${formatNum(tier.minXp)} XP)",
+                                    "Lv.${formatNum(tier.level)}: ${tier.localizedTitle(lang)} (${formatNum(tier.minXp)} XP)",
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
@@ -1067,16 +1121,16 @@ private fun PersonalDemographicsCard(
         }
     }
 
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.2.dp, PersianTeal.copy(alpha = 0.5f)),
+    val visibleTeal = cardSurfaceAccent(PersianTeal)
+    Game3DSurfaceCard(
+        cornerRadius = 20.dp,
+        borderColor = visibleTeal.copy(alpha = 0.65f),
+        contentPadding = 14.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("profile_demographics_card"),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
@@ -1086,14 +1140,14 @@ private fun PersonalDemographicsCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = PersianTeal.copy(alpha = 0.14f),
+                    color = visibleTeal.copy(alpha = 0.22f),
                     modifier = Modifier.size(36.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.Wc,
                             contentDescription = null,
-                            tint = PersianTeal,
+                            tint = visibleTeal,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -1633,19 +1687,11 @@ private fun HonorBadgeCard(
     progress: Int,
 ) {
     val lang = currentAppLanguage()
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (unlocked) {
-                MaterialTheme.colorScheme.surface
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-            },
-        ),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (unlocked) SaffronGold.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-        ),
+    Game3DSurfaceCard(
+        cornerRadius = 16.dp,
+        borderColor = if (unlocked) SaffronGold.copy(alpha = 0.72f) else Color.Unspecified,
+        lipHeight = if (unlocked) 3.5.dp else 2.5.dp,
+        contentPadding = 0.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("badge_card_${badge.id}"),

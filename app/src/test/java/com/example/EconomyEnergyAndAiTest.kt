@@ -3,10 +3,14 @@ package com.example
 import com.example.ai.AiTtsController
 import com.example.model.AchievementDifficulty
 import com.example.model.AchievementsCatalog
+import com.example.model.AppStats
 import com.example.model.EconomyAndEnergyEngine
 import com.example.model.EnergyState
+import com.example.model.HeartPurchaseStatus
 import com.example.model.HonorBadge
+import com.example.model.LevelProgression
 import com.example.model.MatchOutcome
+import com.example.model.PromoCodeCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -163,5 +167,86 @@ class EconomyEnergyAndAiTest {
         assertFalse(sanitized.contains("`"))
         assertTrue(sanitized.contains("نکته مهم"))
         assertTrue(sanitized.contains("آبشار"))
+    }
+
+    @Test
+    fun `promo code new grants 10 coffee 10 hearts and 100 level xp while level up refills coffee to 10`() {
+        val promo = PromoCodeCatalog.find("  NEW  ")
+        requireNotNull(promo)
+        assertEquals("new", promo.code)
+        assertEquals(10, promo.coffeeEnergy)
+        assertEquals(10, promo.hearts)
+        assertEquals(100, promo.levelUpXp)
+
+        assertEquals(null, PromoCodeCatalog.find("unknown_code"))
+        assertEquals(null, PromoCodeCatalog.find("   "))
+
+        val day = "2026-12-08"
+        val lowEnergy = EnergyState(currentEnergy = 2, lastResetDateKey = day, nextRecoveryAtMs = 99_999L)
+        val afterPromoEnergy = EconomyAndEnergyEngine.grantPromoCoffeeEnergy(lowEnergy, promo.coffeeEnergy, day, nowMs = 1_000L)
+        assertEquals(12, afterPromoEnergy.currentEnergy)
+        assertEquals(0L, afterPromoEnergy.nextRecoveryAtMs)
+
+        // Level 1 -> Level 2 at 100 XP refills coffee to 10 when below 10
+        assertEquals(1, LevelProgression.fromXp(0).level)
+        assertEquals(2, LevelProgression.fromXp(100).level)
+        assertEquals(2, AppStats(hearts = 5 + promo.hearts, levelPoints = promo.levelUpXp).levelInfo.level)
+
+        val levelUpRefilled = EconomyAndEnergyEngine.applyLevelUpEnergyRefill(lowEnergy, day, nowMs = 1_000L)
+        assertEquals(10, levelUpRefilled.currentEnergy)
+        assertEquals(0L, levelUpRefilled.nextRecoveryAtMs)
+    }
+
+    @Test
+    fun `fillable level XP progression tracks 1650 of 2000 XP and extends through level 12`() {
+        val midLevel8 = LevelProgression.fromXp(1650)
+        assertEquals(8, midLevel8.level)
+        assertEquals(1550, midLevel8.minXp)
+        assertEquals(2000, midLevel8.nextLevelXp)
+        assertEquals(100f / 450f, midLevel8.progressFractionXp(1650), 0.001f)
+        assertEquals(350, midLevel8.xpRemaining(1650))
+
+        val level9 = LevelProgression.fromXp(2000)
+        assertEquals(9, level9.level)
+        assertEquals(2500, level9.nextLevelXp)
+
+        val level12 = LevelProgression.fromXp(4250)
+        assertEquals(12, level12.level)
+        assertEquals(null, level12.nextLevelXp)
+        assertEquals(1f, level12.progressFractionXp(4250), 0.001f)
+    }
+
+    @Test
+    fun `purchaseHeartsPack exchanges coins for hearts and guards insufficient coins`() {
+        val insufficient = EconomyAndEnergyEngine.purchaseHeartsPack(
+            currentCoins = 30,
+            currentHearts = 5,
+            packAmount = EconomyAndEnergyEngine.HEART_PACK_AMOUNT,
+            costCoins = EconomyAndEnergyEngine.HEART_PACK_COST_COINS,
+        )
+        assertEquals(HeartPurchaseStatus.INSUFFICIENT_COINS, insufficient.status)
+        assertEquals(30, insufficient.remainingCoins)
+        assertEquals(5, insufficient.heartsAfter)
+        assertEquals(0, insufficient.addedHearts)
+
+        val packBought = EconomyAndEnergyEngine.purchaseHeartsPack(
+            currentCoins = 120,
+            currentHearts = 5,
+            packAmount = EconomyAndEnergyEngine.HEART_PACK_AMOUNT,
+            costCoins = EconomyAndEnergyEngine.HEART_PACK_COST_COINS,
+        )
+        assertEquals(HeartPurchaseStatus.SUCCESS, packBought.status)
+        assertEquals(70, packBought.remainingCoins)
+        assertEquals(10, packBought.heartsAfter)
+        assertEquals(5, packBought.addedHearts)
+
+        val clamped = EconomyAndEnergyEngine.purchaseHeartsPack(
+            currentCoins = 500,
+            currentHearts = EconomyAndEnergyEngine.MAX_STORED_HEARTS - 2,
+            packAmount = EconomyAndEnergyEngine.HEART_MEGA_PACK_AMOUNT,
+            costCoins = EconomyAndEnergyEngine.HEART_MEGA_PACK_COST_COINS,
+        )
+        assertEquals(HeartPurchaseStatus.SUCCESS, clamped.status)
+        assertEquals(EconomyAndEnergyEngine.MAX_STORED_HEARTS, clamped.heartsAfter)
     }
 }

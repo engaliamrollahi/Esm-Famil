@@ -80,6 +80,8 @@ import com.example.model.AchievementGroup
 import com.example.model.AchievementIconKind
 import com.example.model.AchievementProgress
 import com.example.model.PersianTextHelper
+import com.example.ui.components.Game3DSurfaceCard
+import com.example.ui.components.cardSurfaceAccent
 import com.example.ui.components.categoryIcon
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatNum
@@ -281,22 +283,14 @@ fun AchievementsScreen(
 
             // Google Play Games Services Card
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(
-                        1.dp,
-                        if (playGamesState.isSignedIn) ScoreTenGreen.copy(alpha = 0.5f)
-                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                    ),
+                Game3DSurfaceCard(
+                    cornerRadius = 20.dp,
+                    borderColor = if (playGamesState.isSignedIn) ScoreTenGreen.copy(alpha = 0.72f) else Color.Unspecified,
+                    contentPadding = 14.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("play_games_card"),
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.padding(14.dp),
-                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -459,7 +453,6 @@ fun AchievementsScreen(
                                 )
                             }
                         }
-                    }
                 }
             }
 
@@ -537,9 +530,9 @@ fun AchievementsScreen(
 
             if (filtered.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+                    Game3DSurfaceCard(
+                        cornerRadius = 20.dp,
+                        contentPadding = 0.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 12.dp),
@@ -700,21 +693,16 @@ private fun AchievementGridTile(
     val unlocked = item.isUnlocked
     val accent = groupAccentColor(def.group)
 
-    Card(
+    val visibleAccent = cardSurfaceAccent(accent)
+    val visibleGreen = cardSurfaceAccent(ScoreTenGreen)
+    val visibleDiff = cardSurfaceAccent(difficultyAccentColor(def.difficulty))
+
+    Game3DSurfaceCard(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (unlocked) {
-                MaterialTheme.colorScheme.surface
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
-            },
-        ),
-        border = BorderStroke(
-            width = if (unlocked) 1.5.dp else 1.dp,
-            color = if (unlocked) accent.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.28f),
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (unlocked) 3.dp else 0.dp),
+        cornerRadius = 20.dp,
+        borderColor = if (unlocked) visibleAccent.copy(alpha = 0.8f) else Color.Unspecified,
+        lipHeight = if (unlocked) 3.5.dp else 2.5.dp,
+        contentPadding = 0.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("achievement_card_${def.id}"),
@@ -736,7 +724,7 @@ private fun AchievementGridTile(
                 Icon(
                     imageVector = if (unlocked) Icons.Rounded.CheckCircle else Icons.Rounded.Lock,
                     contentDescription = null,
-                    tint = if (unlocked) ScoreTenGreen else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                    tint = if (unlocked) visibleGreen else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                     modifier = Modifier
                         .size(18.dp)
                         .align(Alignment.TopEnd),
@@ -764,8 +752,8 @@ private fun AchievementGridTile(
 
             LinearProgressIndicator(
                 progress = { item.progressFraction },
-                color = if (unlocked) ScoreTenGreen else accent,
-                trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f),
+                color = if (unlocked) visibleGreen else visibleAccent,
+                trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.24f),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)
@@ -781,11 +769,11 @@ private fun AchievementGridTile(
                     text = "${formatNum(item.clampedCurrent)} / ${formatNum(item.target)}",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (unlocked) ScoreTenGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (unlocked) visibleGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = RoyalGold.copy(alpha = 0.16f),
+                    color = RoyalGold.copy(alpha = 0.22f),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -810,7 +798,7 @@ private fun AchievementGridTile(
             Text(
                 text = tr(def.difficulty.titleFa, def.difficulty.titleEn),
                 style = MaterialTheme.typography.labelSmall,
-                color = difficultyAccentColor(def.difficulty),
+                color = visibleDiff,
                 fontWeight = FontWeight.SemiBold,
             )
         }

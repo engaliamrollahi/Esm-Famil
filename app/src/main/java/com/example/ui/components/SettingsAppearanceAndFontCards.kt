@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RoundedCorner
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -70,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.AppCardStyle
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
 import com.example.model.AppFontPreset
@@ -81,6 +83,7 @@ import com.example.ui.localization.formatNum
 import com.example.ui.localization.subtitle
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
+import com.example.ui.localization.trTone
 import com.example.ui.theme.palettePreviewColors
 import com.example.ui.theme.resolveFontFamily
 import kotlin.math.roundToInt
@@ -106,18 +109,16 @@ fun SettingsAccordionCard(
     )
 
     Game3DSurfaceCard(
-        containerColor = MaterialTheme.colorScheme.surface,
-        borderColor = if (expanded) accentColor.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-        lipColor = if (expanded) accentColor.copy(alpha = 0.42f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
         cornerRadius = 20.dp,
         lipHeight = if (expanded) 4.dp else 3.dp,
         contentPadding = 14.dp,
         modifier = modifier.testTag(cardTestTag),
     ) {
+            val safeAccent = cardSurfaceAccent(accentColor)
             Surface(
                 onClick = onToggle,
                 shape = MaterialTheme.shapes.medium,
-                color = if (expanded) accentColor.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                color = if (expanded) cardInnerSurfaceColor(safeAccent, 0.16f) else cardInnerSurfaceColor(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .minimumInteractiveComponentSize()
@@ -132,14 +133,14 @@ fun SettingsAccordionCard(
                 ) {
                     Surface(
                         shape = MaterialTheme.shapes.small,
-                        color = accentColor.copy(alpha = 0.18f),
+                        color = safeAccent.copy(alpha = 0.22f),
                         modifier = Modifier.size(40.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = accentColor,
+                                tint = safeAccent,
                                 modifier = Modifier.size(22.dp),
                             )
                         }
@@ -203,11 +204,12 @@ fun AppearanceCustomizationCard(
     onSetColorPalette: (AppColorPalette) -> Unit,
     onSetCustomColors: (Long, Long) -> Unit = { _, _ -> },
     onSetCornerStyle: (AppCornerStyle) -> Unit,
+    onSetCardStyle: (AppCardStyle) -> Unit = {},
 ) {
-    val summary = "${settings.themeMode.title(language)} • ${settings.colorPalette.title(language)} • ${settings.cornerStyle.title(language)}"
+    val summary = "${settings.cardStyle.title(language)} • ${settings.colorPalette.title(language)} • ${settings.cornerStyle.title(language)}"
 
     SettingsAccordionCard(
-        title = tr(language, "ظاهر، تم و پالت رنگی (${formatNum(AppColorPalette.entries.size)} پالت)", "Appearance, Theme & Colors (${AppColorPalette.entries.size})"),
+        title = tr(language, "ظاهر، تم و شخصی‌سازی کادرها", "Appearance, Theme & Card Frames"),
         summary = summary,
         icon = Icons.Rounded.Palette,
         accentColor = MaterialTheme.colorScheme.primary,
@@ -233,6 +235,7 @@ fun AppearanceCustomizationCard(
                     FilterChip(
                         selected = settings.themeMode == mode,
                         onClick = { onSetThemeMode(mode) },
+                        colors = cardFilterChipColors(),
                         label = {
                             Text(
                                 text = mode.title(language),
@@ -271,15 +274,16 @@ fun AppearanceCustomizationCard(
                         customPrimaryHex = settings.customPrimaryColorHex,
                         customSecondaryHex = settings.customSecondaryColorHex,
                     )
+                    val safePrimarySwatch = cardSurfaceAccent(primarySwatch)
                     val borderColor by animateColorAsState(
-                        targetValue = if (selected) primarySwatch else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                        targetValue = if (selected) safePrimarySwatch else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
                         animationSpec = tween(180),
                         label = "palette_border_${palette.id}",
                     )
                     Surface(
                         onClick = { onSetColorPalette(palette) },
                         shape = MaterialTheme.shapes.medium,
-                        color = if (selected) primarySwatch.copy(alpha = 0.13f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        color = if (selected) cardInnerSurfaceColor(primarySwatch, 0.15f) else cardInnerSurfaceColor(),
                         border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -315,7 +319,7 @@ fun AppearanceCustomizationCard(
                                 Icon(
                                     imageVector = Icons.Rounded.CheckCircle,
                                     contentDescription = null,
-                                    tint = primarySwatch,
+                                    tint = safePrimarySwatch,
                                     modifier = Modifier.size(16.dp),
                                 )
                             }
@@ -360,6 +364,7 @@ fun AppearanceCustomizationCard(
                     FilterChip(
                         selected = settings.cornerStyle == corner,
                         onClick = { onSetCornerStyle(corner) },
+                        colors = cardFilterChipColors(),
                         label = {
                             Text(
                                 text = corner.title(language),
@@ -371,6 +376,108 @@ fun AppearanceCustomizationCard(
                             .weight(1f)
                             .testTag("settings_corner_${corner.id}"),
                     )
+                }
+            }
+        }
+
+        // Card & Frame Style Customization
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Style,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = trTone(
+                        language,
+                        "شخصی‌سازی کادرها و کارت‌های برنامه:",
+                        "شخصی‌سازی رنگ و سبک کادرهای برنامه 💙:",
+                        "Customize In-App Card & Frame Style:",
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppCardStyle.entries.forEach { cardOption ->
+                    val isSelected = settings.cardStyle == cardOption
+                    val previewColors = when (cardOption) {
+                        AppCardStyle.QUIZ_BLUE -> Color(0xFF2896E3) to Color(0xFF0C5EA9)
+                        AppCardStyle.SKY_BLUE -> Color(0xFFEAF6FF) to Color(0xFF53ADEF)
+                        AppCardStyle.ROYAL_GOLD_BLUE -> Color(0xFF1C538A) to Color(0xFFD4AF37)
+                        AppCardStyle.GLASS_WHITE -> Color(0xFFFFFFFF) to Color(0xFFB3D0EA)
+                        AppCardStyle.THEME_MATCHED -> palettePreviewColors(
+                            palette = settings.colorPalette,
+                            customPrimaryHex = settings.customPrimaryColorHex,
+                            customSecondaryHex = settings.customSecondaryColorHex,
+                        )
+                    }
+                    Surface(
+                        onClick = { onSetCardStyle(cardOption) },
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (isSelected) {
+                            cardInnerSurfaceColor(MaterialTheme.colorScheme.primary, 0.24f)
+                        } else {
+                            cardInnerSurfaceColor()
+                        },
+                        border = BorderStroke(
+                            width = if (isSelected) 1.8.dp else 1.dp,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_card_style_${cardOption.id}"),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(previewColors.first)
+                                        .border(1.2.dp, Color.White, CircleShape),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(previewColors.second)
+                                        .border(1.2.dp, Color.White, CircleShape),
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = cardOption.title(language),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = cardOption.subtitle(language),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -414,8 +521,8 @@ private fun CustomColorPickerCard(
 
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-        border = BorderStroke(1.2.dp, Color(primaryHex).copy(alpha = 0.55f)),
+        color = cardInnerSurfaceColor(),
+        border = BorderStroke(1.2.dp, cardSurfaceAccent(Color(primaryHex)).copy(alpha = 0.6f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("settings_custom_color_picker"),
@@ -437,6 +544,7 @@ private fun CustomColorPickerCard(
                 FilterChip(
                     selected = editingSlot == 0,
                     onClick = { editingSlot = 0 },
+                    colors = cardFilterChipColors(),
                     leadingIcon = {
                         Box(
                             modifier = Modifier
@@ -452,6 +560,7 @@ private fun CustomColorPickerCard(
                 FilterChip(
                     selected = editingSlot == 1,
                     onClick = { editingSlot = 1 },
+                    colors = cardFilterChipColors(),
                     leadingIcon = {
                         Box(
                             modifier = Modifier
@@ -568,8 +677,8 @@ fun TypographyCustomizationCard(
         }
         Surface(
             shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+            color = cardInnerSurfaceColor(MaterialTheme.colorScheme.primary, 0.16f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("settings_font_live_preview"),
@@ -619,13 +728,13 @@ fun TypographyCustomizationCard(
                         onClick = { onSetFontPreset(preset) },
                         shape = MaterialTheme.shapes.medium,
                         color = if (selected) {
-                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.78f)
+                            cardInnerSurfaceColor(MaterialTheme.colorScheme.secondary, 0.24f)
                         } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            cardInnerSurfaceColor()
                         },
                         border = BorderStroke(
                             width = if (selected) 1.8.dp else 1.dp,
-                            color = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                            color = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline.copy(alpha = 0.32f),
                         ),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -682,13 +791,13 @@ fun TypographyCustomizationCard(
                     onClick = { onSetFontPreset(AppFontPreset.CUSTOM_FILE) },
                     shape = MaterialTheme.shapes.medium,
                     color = if (customSelected) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                        cardInnerSurfaceColor(MaterialTheme.colorScheme.primary, 0.24f)
                     } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        cardInnerSurfaceColor()
                     },
                     border = BorderStroke(
                         width = if (customSelected) 1.6.dp else 1.dp,
-                        color = if (customSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                        color = if (customSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.32f),
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -805,6 +914,7 @@ fun TypographyCustomizationCard(
                     FilterChip(
                         selected = settings.fontScalePreset == scale,
                         onClick = { onSetFontScalePreset(scale) },
+                        colors = cardFilterChipColors(),
                         label = {
                             Text(
                                 text = scale.title(language),

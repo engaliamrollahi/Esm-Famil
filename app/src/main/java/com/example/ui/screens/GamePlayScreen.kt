@@ -103,6 +103,8 @@ import com.example.model.ActiveRoundState
 import com.example.model.AnimationLevel
 import com.example.model.Category
 import com.example.model.GameMode
+import com.example.ui.components.Game3DSurfaceCard
+import com.example.ui.components.cardSurfaceAccent
 import com.example.model.GameVariant
 import com.example.model.PersianHumorAndPersonaEngine
 import com.example.model.PlayerAvatar
@@ -637,10 +639,13 @@ fun GamePlayScreen(
 
                         val lipDepth = if (use3d) 4.dp else 0.dp
                         val lipColor = when {
-                            isNonEmpty && startsCorrect -> ScoreTenGreen.copy(alpha = 0.65f)
-                            isNonEmpty && !startsCorrect -> ScoreZeroRed.copy(alpha = 0.65f)
-                            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.36f)
+                            isNonEmpty && startsCorrect -> ScoreTenGreen.copy(alpha = 0.72f)
+                            isNonEmpty && !startsCorrect -> ScoreZeroRed.copy(alpha = 0.72f)
+                            else -> Color.Unspecified
                         }
+                        val cardBorderColor = if (isNonEmpty) borderColor else Color.Unspecified
+                        val visibleGreen = cardSurfaceAccent(ScoreTenGreen)
+                        val visibleRed = cardSurfaceAccent(ScoreZeroRed)
 
                         Box(
                             modifier = Modifier
@@ -648,27 +653,17 @@ fun GamePlayScreen(
                                 .graphicsLayer {
                                     alpha = entranceAlpha.value
                                     translationY = entranceOffset.value
-                                }
-                                .padding(bottom = lipDepth),
+                                },
                         ) {
-                            if (use3d) {
-                                Box(
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .offset(y = lipDepth)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(lipColor),
-                                )
-                            }
-                            Card(
-                                shape = RoundedCornerShape(18.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = BorderStroke(if (isNonEmpty) 1.5.dp else 1.dp, borderColor),
-                                elevation = CardDefaults.cardElevation(defaultElevation = if (use3d) 3.dp else 1.dp),
+                            Game3DSurfaceCard(
+                                cornerRadius = 18.dp,
+                                borderColor = cardBorderColor,
+                                lipColor = lipColor,
+                                lipHeight = lipDepth,
+                                contentPadding = 12.dp,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                             Column(
-                                modifier = Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Row(
@@ -725,7 +720,7 @@ fun GamePlayScreen(
                                                 Icon(
                                                     imageVector = if (startsCorrect) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
                                                     contentDescription = null,
-                                                    tint = if (startsCorrect) ScoreTenGreen else ScoreZeroRed,
+                                                    tint = if (startsCorrect) visibleGreen else visibleRed,
                                                     modifier = Modifier.size(16.dp),
                                                 )
                                                 val liveStatusText = when (roundState.gameVariant) {
@@ -785,7 +780,7 @@ fun GamePlayScreen(
                                                     text = liveStatusText,
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = if (startsCorrect) ScoreTenGreen else ScoreZeroRed,
+                                                    color = if (startsCorrect) visibleGreen else visibleRed,
                                                 )
                                             }
                                         }
@@ -796,24 +791,24 @@ fun GamePlayScreen(
                                                 hintState?.stage == HintStage.CHEAT_REVEALED
                                             val pillBg by animateColorAsState(
                                                 targetValue = when (hintState?.stage) {
-                                                    HintStage.READY_RED_CHEAT, HintStage.CHEAT_REVEALED -> ScoreZeroRed.copy(alpha = 0.16f)
-                                                    HintStage.HINT_PREVIEW -> ScoreTenGreen.copy(alpha = 0.24f)
-                                                    null -> ScoreTenGreen.copy(alpha = 0.14f)
+                                                    HintStage.READY_RED_CHEAT, HintStage.CHEAT_REVEALED -> ScoreZeroRed.copy(alpha = 0.22f)
+                                                    HintStage.HINT_PREVIEW -> ScoreTenGreen.copy(alpha = 0.28f)
+                                                    null -> ScoreTenGreen.copy(alpha = 0.18f)
                                                 },
                                                 animationSpec = tween(260),
                                                 label = "hint_pill_bg_${category.id}",
                                             )
                                             val pillBorder by animateColorAsState(
                                                 targetValue = if (isRedCheatStage) {
-                                                    ScoreZeroRed.copy(alpha = 0.78f)
+                                                    visibleRed.copy(alpha = 0.85f)
                                                 } else {
-                                                    ScoreTenGreen.copy(alpha = 0.75f)
+                                                    visibleGreen.copy(alpha = 0.85f)
                                                 },
                                                 animationSpec = tween(260),
                                                 label = "hint_pill_border_${category.id}",
                                             )
                                             val pillInk by animateColorAsState(
-                                                targetValue = if (isRedCheatStage) ScoreZeroRed else ScoreTenGreen,
+                                                targetValue = if (isRedCheatStage) visibleRed else visibleGreen,
                                                 animationSpec = tween(260),
                                                 label = "hint_pill_ink_${category.id}",
                                             )
@@ -989,13 +984,13 @@ fun GamePlayScreen(
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
                                             color = if (isCheat) {
-                                                ScoreZeroRed.copy(alpha = 0.12f)
+                                                ScoreZeroRed.copy(alpha = 0.20f)
                                             } else {
-                                                ScoreTenGreen.copy(alpha = 0.12f)
+                                                ScoreTenGreen.copy(alpha = 0.20f)
                                             },
                                             border = BorderStroke(
                                                 1.dp,
-                                                if (isCheat) ScoreZeroRed.copy(alpha = 0.5f) else ScoreTenGreen.copy(alpha = 0.5f),
+                                                if (isCheat) visibleRed.copy(alpha = 0.7f) else visibleGreen.copy(alpha = 0.7f),
                                             ),
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -1005,7 +1000,7 @@ fun GamePlayScreen(
                                                 text = clueText,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (isCheat) ScoreZeroRed else ScoreTenGreen,
+                                                color = if (isCheat) visibleRed else visibleGreen,
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                             )
                                         }

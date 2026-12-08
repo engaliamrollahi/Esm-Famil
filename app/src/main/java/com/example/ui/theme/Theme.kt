@@ -21,11 +21,13 @@ import com.example.model.AiSpeechTone
 import com.example.model.AiTtsGender
 import com.example.model.AiTtsLanguage
 import com.example.model.AnimationLevel
+import com.example.model.AppCardStyle
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
 import com.example.model.AppFontPreset
 import com.example.model.AppLanguage
 import com.example.model.AppSpeedPreset
+import com.example.model.BackgroundAtmosphere
 import com.example.model.FontScalePreset
 import com.example.model.GraphicsQuality
 import com.example.model.PersonaProfile
@@ -47,51 +49,65 @@ val LocalGraphicsQuality = staticCompositionLocalOf { GraphicsQuality.HIGH }
 val LocalAppSpeedPreset = staticCompositionLocalOf { AppSpeedPreset.NORMAL }
 val LocalBatterySaverEnabled = staticCompositionLocalOf { false }
 val LocalEnable3dSurfaces = staticCompositionLocalOf { true }
+val LocalBackgroundAtmosphere = staticCompositionLocalOf { BackgroundAtmosphere.LEAF_FALL }
+val LocalAppCardStyle = staticCompositionLocalOf { AppCardStyle.QUIZ_BLUE }
 
 private val DarkColorScheme = darkColorScheme(
-    primary = SoftTealDark,
-    onPrimary = PersianTealDark,
-    primaryContainer = RoyalNavy,
-    onPrimaryContainer = PersianTealContainer,
+    primary = Color(0xFF63C4FF),
+    onPrimary = Color(0xFF052442),
+    primaryContainer = Color(0xFF103B70),
+    onPrimaryContainer = Color(0xFFDFF2FF),
     secondary = SoftSaffronDark,
     onSecondary = OnSaffronContainer,
-    secondaryContainer = Color(0xFF563504),
-    onSecondaryContainer = SaffronContainer,
+    secondaryContainer = Color(0xFF17447A),
+    onSecondaryContainer = Color(0xFFFFF4D1),
     tertiary = SoftRoseDark,
     onTertiary = OnTerracottaContainer,
     tertiaryContainer = Color(0xFF691A27),
     onTertiaryContainer = TerracottaContainer,
-    background = DeepInkBg,
-    onBackground = CreamTextDark,
-    surface = DeepInkSurface,
-    onSurface = CreamTextDark,
-    surfaceVariant = DeepInkSurfaceVariant,
-    onSurfaceVariant = MutedTextDark,
-    outline = OutlineDark,
+    background = Color(0xFF07162B),
+    onBackground = Color(0xFFF0F8FF),
+    surface = Color(0xFF0D2342),
+    onSurface = Color(0xFFF0F8FF),
+    surfaceVariant = Color(0xFF14325B),
+    onSurfaceVariant = Color(0xFFB9DCF7),
+    outline = Color(0xFF2D5D96),
+    outlineVariant = Color(0xFF204775),
+    surfaceContainerLowest = Color(0xFF051122),
+    surfaceContainerLow = Color(0xFF0A1C35),
+    surfaceContainer = Color(0xFF0F2647),
+    surfaceContainerHigh = Color(0xFF14315A),
+    surfaceContainerHighest = Color(0xFF1A3C6E),
     error = SoftRoseDark,
     onError = OnTerracottaContainer,
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = PersianTeal,
+    primary = Color(0xFF0E63B3),
     onPrimary = Color.White,
-    primaryContainer = PersianTealContainer,
-    onPrimaryContainer = OnPersianTealContainer,
-    secondary = SaffronGold,
+    primaryContainer = Color(0xFFC2E3FC),
+    onPrimaryContainer = Color(0xFF062C52),
+    secondary = Color(0xFF1579CB),
     onSecondary = Color.White,
-    secondaryContainer = SaffronContainer,
-    onSecondaryContainer = OnSaffronContainer,
+    secondaryContainer = Color(0xFFCDE9FE),
+    onSecondaryContainer = Color(0xFF062C52),
     tertiary = TerracottaRose,
     onTertiary = Color.White,
     tertiaryContainer = TerracottaContainer,
     onTertiaryContainer = OnTerracottaContainer,
-    background = CreamPaper,
-    onBackground = InkDark,
-    surface = CreamSurface,
-    onSurface = InkDark,
-    surfaceVariant = CreamSurfaceVariant,
-    onSurfaceVariant = InkMuted,
-    outline = OutlineWarm,
+    background = Color(0xFFD6EDFD),
+    onBackground = Color(0xFF082848),
+    surface = Color(0xFFEAF6FF),
+    onSurface = Color(0xFF082848),
+    surfaceVariant = Color(0xFFC9E6FC),
+    onSurfaceVariant = Color(0xFF1A4B78),
+    outline = Color(0xFF6BB5EC),
+    outlineVariant = Color(0xFF9CD0F8),
+    surfaceContainerLowest = Color(0xFFF5FAFF),
+    surfaceContainerLow = Color(0xFFECF6FF),
+    surfaceContainer = Color(0xFFE2F1FE),
+    surfaceContainerHigh = Color(0xFFD4EAFD),
+    surfaceContainerHighest = Color(0xFFC5E3FC),
     error = ScoreZeroRed,
     onError = Color.White,
 )
@@ -102,7 +118,7 @@ fun palettePreviewColors(
     customSecondaryHex: Long = 0xFFD97706L,
 ): Pair<Color, Color> {
     return when (palette) {
-        AppColorPalette.ROYAL_PERSIAN -> PersianTeal to SaffronGold
+        AppColorPalette.ROYAL_PERSIAN -> Color(0xFF1579CB) to Color(0xFF0E63B3)
         AppColorPalette.EMERALD_JARDIN -> Color(0xFF0E7C4D) to Color(0xFFE59A1A)
         AppColorPalette.LAPIS_SAPPHIRE -> Color(0xFF1E56A0) to Color(0xFF00ACC1)
         AppColorPalette.ROSE_SAFFRON -> Color(0xFFB8324F) to Color(0xFFE08A00)
@@ -155,10 +171,10 @@ private fun buildCustomColorScheme(
         val deepSecondary = if (relativeLuminance(baseSecondary) > 0.72f) lerp(baseSecondary, Color.Black, 0.32f) else baseSecondary
         val primaryCtr = lerp(deepPrimary, Color.White, 0.82f)
         val secondaryCtr = lerp(deepSecondary, Color.White, 0.82f)
-        val bg = lerp(deepPrimary, Color(0xFFFCFBF8), 0.94f)
-        val surface = lerp(deepPrimary, Color.White, 0.97f)
-        val surfVar = lerp(deepPrimary, Color(0xFFF1F3F6), 0.87f)
-        val outline = lerp(deepPrimary, Color(0xFFC2C8D4), 0.65f)
+        val bg = lerp(deepPrimary, Color(0xFFEAF5FF), 0.90f)
+        val surface = lerp(deepPrimary, Color(0xFFF3F9FF), 0.94f)
+        val surfVar = lerp(deepPrimary, Color(0xFFD6ECFD), 0.85f)
+        val outline = lerp(deepPrimary, Color(0xFF8CC5F2), 0.65f)
         LightColorScheme.copy(
             primary = deepPrimary,
             onPrimary = if (relativeLuminance(deepPrimary) > 0.6f) Color(0xFF141923) else Color.White,
@@ -499,6 +515,8 @@ fun EsmFamilTheme(
     appSpeedPreset: AppSpeedPreset = AppSpeedPreset.NORMAL,
     batterySaverEnabled: Boolean = false,
     enable3dSurfaces: Boolean = true,
+    backgroundAtmosphere: BackgroundAtmosphere = BackgroundAtmosphere.LEAF_FALL,
+    cardStyle: AppCardStyle = AppCardStyle.QUIZ_BLUE,
     hapticsEnabled: Boolean = true,
     aiAutoReadAloud: Boolean = false,
     aiProvider: AiProvider = AiProvider.GEMINI,
@@ -546,6 +564,8 @@ fun EsmFamilTheme(
         LocalAppSpeedPreset provides appSpeedPreset,
         LocalBatterySaverEnabled provides batterySaverEnabled,
         LocalEnable3dSurfaces provides enable3dSurfaces,
+        LocalBackgroundAtmosphere provides backgroundAtmosphere,
+        LocalAppCardStyle provides cardStyle,
         LocalHapticsEnabled provides hapticsEnabled,
         LocalAiAutoReadAloud provides aiAutoReadAloud,
         LocalAiProvider provides aiProvider,

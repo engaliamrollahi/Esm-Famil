@@ -60,6 +60,7 @@ import com.example.data.WordBank
 import com.example.model.Category
 import com.example.model.PERSIAN_ALPHABET
 import com.example.model.PersianTextHelper
+import com.example.ui.components.Game3DSurfaceCard
 import com.example.ui.components.GeminiWordFinderCard
 import com.example.ui.components.LetterTileBadge
 import com.example.ui.components.categoryIcon
@@ -440,18 +441,13 @@ fun CheatSheetScreen(
                         items = filteredCategories,
                         key = { (cat, _) -> "${scriptMode.name}_${selectedLetter}_${cat.id}" },
                     ) { (category, entries) ->
-                        Card(
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                        Game3DSurfaceCard(
+                            cornerRadius = 18.dp,
+                            contentPadding = 14.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("cheat_card_${category.id}"),
                         ) {
-                            Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -544,7 +540,6 @@ fun CheatSheetScreen(
                                         }
                                     }
                                 }
-                            }
                         }
                     }
                     item { Spacer(modifier = Modifier.height(12.dp)) }

@@ -158,17 +158,17 @@ fun ProfileAuthAndGoogleCard(
         }
     }
 
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.3.dp, LapisBlue.copy(alpha = 0.50f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    val visibleLapis = cardSurfaceAccent(LapisBlue)
+    val visibleTeal = cardSurfaceAccent(PersianTeal)
+    Game3DSurfaceCard(
+        cornerRadius = 22.dp,
+        borderColor = visibleLapis.copy(alpha = 0.65f),
+        contentPadding = 14.dp,
         modifier = modifier
             .fillMaxWidth()
             .testTag("profile_auth_and_google_card"),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Card Header: Username & Password + 2FA
@@ -178,14 +178,14 @@ fun ProfileAuthAndGoogleCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = PersianTeal.copy(alpha = 0.14f),
+                    color = visibleTeal.copy(alpha = 0.22f),
                     modifier = Modifier.size(40.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.VerifiedUser,
                             contentDescription = null,
-                            tint = PersianTeal,
+                            tint = visibleTeal,
                             modifier = Modifier.size(22.dp),
                         )
                     }

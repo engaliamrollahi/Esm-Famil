@@ -144,10 +144,15 @@ import com.example.ai.GeminiTextAssistUiState
 import com.example.ai.rememberAiTtsController
 import com.example.model.AppLanguage
 import com.example.model.ChangelogBatch
+import com.example.model.PromoCodeRedeemResult
 import com.example.model.ReleaseHistoryCatalog
+import com.example.ui.components.AboutQuizQuickActionsGrid
 import com.example.ui.components.AiReadAloudButton
 import com.example.ui.components.AutoReadAloudEffect
 import com.example.ui.components.Game3DSurfaceCard
+import com.example.ui.components.QuizStyleFaqDialog
+import com.example.ui.components.QuizStylePromoGiftDialog
+import com.example.ui.components.QuizStyleRulesDialog
 import com.example.ui.components.SectionCrownHeader
 import com.example.ui.components.bouncyPressScale
 import com.example.ui.localization.currentAiBrand
@@ -202,6 +207,10 @@ fun AboutScreen(
     onClearPrivacyAi: () -> Unit = {},
     onOpenDailyPromo: () -> Unit = {},
     onRewardSupportAd: () -> Unit = {},
+    redeemedPromoCodes: Set<String> = emptySet(),
+    promoRedeemState: PromoCodeRedeemResult? = null,
+    onRedeemPromoCode: (String) -> Unit = {},
+    onClearPromoRedeemState: () -> Unit = {},
     gitHubReleaseCheckState: GitHubReleaseCheckState = GitHubReleaseCheckState.Idle,
     onCheckGitHubRelease: () -> Unit = {},
     onAutoCheckGitHubRelease: () -> Unit = {},
@@ -225,6 +234,9 @@ fun AboutScreen(
     var permissionsExpanded by rememberSaveable { mutableStateOf(false) }
     var newestFirst by rememberSaveable { mutableStateOf(true) }
     var expandedChangelogBatchKeys by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    var showRulesDialog by rememberSaveable { mutableStateOf(false) }
+    var showGiftCodeDialog by rememberSaveable { mutableStateOf(false) }
+    var showFaqDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (gitHubReleaseCheckState is GitHubReleaseCheckState.Idle) {
@@ -372,11 +384,10 @@ fun AboutScreen(
             }
 
             // Developer Showcase Card + Direct Telegram ID Badge
-            Card(
-                shape = RoundedCornerShape(26.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.6.dp, RoyalGold.copy(alpha = 0.6f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+            Game3DSurfaceCard(
+                cornerRadius = 26.dp,
+                borderColor = RoyalGold.copy(alpha = 0.65f),
+                contentPadding = 0.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -625,6 +636,17 @@ fun AboutScreen(
                     }
                 }
             }
+
+            // Quiz-of-Kings-inspired Quick Actions: Rules, Gift Code & FAQ
+            AboutQuizQuickActionsGrid(
+                language = lang,
+                onOpenRules = { showRulesDialog = true },
+                onOpenGiftCode = {
+                    onClearPromoRedeemState()
+                    showGiftCodeDialog = true
+                },
+                onOpenFaq = { showFaqDialog = true },
+            )
 
             // Accordion 1: App Highlights & Features (Collapsible Dropdown Menu - 16 Highlights)
             ExpandableSectionCard(
@@ -1520,6 +1542,31 @@ fun AboutScreen(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        if (showRulesDialog) {
+            QuizStyleRulesDialog(
+                language = lang,
+                onDismiss = { showRulesDialog = false },
+            )
+        }
+        if (showGiftCodeDialog) {
+            QuizStylePromoGiftDialog(
+                language = lang,
+                redeemedPromoCodes = redeemedPromoCodes,
+                promoRedeemState = promoRedeemState,
+                onRedeemPromoCode = onRedeemPromoCode,
+                onDismiss = {
+                    showGiftCodeDialog = false
+                    onClearPromoRedeemState()
+                },
+            )
+        }
+        if (showFaqDialog) {
+            QuizStyleFaqDialog(
+                language = lang,
+                onDismiss = { showFaqDialog = false },
+            )
         }
     }
 }

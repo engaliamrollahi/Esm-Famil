@@ -265,6 +265,73 @@ enum class AnimationLevel(
     }
 }
 
+enum class BackgroundAtmosphere(
+    val id: String,
+    val titleFa: String,
+    val titleSlangFa: String,
+    val titleEn: String,
+    val subtitleFa: String,
+    val subtitleEn: String,
+) {
+    LEAF_FALL(
+        id = "leaf_fall",
+        titleFa = "ریزش برگ (منظره سبز)",
+        titleSlangFa = "برگ‌ریزون سبز 🍃",
+        titleEn = "Leaf Fall (Green Meadow)",
+        subtitleFa = "طبیعت سبز و آفتابی با ریزش آرام برگ درختان",
+        subtitleEn = "Bright green meadow with gently falling leaves",
+    ),
+    SUNSHINE(
+        id = "sunshine",
+        titleFa = "درخشش آفتاب",
+        titleSlangFa = "آفتاب درخشان ☀️",
+        titleEn = "Warm Sunshine",
+        subtitleFa = "دشت سبز زیر پرتوهای طلایی خورشید",
+        subtitleEn = "Sunny green hillside with golden sunbeams",
+    ),
+    RAIN(
+        id = "rain",
+        titleFa = "باران (هوای ابری)",
+        titleSlangFa = "بارون و ابری 🌧️",
+        titleEn = "Rainy Clouds",
+        subtitleFa = "منظره ابری با بارش ملایم قطرات باران",
+        subtitleEn = "Overcast cloudy scenery with gentle falling rain",
+    ),
+    SNOW(
+        id = "snow",
+        titleFa = "برف (زمستانی)",
+        titleSlangFa = "برف زمستونی ❄️",
+        titleEn = "Snowy Winter",
+        subtitleFa = "طبیعت برفی و کوهستان زمستانی با بارش برف",
+        subtitleEn = "Snow-draped pines with softly drifting snowflakes",
+    ),
+    MOONLIGHT(
+        id = "moonlight",
+        titleFa = "نور ماه (محیط شب)",
+        titleSlangFa = "شب مهتابی 🌙",
+        titleEn = "Moonlight Night",
+        subtitleFa = "آسمان پرستاره شب با درخشش نور ماه",
+        subtitleEn = "Starlit night hills glowing under silver moonlight",
+    ),
+    OFF(
+        id = "off",
+        titleFa = "ساده (بدون انیمیشن)",
+        titleSlangFa = "ساده و کلاسیک 🎨",
+        titleEn = "Minimal (No Scenery)",
+        subtitleFa = "پس‌زمینه ساده و کم‌مصرف بدون منظره و بارش",
+        subtitleEn = "Clean minimal backdrop with zero scenery particles",
+    );
+
+    companion object {
+        fun fromId(raw: String?): BackgroundAtmosphere {
+            val clean = raw?.trim().orEmpty()
+            return entries.find {
+                it.id.equals(clean, ignoreCase = true) || it.name.equals(clean, ignoreCase = true)
+            } ?: LEAF_FALL
+        }
+    }
+}
+
 enum class GraphicsQuality(
     val id: String,
     val titleFa: String,
@@ -312,6 +379,65 @@ enum class AppCornerStyle(
     SHARP("sharp", "تیز و رسمی", "Crisp"),
     CLASSIC("classic", "متعادل", "Classic"),
     PILL_SOFT("pill_soft", "نرم و گرد", "Soft Pill"),
+}
+
+enum class AppCardStyle(
+    val id: String,
+    val titleFa: String,
+    val titleSlangFa: String,
+    val titleEn: String,
+    val subtitleFa: String,
+    val subtitleEn: String,
+) {
+    QUIZ_BLUE(
+        id = "quiz_blue",
+        titleFa = "آبی سه‌بعدی کوییز (پیش‌فرض)",
+        titleSlangFa = "کادر آبی کوییزی (پیش‌فرض) 💙",
+        titleEn = "Quiz Blue 3D (Default)",
+        subtitleFa = "کادرهای براق آبی اقیانوسی با لبه سه‌بعدی و متن سفید خوانا",
+        subtitleEn = "Glossy ocean-blue 3D frames with crisp white typography",
+    ),
+    SKY_BLUE(
+        id = "sky_blue",
+        titleFa = "آبی آسمانی روشن",
+        titleSlangFa = "آبی آسمونی روشن 🌤️",
+        titleEn = "Sky Blue Soft",
+        subtitleFa = "کادر آبی آسمانی لطیف و روشن برای خوانایی نرم روزانه",
+        subtitleEn = "Soft bright sky-blue frames for airy daylight clarity",
+    ),
+    ROYAL_GOLD_BLUE(
+        id = "royal_gold_blue",
+        titleFa = "آبی سلطنتی با حاشیه طلایی",
+        titleSlangFa = "آبی لاکچری طلایی 👑",
+        titleEn = "Royal Navy & Gold",
+        subtitleFa = "آبی سرمه‌ای عمیق با لبه‌های سه‌بعدی طلایی درخشان",
+        subtitleEn = "Deep royal navy 3D cards trimmed with gleaming gold",
+    ),
+    GLASS_WHITE(
+        id = "glass_white",
+        titleFa = "سفید شیشه‌ای کلاسیک",
+        titleSlangFa = "سفید شیشه‌ای 🤍",
+        titleEn = "Frosted White Glass",
+        subtitleFa = "کادر سفید شفاف و مرتب برای ظاهر مینیمال روشن",
+        subtitleEn = "Crisp frosted white cards for a clean classic look",
+    ),
+    THEME_MATCHED(
+        id = "theme_matched",
+        titleFa = "هم‌رنگ تم اصلی برنامه",
+        titleSlangFa = "هماهنگ با تم 🎨",
+        titleEn = "Match App Theme",
+        subtitleFa = "تبعیت خودکار رنگ کادرها از پالت رنگی و حالت روز/شب برنامه",
+        subtitleEn = "Automatically matches your active color palette & dark mode",
+    );
+
+    companion object {
+        fun fromId(raw: String?): AppCardStyle {
+            val clean = raw?.trim().orEmpty()
+            return entries.find {
+                it.id.equals(clean, ignoreCase = true) || it.name.equals(clean, ignoreCase = true)
+            } ?: QUIZ_BLUE
+        }
+    }
 }
 
 enum class AiProvider(
@@ -783,6 +909,8 @@ data class GameSettings(
     val appSpeedPreset: AppSpeedPreset = AppSpeedPreset.NORMAL,
     val batterySaverEnabled: Boolean = false,
     val enable3dSurfaces: Boolean = true,
+    val backgroundAtmosphere: BackgroundAtmosphere = BackgroundAtmosphere.LEAF_FALL,
+    val cardStyle: AppCardStyle = AppCardStyle.QUIZ_BLUE,
     val confirmBeforeStop: Boolean = false,
     val aiEnabled: Boolean = true,
     val aiProvider: AiProvider = AiProvider.GEMINI,
@@ -847,6 +975,8 @@ data class PlayerLevelInfo(
     val minWins: Int,
     val nextLevelWins: Int?,
     val nextLevelTitleFa: String?,
+    val minXp: Int = minWins * 50,
+    val nextLevelXp: Int? = nextLevelWins?.let { it * 50 },
 ) {
     val isMaxLevel: Boolean get() = nextLevelWins == null
 
@@ -856,24 +986,43 @@ data class PlayerLevelInfo(
         return ((totalWins - minWins).toFloat() / span.toFloat()).coerceIn(0f, 1f)
     }
 
+    fun progressFractionXp(xp: Int): Float {
+        val target = nextLevelXp ?: return 1f
+        val span = (target - minXp).coerceAtLeast(1)
+        return ((xp - minXp).toFloat() / span.toFloat()).coerceIn(0f, 1f)
+    }
+
     fun winsRemaining(totalWins: Int): Int {
         val target = nextLevelWins ?: return 0
         return (target - totalWins).coerceAtLeast(0)
     }
+
+    fun xpRemaining(xp: Int): Int {
+        val target = nextLevelXp ?: return 0
+        return (target - xp).coerceAtLeast(0)
+    }
 }
 
 object LevelProgression {
-    private data class LevelTier(val level: Int, val titleFa: String, val minWins: Int)
+    const val XP_PER_WIN = 50
+    const val XP_PER_DRAW = 25
+    const val XP_PER_LOSS = 10
+
+    private data class LevelTier(val level: Int, val titleFa: String, val minWins: Int, val minXp: Int)
 
     private val tiers = listOf(
-        LevelTier(1, "تازه‌وارد", 0),
-        LevelTier(2, "شاگرد زرنگ", 2),
-        LevelTier(3, "کلمه‌شناس", 4),
-        LevelTier(4, "خوش‌قلم", 7),
-        LevelTier(5, "استاد واژه‌ها", 11),
-        LevelTier(6, "قهرمان اسم فامیل", 16),
-        LevelTier(7, "اسطوره ادبیات", 23),
-        LevelTier(8, "افسانه بی‌رقیب", 31),
+        LevelTier(1, "تازه‌وارد", 0, 0),
+        LevelTier(2, "شاگرد زرنگ", 2, 100),
+        LevelTier(3, "کلمه‌شناس", 4, 200),
+        LevelTier(4, "خوش‌قلم", 7, 350),
+        LevelTier(5, "استاد واژه‌ها", 11, 550),
+        LevelTier(6, "قهرمان اسم فامیل", 16, 800),
+        LevelTier(7, "اسطوره ادبیات", 23, 1150),
+        LevelTier(8, "افسانه بی‌رقیب", 31, 1550),
+        LevelTier(9, "نابغه واژه‌پردازی", 40, 2000),
+        LevelTier(10, "سلطان اسم فامیل", 50, 2500),
+        LevelTier(11, "امپراتور قلم", 64, 3200),
+        LevelTier(12, "جاودانه ادب", 80, 4000),
     )
 
     fun fromWins(totalWins: Int): PlayerLevelInfo {
@@ -887,7 +1036,29 @@ object LevelProgression {
             minWins = current.minWins,
             nextLevelWins = next?.minWins,
             nextLevelTitleFa = next?.titleFa,
+            minXp = current.minXp,
+            nextLevelXp = next?.minXp,
         )
+    }
+
+    fun fromXp(xp: Int): PlayerLevelInfo {
+        val safeXp = xp.coerceAtLeast(0)
+        val idx = tiers.indexOfLast { safeXp >= it.minXp }.coerceAtLeast(0)
+        val current = tiers[idx]
+        val next = tiers.getOrNull(idx + 1)
+        return PlayerLevelInfo(
+            level = current.level,
+            titleFa = current.titleFa,
+            minWins = current.minWins,
+            nextLevelWins = next?.minWins,
+            nextLevelTitleFa = next?.titleFa,
+            minXp = current.minXp,
+            nextLevelXp = next?.minXp,
+        )
+    }
+
+    fun effectiveXp(totalWins: Int, levelPoints: Int): Int {
+        return maxOf(levelPoints.coerceAtLeast(0), totalWins.coerceAtLeast(0) * XP_PER_WIN)
     }
 
     fun allTiers(): List<PlayerLevelInfo> {
@@ -899,6 +1070,8 @@ object LevelProgression {
                 minWins = tier.minWins,
                 nextLevelWins = next?.minWins,
                 nextLevelTitleFa = next?.titleFa,
+                minXp = tier.minXp,
+                nextLevelXp = next?.minXp,
             )
         }
     }
@@ -996,13 +1169,16 @@ data class AppStats(
     val hardWins: Int = 0,
     val perfectRounds: Int = 0,
     val coins: Int = 0,
+    val hearts: Int = EconomyAndEnergyEngine.DEFAULT_HEARTS,
+    val levelPoints: Int = 0,
 ) {
     val isGoogleSignedIn: Boolean get() = googleUid.isNotBlank()
     val effectiveAgeYears: Int?
         get() = birthDateJalali.takeIf { it.isNotBlank() }
             ?.let { PersianCalendarHelper.calculateAgeFromJalaliString(it) }
             ?: ageYears?.takeIf { it in 1..120 }
-    val levelInfo: PlayerLevelInfo get() = LevelProgression.fromWins(totalWins)
+    val effectiveLevelXp: Int get() = LevelProgression.effectiveXp(totalWins, levelPoints)
+    val levelInfo: PlayerLevelInfo get() = LevelProgression.fromXp(effectiveLevelXp)
     val unlockedBadges: List<HonorBadge> get() = HonorBadge.unlockedFor(this)
     val effectiveLosses: Int
         get() = if (totalLosses + totalDraws > 0 || totalGamesPlayed == 0) {

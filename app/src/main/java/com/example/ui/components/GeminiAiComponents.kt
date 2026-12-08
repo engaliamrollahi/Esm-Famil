@@ -230,19 +230,15 @@ fun GeminiWordFinderCard(
     val effectiveTts = ttsController ?: rememberAiTtsController()
     val categoryDesc = selectedCategory?.title(lang) ?: tr("دسته‌های کلیدی", "Key Categories")
 
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
-        border = BorderStroke(1.3.dp, RoyalGold.copy(alpha = 0.65f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+    Game3DSurfaceCard(
+        cornerRadius = 18.dp,
+        borderColor = RoyalGold.copy(alpha = 0.72f),
+        contentPadding = 14.dp,
         modifier = modifier
             .fillMaxWidth()
             .testTag("gemini_word_finder_card"),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
@@ -890,17 +886,15 @@ fun GeminiTextAssistCard(
     var lastSubmittedQuery by rememberSaveable(utteranceId) { mutableStateOf("") }
     val isBusy = state is GeminiTextAssistUiState.Loading || state is GeminiTextAssistUiState.Streaming
 
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.3.dp, RoyalGold.copy(alpha = 0.65f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+    Game3DSurfaceCard(
+        cornerRadius = 18.dp,
+        borderColor = RoyalGold.copy(alpha = 0.72f),
+        contentPadding = 14.dp,
         modifier = modifier
             .fillMaxWidth()
             .testTag("${testTagPrefix}_card"),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(

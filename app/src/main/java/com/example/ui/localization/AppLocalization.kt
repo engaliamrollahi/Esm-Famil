@@ -297,7 +297,11 @@ fun PlayerLevelInfo.localizedTitle(language: AppLanguage): String {
             5 -> "غولِ اسم‌فامیل"
             6 -> "سلطانِ میدون"
             7 -> "حریف‌ندار"
-            else -> "افسانهِ بی‌رقیب 👑"
+            8 -> "افسانهِ بی‌رقیب 👑"
+            9 -> "مغزِ متفکر کلمات 🧠"
+            10 -> "سلطانِ بلامنازع اسم‌فامیل 🔥"
+            11 -> "امپراتورِ خودکار طلا 💎"
+            else -> "جاودانهِ بی‌همتا 🏆"
         }
     }
     return when (level) {
@@ -308,7 +312,11 @@ fun PlayerLevelInfo.localizedTitle(language: AppLanguage): String {
         5 -> "Master of Words"
         6 -> "Esm Famil Champion"
         7 -> "Literary Legend"
-        else -> "Unrivaled Myth"
+        8 -> "Unrivaled Myth"
+        9 -> "Word Virtuoso"
+        10 -> "Grand Monarch"
+        11 -> "Pen Emperor"
+        else -> "Immortal Sage"
     }
 }
 
@@ -324,6 +332,10 @@ fun PlayerLevelInfo.localizedNextTitle(language: AppLanguage): String? {
             6 -> "سلطانِ میدون"
             7 -> "حریف‌ندار"
             8 -> "افسانهِ بی‌رقیب 👑"
+            9 -> "مغزِ متفکر کلمات 🧠"
+            10 -> "سلطانِ بلامنازع اسم‌فامیل 🔥"
+            11 -> "امپراتورِ خودکار طلا 💎"
+            12 -> "جاودانهِ بی‌همتا 🏆"
             else -> null
         }
     }
@@ -335,6 +347,10 @@ fun PlayerLevelInfo.localizedNextTitle(language: AppLanguage): String? {
         6 -> "Esm Famil Champion"
         7 -> "Literary Legend"
         8 -> "Unrivaled Myth"
+        9 -> "Word Virtuoso"
+        10 -> "Grand Monarch"
+        11 -> "Pen Emperor"
+        12 -> "Immortal Sage"
         else -> null
     }
 }
@@ -442,6 +458,8 @@ fun AppFontPreset.subtitle(language: AppLanguage): String = tr(language, subtitl
 fun FontScalePreset.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
 fun AppColorPalette.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
 fun AppCornerStyle.title(language: AppLanguage): String = tr(language, titleFa, titleEn)
+fun com.example.model.AppCardStyle.title(language: AppLanguage): String = trTone(language, titleFa, titleSlangFa, titleEn)
+fun com.example.model.AppCardStyle.subtitle(language: AppLanguage): String = tr(language, subtitleFa, subtitleEn)
 fun com.example.model.AnimationLevel.title(language: AppLanguage): String = trTone(language, titleFa, titleSlangFa, titleEn)
 fun com.example.model.GraphicsQuality.title(language: AppLanguage): String = trTone(language, titleFa, titleSlangFa, titleEn)
 fun com.example.model.AppSpeedPreset.title(language: AppLanguage): String = trTone(language, titleFa, titleSlangFa, titleEn)

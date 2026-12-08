@@ -40,7 +40,6 @@ import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -80,11 +79,11 @@ import com.example.ui.localization.formatNum
 import com.example.ui.localization.title
 import com.example.ui.localization.tr
 import com.example.ui.localization.trTone
-import com.example.ui.theme.CarvedWoodInk
-import com.example.ui.theme.CarvedWoodLip
-import com.example.ui.theme.CarvedWoodTop
 import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.LapisBlue
+import com.example.ui.theme.RoyalGoldLip
+import com.example.ui.theme.RoyalGoldTop
+import com.example.ui.theme.RoyalNavy
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -175,6 +174,7 @@ fun AudioAndHapticsCard(
                     FilterChip(
                         selected = selectedGenre == null,
                         onClick = { selectedGenre = null },
+                        colors = cardFilterChipColors(),
                         label = { Text(tr(language, "همه (${formatNum(MusicTrack.entries.size)})", "All (${MusicTrack.entries.size})")) },
                         modifier = Modifier.testTag("music_genre_all"),
                     )
@@ -182,6 +182,7 @@ fun AudioAndHapticsCard(
                         FilterChip(
                             selected = selectedGenre == genre,
                             onClick = { selectedGenre = if (selectedGenre == genre) null else genre },
+                            colors = cardFilterChipColors(),
                             label = { Text(genre.title(language)) },
                             modifier = Modifier.testTag("music_genre_${genre.name.lowercase()}"),
                         )
@@ -191,8 +192,8 @@ fun AudioAndHapticsCard(
                 // Bounded inner list prevents huge Settings vertical bloat
                 Surface(
                     shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                    color = cardInnerSurfaceColor(),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -208,13 +209,13 @@ fun AudioAndHapticsCard(
                                 onClick = { onSetMusicTrack(track) },
                                 shape = MaterialTheme.shapes.small,
                                 color = if (selected) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+                                    cardInnerSurfaceColor(MaterialTheme.colorScheme.primary, 0.24f)
                                 } else {
-                                    MaterialTheme.colorScheme.surface
+                                    cardInnerSurfaceColor()
                                 },
                                 border = BorderStroke(
                                     width = if (selected) 1.5.dp else 1.dp,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.26f),
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -322,6 +323,7 @@ fun AudioAndHapticsCard(
                         FilterChip(
                             selected = settings.soundEffectPack == pack,
                             onClick = { onSetSoundEffectPack(pack) },
+                            colors = cardFilterChipColors(),
                             label = { Text(pack.title(language), style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.testTag("sfx_pack_${pack.id}"),
                         )
@@ -411,6 +413,7 @@ fun LanguageAndBehaviorCard(
                     FilterChip(
                         selected = settings.language == option,
                         onClick = { onSetLanguage(option) },
+                        colors = cardFilterChipColors(),
                         label = {
                             Text(
                                 text = option.nativeTitle,
@@ -507,10 +510,7 @@ fun GameplayRulesCard(
                         selected = settings.timerSeconds == sec,
                         onClick = { onSetTimerSeconds(sec) },
                         label = { Text(formatDuration(sec, language)) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
+                        colors = cardFilterChipColors(MaterialTheme.colorScheme.primary),
                         modifier = Modifier.testTag("timer_chip_$sec"),
                     )
                 }
@@ -533,13 +533,12 @@ fun GameplayRulesCard(
                         selected = settings.botDifficulty == diff,
                         onClick = { onSetBotDifficulty(diff) },
                         label = { Text(diff.title(language)) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = if (diff == BotDifficulty.UNBEATABLE) {
+                        colors = cardFilterChipColors(
+                            if (diff == BotDifficulty.UNBEATABLE) {
                                 MaterialTheme.colorScheme.tertiary
                             } else {
                                 MaterialTheme.colorScheme.primary
                             },
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                         modifier = Modifier.testTag("bot_diff_${diff.name.lowercase()}"),
                     )
@@ -559,7 +558,7 @@ fun GameplayRulesCard(
 
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                color = cardInnerSurfaceColor(),
                 border = BorderStroke(
                     1.dp,
                     if (isUnbeatable) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
@@ -664,6 +663,7 @@ fun GameplayRulesCard(
                     FilterChip(
                         selected = selected,
                         onClick = { onSetLetterPickMode(mode) },
+                        colors = cardFilterChipColors(),
                         leadingIcon = {
                             Icon(
                                 imageVector = if (mode == LetterPickMode.RANDOM_FROM_SELECTED) Icons.Rounded.Casino else Icons.Rounded.TouchApp,
@@ -699,6 +699,7 @@ fun GameplayRulesCard(
                             FilterChip(
                                 selected = settings.roundsCount == count,
                                 onClick = { onSetRoundsCount(count) },
+                                colors = cardFilterChipColors(),
                                 label = {
                                     Text(
                                         tr(
@@ -767,6 +768,7 @@ fun GameplayRulesCard(
                     FilterChip(
                         selected = !editingSecondManualLetter,
                         onClick = { editingSecondManualLetter = false },
+                        colors = cardFilterChipColors(),
                         label = {
                             Text(
                                 tr(
@@ -784,6 +786,7 @@ fun GameplayRulesCard(
                     FilterChip(
                         selected = editingSecondManualLetter,
                         onClick = { editingSecondManualLetter = true },
+                        colors = cardFilterChipColors(),
                         label = {
                             Text(
                                 tr(
@@ -930,7 +933,7 @@ private fun SettingsAlphabetCell(
         label = "alpha_scale_$letter",
     )
     val bgColor by animateColorAsState(
-        targetValue = if (selected) CarvedWoodTop else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+        targetValue = if (selected) RoyalGoldTop else cardInnerSurfaceColor(),
         animationSpec = tween(180),
         label = "alpha_bg_$letter",
     )
@@ -941,7 +944,7 @@ private fun SettingsAlphabetCell(
         color = bgColor,
         border = BorderStroke(
             width = if (selected) 1.8.dp else 1.dp,
-            color = if (selected) CarvedWoodLip else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+            color = if (selected) RoyalGoldLip else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
         ),
         shadowElevation = if (selected) 3.dp else 0.dp,
         modifier = modifier
@@ -957,7 +960,7 @@ private fun SettingsAlphabetCell(
                 text = letter,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.ExtraBold,
-                color = if (selected) CarvedWoodInk else MaterialTheme.colorScheme.onSurface,
+                color = if (selected) RoyalNavy else MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
         }

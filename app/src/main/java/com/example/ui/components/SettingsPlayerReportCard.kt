@@ -134,17 +134,16 @@ fun PlayerReportCard(
     )
 
     if (inlineMode) {
-        androidx.compose.material3.Card(
-            shape = MaterialTheme.shapes.large,
-            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.3.dp, PersianTeal.copy(alpha = 0.55f)),
-            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp),
+        val visibleTeal = cardSurfaceAccent(PersianTeal)
+        Game3DSurfaceCard(
+            cornerRadius = 20.dp,
+            borderColor = visibleTeal.copy(alpha = 0.65f),
+            contentPadding = 14.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("settings_stats_card"),
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(
@@ -154,14 +153,14 @@ fun PlayerReportCard(
                 ) {
                     Surface(
                         shape = MaterialTheme.shapes.small,
-                        color = PersianTeal.copy(alpha = 0.16f),
+                        color = visibleTeal.copy(alpha = 0.22f),
                         modifier = Modifier.size(40.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.Analytics,
                                 contentDescription = null,
-                                tint = PersianTeal,
+                                tint = visibleTeal,
                                 modifier = Modifier.size(22.dp),
                             )
                         }

@@ -76,16 +76,16 @@ fun OnlineLobbyCard(
     var copiedNotice by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
 
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, LapisBlue.copy(alpha = 0.45f)),
+    val visibleLapis = cardSurfaceAccent(LapisBlue)
+    Game3DSurfaceCard(
+        cornerRadius = 22.dp,
+        borderColor = visibleLapis.copy(alpha = 0.65f),
+        contentPadding = 16.dp,
         modifier = modifier
             .fillMaxWidth()
             .testTag("online_lobby_card"),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
@@ -95,7 +95,7 @@ fun OnlineLobbyCard(
                 Icon(
                     imageVector = Icons.Rounded.Public,
                     contentDescription = null,
-                    tint = LapisBlue,
+                    tint = visibleLapis,
                 )
                 Column {
                     Text(
@@ -105,7 +105,7 @@ fun OnlineLobbyCard(
                         ),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = LapisBlue,
+                        color = visibleLapis,
                     )
                     Text(
                         text = tr(

@@ -94,6 +94,7 @@ import com.example.ui.components.PlayerAvatarBadge
 import com.example.ui.components.ScorePill
 import com.example.ui.components.badgeIcon
 import com.example.ui.components.bouncyPressScale
+import com.example.ui.components.cardSurfaceAccent
 import com.example.ui.components.categoryIcon
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.currentPersonaProfile
@@ -1303,24 +1304,18 @@ private fun AnimatedMatchSummaryCard(
                     .background(summaryLipColor),
             )
         }
-        Card(
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = when {
-                    playerWon -> RoyalNavy
-                    isTie -> MaterialTheme.colorScheme.secondaryContainer
-                    else -> MaterialTheme.colorScheme.surfaceVariant
-                }
-            ),
-            border = BorderStroke(
-                width = 2.dp,
-                color = when {
-                    playerWon -> RoyalGold
-                    isTie -> PersianTeal.copy(alpha = 0.55f)
-                    else -> TerracottaRose.copy(alpha = 0.55f)
-                },
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = if (use3d) 6.dp else 2.dp),
+        val visibleTieAccent = cardSurfaceAccent(PersianTeal)
+        val visibleLossAccent = cardSurfaceAccent(TerracottaRose)
+        Game3DSurfaceCard(
+            cornerRadius = 24.dp,
+            containerColor = if (playerWon) RoyalNavy else Color.Unspecified,
+            borderColor = when {
+                playerWon -> RoyalGold
+                isTie -> visibleTieAccent.copy(alpha = 0.72f)
+                else -> visibleLossAccent.copy(alpha = 0.72f)
+            },
+            lipHeight = 0.dp,
+            contentPadding = 0.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -1416,8 +1411,8 @@ private fun AnimatedMatchSummaryCard(
                             contentDescription = null,
                             tint = when {
                                 playerWon -> RoyalGoldTop
-                                isTie -> PersianTeal
-                                else -> TerracottaRose
+                                isTie -> cardSurfaceAccent(PersianTeal)
+                                else -> cardSurfaceAccent(TerracottaRose)
                             },
                             modifier = Modifier.size(40.dp),
                         )
@@ -1495,7 +1490,7 @@ private fun AnimatedMatchSummaryCard(
                                         text = tr("${formatNum(p.totalScore)} امتیاز", "${formatNum(p.totalScore)} pts"),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = if (playerWon) RoyalGoldTop else PersianTeal,
+                                        color = if (playerWon) RoyalGoldTop else cardSurfaceAccent(PersianTeal),
                                     )
                                 }
                             }
@@ -1532,7 +1527,7 @@ private fun AnimatedMatchSummaryCard(
                             },
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
-                            color = PersianTeal,
+                            color = cardSurfaceAccent(PersianTeal),
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         )
                     }

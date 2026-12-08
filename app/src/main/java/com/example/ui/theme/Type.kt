@@ -1,9 +1,12 @@
 package com.example.ui.theme
 
+import android.os.Build
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -15,14 +18,48 @@ private fun singleFileFontFamily(resId: Int): FontFamily = FontFamily(
     Font(resId, FontWeight.Medium),
     Font(resId, FontWeight.SemiBold),
     Font(resId, FontWeight.Bold),
+    Font(resId, FontWeight.ExtraBold),
 )
 
-val VazirmatnFontFamily = singleFileFontFamily(R.font.vazirmatn)
+@OptIn(ExperimentalTextApi::class)
+private fun variableWeightFontFamily(resId: Int): FontFamily {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        FontFamily(
+            Font(resId, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
+            Font(resId, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
+            Font(resId, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
+            Font(resId, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
+            Font(resId, FontWeight.ExtraBold, variationSettings = FontVariation.Settings(FontVariation.weight(800))),
+        )
+    } else {
+        singleFileFontFamily(resId)
+    }
+}
+
+val VazirmatnFontFamily = FontFamily(
+    Font(R.font.vazirmatn, FontWeight.Normal),
+    Font(R.font.vazirmatn_medium, FontWeight.Medium),
+    Font(R.font.vazirmatn_semibold, FontWeight.SemiBold),
+    Font(R.font.vazirmatn_bold, FontWeight.Bold),
+    Font(R.font.vazirmatn_extrabold, FontWeight.ExtraBold),
+)
 val LalezarFontFamily = singleFileFontFamily(R.font.lalezar)
-val ReadexProFontFamily = singleFileFontFamily(R.font.readex_pro)
-val RubikFontFamily = singleFileFontFamily(R.font.rubik)
-val NotoNaskhFontFamily = singleFileFontFamily(R.font.noto_naskh_arabic)
-val AmiriFontFamily = singleFileFontFamily(R.font.amiri)
+val ReadexProFontFamily = FontFamily(
+    Font(R.font.readex_pro, FontWeight.Normal),
+    Font(R.font.readex_pro_medium, FontWeight.Medium),
+    Font(R.font.readex_pro_semibold, FontWeight.SemiBold),
+    Font(R.font.readex_pro_bold, FontWeight.Bold),
+    Font(R.font.readex_pro_bold, FontWeight.ExtraBold),
+)
+val RubikFontFamily = variableWeightFontFamily(R.font.rubik)
+val NotoNaskhFontFamily = variableWeightFontFamily(R.font.noto_naskh_arabic)
+val AmiriFontFamily = FontFamily(
+    Font(R.font.amiri, FontWeight.Normal),
+    Font(R.font.amiri, FontWeight.Medium),
+    Font(R.font.amiri_bold, FontWeight.SemiBold),
+    Font(R.font.amiri_bold, FontWeight.Bold),
+    Font(R.font.amiri_bold, FontWeight.ExtraBold),
+)
 
 fun resolveFontFamily(
     preset: AppFontPreset,

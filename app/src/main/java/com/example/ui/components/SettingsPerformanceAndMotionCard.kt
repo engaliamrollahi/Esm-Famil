@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material3.FilterChip
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.example.model.AnimationLevel
 import com.example.model.AppLanguage
 import com.example.model.AppSpeedPreset
+import com.example.model.BackgroundAtmosphere
 import com.example.model.GameSettings
 import com.example.model.GraphicsQuality
 import com.example.ui.localization.tr
@@ -48,6 +50,7 @@ fun PerformanceBatteryAndMotionCard(
     onSetEnable3dSurfaces: (Boolean) -> Unit,
     onSetGraphicsQuality: (GraphicsQuality) -> Unit,
     onSetBatterySaverEnabled: (Boolean) -> Unit,
+    onSetBackgroundAtmosphere: (BackgroundAtmosphere) -> Unit = {},
 ) {
     val speedLabel = when (settings.appSpeedPreset) {
         AppSpeedPreset.NORMAL -> tr(language, "سرعت عادی", "Normal Speed")
@@ -64,7 +67,13 @@ fun PerformanceBatteryAndMotionCard(
     } else {
         tr(language, "سطح مسطح", "Flat Cards")
     }
-    val summary = "$speedLabel • $motionLabel • $surfaceLabel" +
+    val atmosphereLabel = trTone(
+        language,
+        settings.backgroundAtmosphere.titleFa,
+        settings.backgroundAtmosphere.titleSlangFa,
+        settings.backgroundAtmosphere.titleEn,
+    )
+    val summary = "$speedLabel • $atmosphereLabel • $motionLabel • $surfaceLabel" +
         if (settings.batterySaverEnabled) {
             " • " + tr(language, "ذخیره باتری", "Battery Saver")
         } else {
@@ -93,7 +102,7 @@ fun PerformanceBatteryAndMotionCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(Icons.Rounded.Speed, contentDescription = null, tint = EmeraldPlay, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Speed, contentDescription = null, tint = cardSurfaceAccent(EmeraldPlay), modifier = Modifier.size(18.dp))
                 Text(
                     text = tr(language, "سرعت اجرا و پاسخ‌دهی برنامه:", "App Speed & Responsiveness:"),
                     style = MaterialTheme.typography.titleSmall,
@@ -108,6 +117,7 @@ fun PerformanceBatteryAndMotionCard(
                     FilterChip(
                         selected = settings.appSpeedPreset == preset,
                         onClick = { onSetAppSpeedPreset(preset) },
+                        colors = cardFilterChipColors(),
                         label = {
                             Text(
                                 text = tr(language, preset.titleFa, preset.titleEn),
@@ -148,7 +158,7 @@ fun PerformanceBatteryAndMotionCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(Icons.Rounded.Animation, contentDescription = null, tint = LapisBlue, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Animation, contentDescription = null, tint = cardSurfaceAccent(LapisBlue), modifier = Modifier.size(18.dp))
                 Text(
                     text = tr(language, "سطح دقیق انیمیشن‌ها:", "Granular Animation Level:"),
                     style = MaterialTheme.typography.titleSmall,
@@ -163,6 +173,7 @@ fun PerformanceBatteryAndMotionCard(
                     FilterChip(
                         selected = settings.animationLevel == level,
                         onClick = { onSetAnimationLevel(level) },
+                        colors = cardFilterChipColors(),
                         label = {
                             Text(
                                 text = tr(language, level.titleFa, level.titleEn),
@@ -201,7 +212,7 @@ fun PerformanceBatteryAndMotionCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(Icons.Rounded.HighQuality, contentDescription = null, tint = RoyalGold, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.HighQuality, contentDescription = null, tint = cardSurfaceAccent(RoyalGold), modifier = Modifier.size(18.dp))
                 Text(
                     text = tr(language, "کیفیت گرافیک و سایه‌ها:", "Graphics Quality & Shadows:"),
                     style = MaterialTheme.typography.titleSmall,
@@ -216,6 +227,7 @@ fun PerformanceBatteryAndMotionCard(
                     FilterChip(
                         selected = settings.graphicsQuality == quality,
                         onClick = { onSetGraphicsQuality(quality) },
+                        colors = cardFilterChipColors(),
                         label = {
                             Text(
                                 text = tr(language, quality.titleFa, quality.titleEn),
@@ -223,6 +235,55 @@ fun PerformanceBatteryAndMotionCard(
                             )
                         },
                         modifier = Modifier.testTag("settings_gfx_${quality.name.lowercase()}"),
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Rounded.Landscape, contentDescription = null, tint = cardSurfaceAccent(EmeraldPlay), modifier = Modifier.size(18.dp))
+                Text(
+                    text = trTone(
+                        language,
+                        "محیط پس‌زمینه و انیمیشن آب‌وهوا:",
+                        "منظره بک‌گراند و هواشناسی بازی 🌿🌙:",
+                        "Background Scenery & Weather FX:",
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Text(
+                text = tr(
+                    language,
+                    settings.backgroundAtmosphere.subtitleFa,
+                    settings.backgroundAtmosphere.subtitleEn,
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                BackgroundAtmosphere.entries.forEach { preset ->
+                    FilterChip(
+                        selected = settings.backgroundAtmosphere == preset,
+                        onClick = { onSetBackgroundAtmosphere(preset) },
+                        colors = cardFilterChipColors(),
+                        label = {
+                            Text(
+                                text = trTone(language, preset.titleFa, preset.titleSlangFa, preset.titleEn),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        },
+                        modifier = Modifier.testTag("settings_atmosphere_${preset.id}"),
                     )
                 }
             }
