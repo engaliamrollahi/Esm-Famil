@@ -87,6 +87,8 @@ import com.example.model.Category
 import com.example.model.GameVariant
 import com.example.ui.components.Game3DSurfaceCard
 import com.example.ui.components.GeminiTextAssistCard
+import com.example.ui.components.cardFilterChipColors
+import com.example.ui.components.cardOutlinedTextFieldColors
 import com.example.ui.components.cardSurfaceAccent
 import com.example.ui.localization.badge
 import com.example.ui.localization.currentAiBrand
@@ -302,6 +304,15 @@ private fun HowToPlaySection(lang: com.example.model.AppLanguage) {
             "Tap STOP! Done when finished. In multiplayer or AI matches, rivals can also stop the round based on their speed.",
         ),
         icon = Icons.Rounded.StopCircle,
+    )
+    GuideStepCard(
+        stepNumber = 5,
+        title = tr("تنظیم موسیقی، افکت صوتی و شخصی‌سازی ظاهر", "Customize Music, SFX Volume & Visuals"),
+        description = tr(
+            "در بخش تنظیمات می‌توانید بلندی صدای آهنگ پس‌زمینه و افکت‌های صوتی را از ۰ تا ۱۰۰٪ تنظیم یا بی‌صدا کنید، سبک کادرهای سه‌بعدی و پس‌زمینه آب‌وهوایی را عوض کنید و سرعت و ذخیره باتری را کنترل نمایید.",
+            "In Settings, adjust 0–100% Background Music & SFX volume sliders or quick-mute toggles, pick 20+ music tracks & 8 SFX packs, and customize 3D cards, scenery & battery saver.",
+        ),
+        icon = Icons.Rounded.Lightbulb,
     )
 }
 
@@ -602,18 +613,14 @@ private fun ConvertersSection(
                     selected = !reverseToPersianMode,
                     onClick = { reverseToPersianMode = false },
                     label = { Text(tr("فارسی ← وارانه", "Persian → Reverse")) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF7C3AED).copy(alpha = 0.28f),
-                    ),
+                    colors = cardFilterChipColors(reverseVisibleAccent),
                     modifier = Modifier.weight(1f),
                 )
                 FilterChip(
                     selected = reverseToPersianMode,
                     onClick = { reverseToPersianMode = true },
                     label = { Text(tr("وارانه ← فارسی", "Reverse → Persian")) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF7C3AED).copy(alpha = 0.28f),
-                    ),
+                    colors = cardFilterChipColors(reverseVisibleAccent),
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -634,6 +641,7 @@ private fun ConvertersSection(
                         }
                     }
                 },
+                colors = cardOutlinedTextFieldColors(),
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
@@ -747,9 +755,7 @@ private fun ConvertersSection(
                         }
                     },
                     label = { Text(tr("فارسی ← فینگلیش", "Persian → Finglish")) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = PersianTeal.copy(alpha = 0.25f),
-                    ),
+                    colors = cardFilterChipColors(finglishVisibleAccent),
                     modifier = Modifier.weight(1f),
                 )
                 FilterChip(
@@ -761,9 +767,7 @@ private fun ConvertersSection(
                         }
                     },
                     label = { Text(tr("فینگلیش ← فارسی", "Finglish → Persian")) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = PersianTeal.copy(alpha = 0.25f),
-                    ),
+                    colors = cardFilterChipColors(finglishVisibleAccent),
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -784,6 +788,7 @@ private fun ConvertersSection(
                         }
                     }
                 },
+                colors = cardOutlinedTextFieldColors(),
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
@@ -908,9 +913,7 @@ private fun ConvertersSection(
                         }
                     },
                     label = { Text(tr("فارسی ← انگلیسی", "Persian → English")) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = RoyalGold.copy(alpha = 0.24f),
-                    ),
+                    colors = cardFilterChipColors(RoyalGold),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("bilingual_mode_fa_to_en"),
@@ -925,9 +928,7 @@ private fun ConvertersSection(
                         }
                     },
                     label = { Text(tr("انگلیسی ← فارسی", "English → Persian")) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = RoyalGold.copy(alpha = 0.24f),
-                    ),
+                    colors = cardFilterChipColors(RoyalGold),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("bilingual_mode_en_to_fa"),
@@ -958,6 +959,7 @@ private fun ConvertersSection(
                         }
                     }
                 },
+                colors = cardOutlinedTextFieldColors(),
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier

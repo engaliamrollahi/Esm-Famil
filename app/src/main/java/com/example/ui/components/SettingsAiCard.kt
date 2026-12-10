@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,6 +76,7 @@ import com.example.ui.theme.EmeraldPlay
 import com.example.ui.theme.LapisBlue
 import com.example.ui.theme.PersianTeal
 import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.RoyalGoldTop
 import com.example.ui.theme.ScoreFiveAmber
 import com.example.ui.theme.ScoreZeroRed
 
@@ -86,9 +87,9 @@ fun AiVpnStatusBanner(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val accent = if (vpnStatus.isConnected) EmeraldPlay else ScoreZeroRed
+    val accent = cardSurfaceAccent(if (vpnStatus.isConnected) EmeraldPlay else ScoreZeroRed)
     val bgColor by animateColorAsState(
-        targetValue = accent.copy(alpha = if (vpnStatus.isConnected) 0.10f else 0.12f),
+        targetValue = cardInnerSurfaceColor(accent),
         animationSpec = tween(220),
         label = "vpn_banner_bg",
     )
@@ -96,7 +97,7 @@ fun AiVpnStatusBanner(
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = bgColor,
-        border = BorderStroke(1.3.dp, accent.copy(alpha = if (vpnStatus.isConnected) 0.45f else 0.7f)),
+        border = BorderStroke(1.3.dp, accent.copy(alpha = if (vpnStatus.isConnected) 0.55f else 0.78f)),
         modifier = modifier
             .fillMaxWidth()
             .testTag(if (vpnStatus.isConnected) "settings_vpn_connected_banner" else "settings_vpn_warning_banner"),
@@ -262,6 +263,17 @@ fun AiCustomizationCard(
             )
         },
     ) {
+        val darkCard = isDarkCardSurface()
+        val visibleTeal = cardSurfaceAccent(PersianTeal)
+        val visibleLapis = cardSurfaceAccent(LapisBlue)
+        val visibleEmerald = cardSurfaceAccent(EmeraldPlay)
+        val visibleGold = cardSurfaceAccent(RoyalGold)
+        val visibleAmber = cardSurfaceAccent(ScoreFiveAmber)
+        val visibleRed = cardSurfaceAccent(ScoreZeroRed)
+        val visibleTertiary = cardSurfaceAccent(MaterialTheme.colorScheme.tertiary)
+        val idleBorderColor = if (darkCard) Color.White.copy(alpha = 0.24f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+        val sliderInactiveTrack = if (darkCard) Color.White.copy(alpha = 0.28f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)
+
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 
         // Live VPN / Sanction-Bypass Check
@@ -280,7 +292,7 @@ fun AiCustomizationCard(
                 Icon(
                     imageVector = Icons.Rounded.Hub,
                     contentDescription = null,
-                    tint = PersianTeal,
+                    tint = visibleTeal,
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
@@ -293,16 +305,16 @@ fun AiCustomizationCard(
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 AiProvider.entries.forEach { provider ->
                     val selected = settings.aiProvider == provider
-                    val accent = if (provider == AiProvider.CHATGPT) EmeraldPlay else LapisBlue
-                    val border = if (selected) accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                    val accent = if (provider == AiProvider.CHATGPT) visibleEmerald else visibleLapis
+                    val border = if (selected) accent else idleBorderColor
                     Surface(
                         onClick = { onSetAiProvider(provider) },
                         enabled = settings.aiEnabled,
                         shape = MaterialTheme.shapes.medium,
                         color = if (selected) {
-                            accent.copy(alpha = 0.12f)
+                            cardInnerSurfaceColor(accent, 0.22f)
                         } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                            cardInnerSurfaceColor()
                         },
                         border = BorderStroke(if (selected) 1.6.dp else 1.dp, border),
                         modifier = Modifier
@@ -346,11 +358,11 @@ fun AiCustomizationCard(
 
         // OpenAI Key status banner (read-only status, configured via AI Studio Secrets)
         if (isChatGpt) {
-            val keyColor = if (openAiKeyConfigured) EmeraldPlay else ScoreFiveAmber
+            val keyColor = if (openAiKeyConfigured) visibleEmerald else visibleAmber
             Surface(
                 shape = MaterialTheme.shapes.medium,
-                color = keyColor.copy(alpha = 0.10f),
-                border = BorderStroke(1.dp, keyColor.copy(alpha = 0.45f)),
+                color = cardInnerSurfaceColor(keyColor),
+                border = BorderStroke(1.dp, keyColor.copy(alpha = 0.55f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("settings_openai_key_status"),
@@ -398,7 +410,7 @@ fun AiCustomizationCard(
                 Icon(
                     imageVector = Icons.Rounded.Psychology,
                     contentDescription = null,
-                    tint = PersianTeal,
+                    tint = visibleTeal,
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
@@ -416,15 +428,15 @@ fun AiCustomizationCard(
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     OpenAiModelPreset.entries.forEach { preset ->
                         val selected = settings.openAiModelPreset == preset
-                        val border = if (selected) EmeraldPlay else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                        val border = if (selected) visibleEmerald else idleBorderColor
                         Surface(
                             onClick = { onSetOpenAiModelPreset(preset) },
                             enabled = settings.aiEnabled,
                             shape = MaterialTheme.shapes.medium,
                             color = if (selected) {
-                                EmeraldPlay.copy(alpha = 0.12f)
+                                cardInnerSurfaceColor(visibleEmerald, 0.22f)
                             } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                cardInnerSurfaceColor()
                             },
                             border = BorderStroke(if (selected) 1.6.dp else 1.dp, border),
                             modifier = Modifier
@@ -448,12 +460,12 @@ fun AiCustomizationCard(
                                             text = preset.title(language),
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                            color = if (selected) EmeraldPlay else MaterialTheme.colorScheme.onSurface,
+                                            color = if (selected) visibleEmerald else MaterialTheme.colorScheme.onSurface,
                                         )
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
-                                            color = MaterialTheme.colorScheme.surface,
-                                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                                            color = cardInnerSurfaceColor(),
+                                            border = BorderStroke(0.8.dp, idleBorderColor),
                                         ) {
                                             Text(
                                                 text = preset.modelName,
@@ -473,7 +485,7 @@ fun AiCustomizationCard(
                                     Icon(
                                         imageVector = Icons.Rounded.CheckCircle,
                                         contentDescription = null,
-                                        tint = EmeraldPlay,
+                                        tint = visibleEmerald,
                                         modifier = Modifier.size(20.dp),
                                     )
                                 }
@@ -485,15 +497,15 @@ fun AiCustomizationCard(
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     AiModelPreset.entries.forEach { preset ->
                         val selected = settings.aiModelPreset == preset
-                        val border = if (selected) LapisBlue else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                        val border = if (selected) visibleLapis else idleBorderColor
                         Surface(
                             onClick = { onSetAiModelPreset(preset) },
                             enabled = settings.aiEnabled,
                             shape = MaterialTheme.shapes.medium,
                             color = if (selected) {
-                                LapisBlue.copy(alpha = 0.12f)
+                                cardInnerSurfaceColor(visibleLapis, 0.22f)
                             } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                cardInnerSurfaceColor()
                             },
                             border = BorderStroke(if (selected) 1.6.dp else 1.dp, border),
                             modifier = Modifier
@@ -517,12 +529,12 @@ fun AiCustomizationCard(
                                             text = preset.title(language),
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                            color = if (selected) LapisBlue else MaterialTheme.colorScheme.onSurface,
+                                            color = if (selected) visibleLapis else MaterialTheme.colorScheme.onSurface,
                                         )
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
-                                            color = MaterialTheme.colorScheme.surface,
-                                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                                            color = cardInnerSurfaceColor(),
+                                            border = BorderStroke(0.8.dp, idleBorderColor),
                                         ) {
                                             Text(
                                                 text = preset.modelName,
@@ -542,7 +554,7 @@ fun AiCustomizationCard(
                                     Icon(
                                         imageVector = Icons.Rounded.CheckCircle,
                                         contentDescription = null,
-                                        tint = LapisBlue,
+                                        tint = visibleLapis,
                                         modifier = Modifier.size(20.dp),
                                     )
                                 }
@@ -562,7 +574,7 @@ fun AiCustomizationCard(
                 Icon(
                     imageVector = Icons.Rounded.Speed,
                     contentDescription = null,
-                    tint = PersianTeal,
+                    tint = visibleTeal,
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
@@ -588,10 +600,7 @@ fun AiCustomizationCard(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = PersianTeal.copy(alpha = 0.18f),
-                            selectedLabelColor = PersianTeal,
-                        ),
+                        colors = cardFilterChipColors(if (darkCard) RoyalGoldTop else PersianTeal),
                         modifier = Modifier
                             .weight(1f)
                             .testTag("settings_ai_thinking_${preset.id}"),
@@ -635,10 +644,7 @@ fun AiCustomizationCard(
                                 softWrap = false,
                             )
                         },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = RoyalGold.copy(alpha = 0.22f),
-                            selectedLabelColor = MaterialTheme.colorScheme.onSurface,
-                        ),
+                        colors = cardFilterChipColors(if (darkCard) RoyalGoldTop else RoyalGold),
                         modifier = Modifier.testTag("settings_ai_style_${style.id}"),
                     )
                 }
@@ -654,7 +660,7 @@ fun AiCustomizationCard(
                 Icon(
                     imageVector = Icons.Rounded.RecordVoiceOver,
                     contentDescription = null,
-                    tint = LapisBlue,
+                    tint = visibleLapis,
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
@@ -676,13 +682,13 @@ fun AiCustomizationCard(
                 AiSpeechTone.entries.forEach { tone ->
                     val selected = settings.aiSpeechTone == tone
                     val chipAccent = when (tone) {
-                        AiSpeechTone.FORMAL -> LapisBlue
-                        AiSpeechTone.CREATIVE -> PersianTeal
-                        AiSpeechTone.EDUCATIONAL -> EmeraldPlay
-                        AiSpeechTone.FUNNY -> RoyalGold
-                        AiSpeechTone.LITTLE_GIRL -> ScoreFiveAmber
-                        AiSpeechTone.LATI -> ScoreZeroRed
-                        AiSpeechTone.GEN_Z_80S -> MaterialTheme.colorScheme.tertiary
+                        AiSpeechTone.FORMAL -> visibleLapis
+                        AiSpeechTone.CREATIVE -> visibleTeal
+                        AiSpeechTone.EDUCATIONAL -> visibleEmerald
+                        AiSpeechTone.FUNNY -> visibleGold
+                        AiSpeechTone.LITTLE_GIRL -> visibleAmber
+                        AiSpeechTone.LATI -> visibleRed
+                        AiSpeechTone.GEN_Z_80S -> visibleTertiary
                     }
                     FilterChip(
                         selected = selected,
@@ -701,34 +707,30 @@ fun AiCustomizationCard(
                                     imageVector = Icons.Rounded.CheckCircle,
                                     contentDescription = null,
                                     modifier = Modifier.size(15.dp),
-                                    tint = chipAccent,
                                 )
                             }
                         } else {
                             null
                         },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = chipAccent.copy(alpha = 0.16f),
-                            selectedLabelColor = MaterialTheme.colorScheme.onSurface,
-                        ),
+                        colors = cardFilterChipColors(if (darkCard) RoyalGoldTop else chipAccent),
                         modifier = Modifier.testTag("settings_ai_tone_${tone.id}"),
                     )
                 }
             }
             val activeTone = settings.aiSpeechTone
             val previewAccent = when (activeTone) {
-                AiSpeechTone.FORMAL -> LapisBlue
-                AiSpeechTone.CREATIVE -> PersianTeal
-                AiSpeechTone.EDUCATIONAL -> EmeraldPlay
-                AiSpeechTone.FUNNY -> RoyalGold
-                AiSpeechTone.LITTLE_GIRL -> ScoreFiveAmber
-                AiSpeechTone.LATI -> ScoreZeroRed
-                AiSpeechTone.GEN_Z_80S -> MaterialTheme.colorScheme.tertiary
+                AiSpeechTone.FORMAL -> visibleLapis
+                AiSpeechTone.CREATIVE -> visibleTeal
+                AiSpeechTone.EDUCATIONAL -> visibleEmerald
+                AiSpeechTone.FUNNY -> visibleGold
+                AiSpeechTone.LITTLE_GIRL -> visibleAmber
+                AiSpeechTone.LATI -> visibleRed
+                AiSpeechTone.GEN_Z_80S -> visibleTertiary
             }
             Surface(
                 shape = MaterialTheme.shapes.medium,
-                color = previewAccent.copy(alpha = 0.08f),
-                border = BorderStroke(1.dp, previewAccent.copy(alpha = 0.30f)),
+                color = cardInnerSurfaceColor(previewAccent),
+                border = BorderStroke(1.dp, previewAccent.copy(alpha = 0.45f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("settings_ai_tone_preview_card"),
@@ -755,6 +757,7 @@ fun AiCustomizationCard(
         // Creativity Slider
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val formattedTemp = formatDigits("%.1f".format(settings.aiCreativity), language)
+            val creativityActiveColor = if (darkCard) RoyalGoldTop else visibleLapis
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -769,7 +772,7 @@ fun AiCustomizationCard(
                     text = if (temperatureSupported) formattedTemp else tr(language, "خودکار", "Auto"),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (temperatureSupported) LapisBlue else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (temperatureSupported) visibleLapis else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Slider(
@@ -779,8 +782,9 @@ fun AiCustomizationCard(
                 valueRange = 0.2f..1.2f,
                 steps = 9,
                 colors = SliderDefaults.colors(
-                    thumbColor = LapisBlue,
-                    activeTrackColor = LapisBlue,
+                    thumbColor = creativityActiveColor,
+                    activeTrackColor = creativityActiveColor,
+                    inactiveTrackColor = sliderInactiveTrack,
                 ),
                 modifier = Modifier.testTag("settings_ai_creativity_slider"),
             )
@@ -816,8 +820,8 @@ fun AiCustomizationCard(
         // Built-in Cloud AI Voice & Accent Studio (No Device Persian TTS Required)
         Surface(
             shape = MaterialTheme.shapes.medium,
-            color = PersianTeal.copy(alpha = 0.06f),
-            border = BorderStroke(1.1.dp, PersianTeal.copy(alpha = 0.32f)),
+            color = cardInnerSurfaceColor(visibleTeal),
+            border = BorderStroke(1.1.dp, visibleTeal.copy(alpha = 0.45f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("settings_ai_tts_studio_card"),
@@ -833,7 +837,7 @@ fun AiCustomizationCard(
                     Icon(
                         imageVector = Icons.Rounded.Translate,
                         contentDescription = null,
-                        tint = PersianTeal,
+                        tint = visibleTeal,
                         modifier = Modifier.size(19.dp),
                     )
                     Column(modifier = Modifier.weight(1f)) {
@@ -846,7 +850,7 @@ fun AiCustomizationCard(
                             ),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.ExtraBold,
-                            color = PersianTeal,
+                            color = visibleTeal,
                         )
                         Text(
                             text = tr(
@@ -891,16 +895,12 @@ fun AiCustomizationCard(
                                             imageVector = Icons.Rounded.CheckCircle,
                                             contentDescription = null,
                                             modifier = Modifier.size(15.dp),
-                                            tint = PersianTeal,
                                         )
                                     }
                                 } else {
                                     null
                                 },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = PersianTeal.copy(alpha = 0.16f),
-                                    selectedLabelColor = MaterialTheme.colorScheme.onSurface,
-                                ),
+                                colors = cardFilterChipColors(if (darkCard) RoyalGoldTop else PersianTeal),
                                 modifier = Modifier.testTag("settings_ai_tts_lang_${ttsLang.id}"),
                             )
                         }
@@ -925,20 +925,20 @@ fun AiCustomizationCard(
                     ) {
                         AiTtsGender.entries.forEach { gender ->
                             val selected = settings.aiTtsGender == gender
-                            val accent = if (gender == AiTtsGender.FEMALE) PersianTeal else LapisBlue
+                            val accent = if (gender == AiTtsGender.FEMALE) visibleTeal else visibleLapis
                             val resolvedVoice = AiTtsController.resolveVoiceName(gender, settings.aiSpeechTone)
                             Surface(
                                 onClick = { onSetAiTtsGender(gender) },
                                 enabled = settings.aiEnabled,
                                 shape = MaterialTheme.shapes.medium,
                                 color = if (selected) {
-                                    accent.copy(alpha = 0.14f)
+                                    cardInnerSurfaceColor(accent, 0.24f)
                                 } else {
-                                    MaterialTheme.colorScheme.surface
+                                    cardInnerSurfaceColor()
                                 },
                                 border = BorderStroke(
                                     if (selected) 1.5.dp else 1.dp,
-                                    if (selected) accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                                    if (selected) accent else idleBorderColor,
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
@@ -994,6 +994,7 @@ fun AiCustomizationCard(
                         speedValue > 1.25f -> tr(language, "تند و سریع", "Fast")
                         else -> tr(language, "سرعت عادی", "Normal")
                     }
+                    val speedActiveColor = if (darkCard) RoyalGoldTop else visibleTeal
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1008,7 +1009,7 @@ fun AiCustomizationCard(
                             text = "$speedPercentLabel • $speedMoodLabel",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = PersianTeal,
+                            color = visibleTeal,
                         )
                     }
                     Slider(
@@ -1017,8 +1018,9 @@ fun AiCustomizationCard(
                         enabled = settings.aiEnabled,
                         valueRange = 0.6f..1.75f,
                         colors = SliderDefaults.colors(
-                            thumbColor = PersianTeal,
-                            activeTrackColor = PersianTeal,
+                            thumbColor = speedActiveColor,
+                            activeTrackColor = speedActiveColor,
+                            inactiveTrackColor = sliderInactiveTrack,
                         ),
                         modifier = Modifier.testTag("settings_ai_tts_speed_slider"),
                     )
@@ -1046,10 +1048,7 @@ fun AiCustomizationCard(
                                         softWrap = false,
                                     )
                                 },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = PersianTeal.copy(alpha = 0.16f),
-                                    selectedLabelColor = PersianTeal,
-                                ),
+                                colors = cardFilterChipColors(if (darkCard) RoyalGoldTop else PersianTeal),
                                 modifier = Modifier.testTag("settings_ai_tts_speed_${(presetSpeed * 100).toInt()}"),
                             )
                         }
@@ -1081,19 +1080,19 @@ fun AiCustomizationCard(
                         )
                         lineFlowOptions.forEach { (pauseOption, titleText, subtitleText) ->
                             val selected = settings.aiTtsPauseBetweenLines == pauseOption
-                            val accent = if (pauseOption) PersianTeal else LapisBlue
+                            val accent = if (pauseOption) visibleTeal else visibleLapis
                             Surface(
                                 onClick = { onSetAiTtsPauseBetweenLines(pauseOption) },
                                 enabled = settings.aiEnabled,
                                 shape = MaterialTheme.shapes.medium,
                                 color = if (selected) {
-                                    accent.copy(alpha = 0.14f)
+                                    cardInnerSurfaceColor(accent, 0.24f)
                                 } else {
-                                    MaterialTheme.colorScheme.surface
+                                    cardInnerSurfaceColor()
                                 },
                                 border = BorderStroke(
                                     if (selected) 1.5.dp else 1.dp,
-                                    if (selected) accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                                    if (selected) accent else idleBorderColor,
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
@@ -1148,6 +1147,7 @@ fun AiCustomizationCard(
                     val isSpeakingPreview = ttsController.isSpeakingId(previewId)
                     val isSynthesizingPreview = ttsController.isSynthesizingId(previewId)
                     val isActivePreview = isSpeakingPreview || isSynthesizingPreview
+                    val previewColor = if (isSpeakingPreview) visibleRed else visibleTeal
 
                     OutlinedButton(
                         onClick = {
@@ -1166,7 +1166,7 @@ fun AiCustomizationCard(
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(
                             1.1.dp,
-                            if (isActivePreview) ScoreZeroRed.copy(alpha = 0.65f) else PersianTeal.copy(alpha = 0.6f),
+                            if (isActivePreview) visibleRed.copy(alpha = 0.72f) else visibleTeal.copy(alpha = 0.65f),
                         ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         modifier = Modifier
@@ -1177,14 +1177,14 @@ fun AiCustomizationCard(
                         if (isSynthesizingPreview) {
                             CircularProgressIndicator(
                                 strokeWidth = 2.dp,
-                                color = PersianTeal,
+                                color = visibleTeal,
                                 modifier = Modifier.size(16.dp),
                             )
                         } else {
                             Icon(
                                 imageVector = if (isSpeakingPreview) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
                                 contentDescription = null,
-                                tint = if (isSpeakingPreview) ScoreZeroRed else PersianTeal,
+                                tint = previewColor,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -1201,7 +1201,7 @@ fun AiCustomizationCard(
                             },
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
-                            color = if (isSpeakingPreview) ScoreZeroRed else PersianTeal,
+                            color = previewColor,
                         )
                     }
 
@@ -1210,7 +1210,7 @@ fun AiCustomizationCard(
                         Text(
                             text = ttsStatusMsg,
                             style = MaterialTheme.typography.labelSmall,
-                            color = ScoreZeroRed,
+                            color = visibleRed,
                         )
                     }
                 }
@@ -1218,8 +1218,8 @@ fun AiCustomizationCard(
                 // Auto Read-Aloud Switch
                 Surface(
                     shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                    color = cardInnerSurfaceColor(),
+                    border = BorderStroke(1.dp, idleBorderColor),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -1232,7 +1232,7 @@ fun AiCustomizationCard(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
                             contentDescription = null,
-                            tint = PersianTeal,
+                            tint = visibleTeal,
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(

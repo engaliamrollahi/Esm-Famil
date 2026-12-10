@@ -147,6 +147,7 @@ import com.example.ui.screens.RoundResultScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.EsmFamilTheme
 import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.RoyalGoldTop
 import com.example.viewmodel.EsmFamilViewModel
 import kotlinx.coroutines.launch
 
@@ -947,7 +948,9 @@ private fun MainHubScaffold(
                                     onClearCustomFont = viewModel::clearCustomFont,
                                     onSetFontScalePreset = viewModel::setFontScalePreset,
                                     onSetMusicVolume = viewModel::setMusicVolume,
+                                    onPreviewMusicVolume = viewModel::previewMusicVolume,
                                     onSetSfxVolume = viewModel::setSfxVolume,
+                                    onPreviewSfxVolume = viewModel::previewSfxVolume,
                                     onSetHapticsEnabled = viewModel::setHapticsEnabled,
                                     onSetKeepScreenOn = viewModel::setKeepScreenOn,
                                     onSetReduceAnimations = viewModel::setReduceAnimations,

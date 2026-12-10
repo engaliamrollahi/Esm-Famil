@@ -2092,12 +2092,20 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun previewMusicVolume(volume: Float) {
+        soundManager.setMusicVolume(volume.coerceIn(0f, 1f))
+    }
+
     fun setMusicVolume(volume: Float) {
         val clamped = volume.coerceIn(0f, 1f)
         soundManager.setMusicVolume(clamped)
         viewModelScope.launch {
             repository.updateSettings { it.copy(musicVolume = clamped) }
         }
+    }
+
+    fun previewSfxVolume(volume: Float) {
+        soundManager.setSfxVolume(volume.coerceIn(0f, 1f))
     }
 
     fun setSfxVolume(volume: Float) {

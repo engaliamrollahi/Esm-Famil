@@ -30,7 +30,6 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -88,6 +87,7 @@ import com.example.ui.components.LanguageAndBehaviorCard
 import com.example.ui.components.PerformanceBatteryAndMotionCard
 import com.example.ui.components.SettingsResetCard
 import com.example.ui.components.TypographyCustomizationCard
+import com.example.ui.components.cardFilterChipColors
 import com.example.ui.localization.currentAiBrand
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatDuration
@@ -140,7 +140,9 @@ fun SettingsScreen(
     onClearCustomFont: () -> Unit = {},
     onSetFontScalePreset: (FontScalePreset) -> Unit = {},
     onSetMusicVolume: (Float) -> Unit = {},
+    onPreviewMusicVolume: (Float) -> Unit = onSetMusicVolume,
     onSetSfxVolume: (Float) -> Unit = {},
+    onPreviewSfxVolume: (Float) -> Unit = onSetSfxVolume,
     onSetHapticsEnabled: (Boolean) -> Unit = {},
     onSetKeepScreenOn: (Boolean) -> Unit = {},
     onSetReduceAnimations: (Boolean) -> Unit = {},
@@ -272,8 +274,8 @@ fun SettingsScreen(
                     Text(
                         text = tr(
                             lang,
-                            "ظاهر، فونت دلخواه، صدا، قوانین مسابقه و اشتراک‌گذاری به صورت دسته‌بندی‌شده",
-                            "Organized themes, custom fonts, audio, rules & sharing",
+                            "ظاهر، فونت دلخواه، صدا و موزیک، سرعت و باتری، قوانین مسابقه و اشتراک‌گذاری",
+                            "Themes, custom fonts, audio & music sliders, speed/battery, rules & sharing",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -315,11 +317,7 @@ fun SettingsScreen(
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             )
                         },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
+                        colors = cardFilterChipColors(),
                         modifier = Modifier.testTag("settings_filter_${category.id}"),
                     )
                 }
@@ -411,9 +409,11 @@ fun SettingsScreen(
                     onToggle = { audioExpanded = !audioExpanded },
                     onSetMusicEnabled = onSetMusicEnabled,
                     onSetMusicVolume = onSetMusicVolume,
+                    onPreviewMusicVolume = onPreviewMusicVolume,
                     onSetMusicTrack = onSetMusicTrack,
                     onSetSoundEnabled = onSetSoundEnabled,
                     onSetSfxVolume = onSetSfxVolume,
+                    onPreviewSfxVolume = onPreviewSfxVolume,
                     onSetSoundEffectPack = onSetSoundEffectPack,
                     onSetHapticsEnabled = onSetHapticsEnabled,
                     onTestSoundTap = onTestSoundTap,
@@ -542,14 +542,29 @@ private fun SettingsOverviewStrip(
             accent = MaterialTheme.colorScheme.secondary,
             onClick = { onJumpToFilter(SettingsCategoryFilter.APPEARANCE) },
         )
+        val musicPct = kotlin.math.round(settings.musicVolume * 100f).toInt()
+        val sfxPct = kotlin.math.round(settings.sfxVolume * 100f).toInt()
+        val audioPillText = buildString {
+            append(
+                if (settings.musicEnabled) {
+                    tr(language, "موزیک ${com.example.ui.localization.formatNum(musicPct)}٪", "Music $musicPct%")
+                } else {
+                    tr(language, "موزیک خاموش", "Music Off")
+                },
+            )
+            append(" • ")
+            append(
+                if (settings.soundEnabled) {
+                    tr(language, "افکت ${com.example.ui.localization.formatNum(sfxPct)}٪", "SFX $sfxPct%")
+                } else {
+                    tr(language, "افکت خاموش", "SFX Off")
+                },
+            )
+        }
         OverviewPill(
             icon = Icons.AutoMirrored.Rounded.VolumeUp,
-            label = if (settings.musicEnabled || settings.soundEnabled) {
-                tr(language, "صدا روشن", "Audio On")
-            } else {
-                tr(language, "بی‌صدا", "Muted")
-            },
-            accent = LapisBlue,
+            label = audioPillText,
+            accent = com.example.ui.components.cardSurfaceAccent(LapisBlue),
             onClick = { onJumpToFilter(SettingsCategoryFilter.AUDIO) },
         )
         OverviewPill(
@@ -561,13 +576,13 @@ private fun SettingsOverviewStrip(
                     append(tr(language, "باتری", "Saver"))
                 }
             },
-            accent = LapisBlue,
+            accent = com.example.ui.components.cardSurfaceAccent(LapisBlue),
             onClick = { onJumpToFilter(SettingsCategoryFilter.PERFORMANCE) },
         )
         OverviewPill(
             icon = Icons.Rounded.Tune,
             label = "${formatDuration(settings.timerSeconds, language)} • ${settings.botDifficulty.title(language)}",
-            accent = EmeraldPlay,
+            accent = com.example.ui.components.cardSurfaceAccent(EmeraldPlay),
             onClick = { onJumpToFilter(SettingsCategoryFilter.GAMEPLAY) },
         )
     }
@@ -580,11 +595,12 @@ private fun OverviewPill(
     accent: Color,
     onClick: () -> Unit,
 ) {
+    val pillAccent = com.example.ui.components.cardSurfaceAccent(accent)
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.48f)),
+        border = BorderStroke(1.dp, pillAccent.copy(alpha = 0.48f)),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -594,7 +610,7 @@ private fun OverviewPill(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = accent,
+                tint = pillAccent,
                 modifier = Modifier.size(15.dp),
             )
             Text(

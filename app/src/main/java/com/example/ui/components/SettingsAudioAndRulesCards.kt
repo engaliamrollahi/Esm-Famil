@@ -24,6 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeDown
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.Casino
@@ -42,20 +44,26 @@ import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -95,9 +103,11 @@ fun AudioAndHapticsCard(
     onToggle: () -> Unit,
     onSetMusicEnabled: (Boolean) -> Unit,
     onSetMusicVolume: (Float) -> Unit,
+    onPreviewMusicVolume: (Float) -> Unit = onSetMusicVolume,
     onSetMusicTrack: (MusicTrack) -> Unit,
     onSetSoundEnabled: (Boolean) -> Unit,
     onSetSfxVolume: (Float) -> Unit,
+    onPreviewSfxVolume: (Float) -> Unit = onSetSfxVolume,
     onSetSoundEffectPack: (SoundEffectPack) -> Unit,
     onSetHapticsEnabled: (Boolean) -> Unit,
     onTestSoundTap: () -> Unit,
@@ -109,8 +119,34 @@ fun AudioAndHapticsCard(
 ) {
     var selectedGenre by remember { mutableStateOf<MusicGenre?>(null) }
 
-    val musicSummary = if (settings.musicEnabled) settings.musicTrack.title(language) else tr(language, "موزیک خاموش", "Music off")
-    val sfxSummary = if (settings.soundEnabled) settings.soundEffectPack.title(language) else tr(language, "افکت بی‌صدا", "SFX muted")
+    var musicSliderValue by remember { mutableFloatStateOf(settings.musicVolume) }
+    var isDraggingMusic by remember { mutableStateOf(false) }
+    LaunchedEffect(settings.musicVolume, isDraggingMusic) {
+        if (!isDraggingMusic) {
+            musicSliderValue = settings.musicVolume
+        }
+    }
+
+    var sfxSliderValue by remember { mutableFloatStateOf(settings.sfxVolume) }
+    var isDraggingSfx by remember { mutableStateOf(false) }
+    LaunchedEffect(settings.sfxVolume, isDraggingSfx) {
+        if (!isDraggingSfx) {
+            sfxSliderValue = settings.sfxVolume
+        }
+    }
+
+    val musicPct = (musicSliderValue * 100f).roundToInt()
+    val sfxPct = (sfxSliderValue * 100f).roundToInt()
+    val musicSummary = if (settings.musicEnabled) {
+        "${settings.musicTrack.title(language)} (${formatNum(musicPct)}${tr(language, "٪", "%")})"
+    } else {
+        tr(language, "موزیک خاموش", "Music off")
+    }
+    val sfxSummary = if (settings.soundEnabled) {
+        "${settings.soundEffectPack.title(language)} (${formatNum(sfxPct)}${tr(language, "٪", "%")})"
+    } else {
+        tr(language, "افکت بی‌صدا", "SFX muted")
+    }
 
     SettingsAccordionCard(
         title = tr(language, "موسیقی، افکت صوتی و لرزش", "Music, Sound Effects & Haptics"),
@@ -122,9 +158,22 @@ fun AudioAndHapticsCard(
         toggleTestTag = "settings_audio_toggle",
         cardTestTag = "settings_audio_card",
     ) {
+        val darkCard = isDarkCardSurface()
+        val sliderTrackActive = if (darkCard) RoyalGoldTop else MaterialTheme.colorScheme.primary
+        val sliderTrackInactive = if (darkCard) Color.White.copy(alpha = 0.28f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)
+        val audioSliderColors = SliderDefaults.colors(
+            thumbColor = sliderTrackActive,
+            activeTrackColor = sliderTrackActive,
+            inactiveTrackColor = sliderTrackInactive,
+            disabledThumbColor = if (darkCard) Color.White.copy(alpha = 0.45f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            disabledActiveTrackColor = if (darkCard) Color.White.copy(alpha = 0.30f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f),
+            disabledInactiveTrackColor = if (darkCard) Color.White.copy(alpha = 0.14f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+        )
+        val visibleSfxAccent = cardSurfaceAccent(MaterialTheme.colorScheme.secondary)
+
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 
-        // Music Toggle & Volume Slider
+        // Music Toggle & Always-Visible Volume Slider
         SettingsSwitchRow(
             icon = Icons.Rounded.MusicNote,
             title = tr(language, "آهنگ پس‌زمینه", "Background Music"),
@@ -138,35 +187,111 @@ fun AudioAndHapticsCard(
             switchTestTag = "settings_music_switch",
         )
 
-        AnimatedVisibility(visible = settings.musicEnabled) {
-            val visibleTracks = remember(selectedGenre) {
-                if (selectedGenre == null) MusicTrack.entries else MusicTrack.entries.filter { it.genre == selectedGenre }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = cardInnerSurfaceColor(),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = tr(language, "بلندی صدای موزیک", "Music Volume"),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = "${formatNum((settings.musicVolume * 100f).roundToInt())}${tr(language, "٪", "%")}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        IconButton(
+                            onClick = {
+                                if (!settings.musicEnabled) {
+                                    onSetMusicEnabled(true)
+                                    if (musicSliderValue <= 0.01f) {
+                                        musicSliderValue = 0.35f
+                                        onSetMusicVolume(0.35f)
+                                    }
+                                } else {
+                                    onSetMusicEnabled(false)
+                                }
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("settings_music_mute_button"),
+                        ) {
+                            val musicIcon = when {
+                                !settings.musicEnabled || musicSliderValue <= 0.01f -> Icons.AutoMirrored.Rounded.VolumeOff
+                                musicSliderValue < 0.55f -> Icons.AutoMirrored.Rounded.VolumeDown
+                                else -> Icons.AutoMirrored.Rounded.VolumeUp
+                            }
+                            Icon(
+                                imageVector = musicIcon,
+                                contentDescription = if (settings.musicEnabled) {
+                                    tr(language, "بی‌صدا کردن موزیک", "Mute background music")
+                                } else {
+                                    tr(language, "روشن کردن موزیک", "Unmute background music")
+                                },
+                                tint = if (settings.musicEnabled && musicSliderValue > 0.01f) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+                        Text(
+                            text = if (settings.musicEnabled) {
+                                tr(language, "بلندی صدای موزیک", "Music Volume")
+                            } else {
+                                tr(language, "بلندی صدای موزیک (خاموش)", "Music Volume (Muted)")
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                    ) {
+                        Text(
+                            text = "${formatNum(musicPct)}${tr(language, "٪", "%")}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                .testTag("settings_music_volume_percent"),
+                        )
+                    }
                 }
                 Slider(
-                    value = settings.musicVolume,
-                    onValueChange = onSetMusicVolume,
-                    valueRange = 0.05f..1.0f,
+                    value = musicSliderValue,
+                    onValueChange = { next ->
+                        isDraggingMusic = true
+                        musicSliderValue = next
+                        onPreviewMusicVolume(next)
+                    },
+                    onValueChangeFinished = {
+                        isDraggingMusic = false
+                        onSetMusicVolume(musicSliderValue)
+                    },
+                    valueRange = 0f..1.0f,
+                    colors = audioSliderColors,
                     modifier = Modifier.testTag("settings_music_volume_slider"),
                 )
+            }
+        }
 
+        AnimatedVisibility(visible = settings.musicEnabled) {
+            val visibleTracks = remember(selectedGenre) {
+                if (selectedGenre == null) MusicTrack.entries else MusicTrack.entries.filter { it.genre == selectedGenre }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -258,7 +383,7 @@ fun AudioAndHapticsCard(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 
-        // Sound Effects Toggle & Volume Slider
+        // Sound Effects Toggle & Always-Visible Volume Slider
         SettingsSwitchRow(
             icon = Icons.AutoMirrored.Rounded.VolumeUp,
             title = tr(language, "افکت‌های صوتی", "Game Sound Effects"),
@@ -272,32 +397,111 @@ fun AudioAndHapticsCard(
             switchTestTag = "settings_sound_switch",
         )
 
-        AnimatedVisibility(visible = settings.soundEnabled) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = cardInnerSurfaceColor(),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = tr(language, "بلندی افکت‌های صوتی", "SFX Volume"),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = "${formatNum((settings.sfxVolume * 100f).roundToInt())}${tr(language, "٪", "%")}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.secondary,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        IconButton(
+                            onClick = {
+                                if (!settings.soundEnabled) {
+                                    onSetSoundEnabled(true)
+                                    if (sfxSliderValue <= 0.01f) {
+                                        sfxSliderValue = 0.85f
+                                        onSetSfxVolume(0.85f)
+                                    }
+                                } else {
+                                    onSetSoundEnabled(false)
+                                }
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("settings_sfx_mute_button"),
+                        ) {
+                            val sfxIcon = when {
+                                !settings.soundEnabled || sfxSliderValue <= 0.01f -> Icons.AutoMirrored.Rounded.VolumeOff
+                                sfxSliderValue < 0.55f -> Icons.AutoMirrored.Rounded.VolumeDown
+                                else -> Icons.AutoMirrored.Rounded.VolumeUp
+                            }
+                            Icon(
+                                imageVector = sfxIcon,
+                                contentDescription = if (settings.soundEnabled) {
+                                    tr(language, "بی‌صدا کردن افکت‌ها", "Mute sound effects")
+                                } else {
+                                    tr(language, "روشن کردن افکت‌ها", "Unmute sound effects")
+                                },
+                                tint = if (settings.soundEnabled && sfxSliderValue > 0.01f) {
+                                    visibleSfxAccent
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+                        Text(
+                            text = if (settings.soundEnabled) {
+                                tr(language, "بلندی افکت‌های صوتی", "SFX Volume")
+                            } else {
+                                tr(language, "بلندی افکت‌های صوتی (خاموش)", "SFX Volume (Muted)")
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = visibleSfxAccent.copy(alpha = 0.18f),
+                    ) {
+                        Text(
+                            text = "${formatNum(sfxPct)}${tr(language, "٪", "%")}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = visibleSfxAccent,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                .testTag("settings_sfx_volume_percent"),
+                        )
+                    }
                 }
                 Slider(
-                    value = settings.sfxVolume,
-                    onValueChange = onSetSfxVolume,
-                    valueRange = 0.05f..1.0f,
+                    value = sfxSliderValue,
+                    onValueChange = { next ->
+                        isDraggingSfx = true
+                        sfxSliderValue = next
+                        onPreviewSfxVolume(next)
+                    },
+                    onValueChangeFinished = {
+                        isDraggingSfx = false
+                        onSetSfxVolume(sfxSliderValue)
+                        if (settings.soundEnabled && sfxSliderValue > 0.02f) {
+                            onTestSoundTap()
+                        }
+                    },
+                    valueRange = 0f..1.0f,
+                    colors = audioSliderColors,
                     modifier = Modifier.testTag("settings_sfx_volume_slider"),
                 )
+            }
+        }
 
+        AnimatedVisibility(visible = settings.soundEnabled) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -305,7 +509,7 @@ fun AudioAndHapticsCard(
                     Icon(
                         imageVector = Icons.Rounded.GraphicEq,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
+                        tint = visibleSfxAccent,
                         modifier = Modifier.size(18.dp),
                     )
                     Text(

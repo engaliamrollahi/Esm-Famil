@@ -36,30 +36,12 @@ private fun variableWeightFontFamily(resId: Int): FontFamily {
     }
 }
 
-val VazirmatnFontFamily = FontFamily(
-    Font(R.font.vazirmatn, FontWeight.Normal),
-    Font(R.font.vazirmatn_medium, FontWeight.Medium),
-    Font(R.font.vazirmatn_semibold, FontWeight.SemiBold),
-    Font(R.font.vazirmatn_bold, FontWeight.Bold),
-    Font(R.font.vazirmatn_extrabold, FontWeight.ExtraBold),
-)
+val VazirmatnFontFamily = singleFileFontFamily(R.font.vazirmatn)
 val LalezarFontFamily = singleFileFontFamily(R.font.lalezar)
-val ReadexProFontFamily = FontFamily(
-    Font(R.font.readex_pro, FontWeight.Normal),
-    Font(R.font.readex_pro_medium, FontWeight.Medium),
-    Font(R.font.readex_pro_semibold, FontWeight.SemiBold),
-    Font(R.font.readex_pro_bold, FontWeight.Bold),
-    Font(R.font.readex_pro_bold, FontWeight.ExtraBold),
-)
-val RubikFontFamily = variableWeightFontFamily(R.font.rubik)
-val NotoNaskhFontFamily = variableWeightFontFamily(R.font.noto_naskh_arabic)
-val AmiriFontFamily = FontFamily(
-    Font(R.font.amiri, FontWeight.Normal),
-    Font(R.font.amiri, FontWeight.Medium),
-    Font(R.font.amiri_bold, FontWeight.SemiBold),
-    Font(R.font.amiri_bold, FontWeight.Bold),
-    Font(R.font.amiri_bold, FontWeight.ExtraBold),
-)
+val ReadexProFontFamily = singleFileFontFamily(R.font.readex_pro)
+val RubikFontFamily = singleFileFontFamily(R.font.rubik)
+val NotoNaskhFontFamily = singleFileFontFamily(R.font.noto_naskh_arabic)
+val AmiriFontFamily = singleFileFontFamily(R.font.amiri)
 
 fun resolveFontFamily(
     preset: AppFontPreset,

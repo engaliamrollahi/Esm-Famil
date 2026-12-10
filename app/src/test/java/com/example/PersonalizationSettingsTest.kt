@@ -6,6 +6,9 @@ import com.example.model.AppCornerStyle
 import com.example.model.AppFontPreset
 import com.example.model.FontScalePreset
 import com.example.model.GameSettings
+import com.example.model.MusicGenre
+import com.example.model.MusicTrack
+import com.example.model.SoundEffectPack
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -58,5 +61,24 @@ class PersonalizationSettingsTest {
         assertEquals(3, AppCornerStyle.entries.size)
         assertEquals(0xFF0E7490L, defaults.customPrimaryColorHex)
         assertEquals(0xFFD4AF37L, defaults.customSecondaryColorHex)
+    }
+
+    @Test
+    fun `music tracks, sound packs, and volume defaults stay valid`() {
+        assertEquals(20, MusicTrack.entries.size)
+        assertEquals(5, MusicGenre.entries.size)
+        assertEquals(8, SoundEffectPack.entries.size)
+        assertEquals("calm_evening", MusicTrack.CALM_EVENING.id)
+        assertEquals("happy_festival", MusicTrack.HAPPY_FESTIVAL.id)
+        assertEquals("classic", SoundEffectPack.CLASSIC_CHIME.id)
+        assertEquals("crystal", SoundEffectPack.CRYSTAL_HARP.id)
+
+        val defaults = GameSettings()
+        assertTrue(defaults.musicEnabled)
+        assertTrue(defaults.soundEnabled)
+        assertEquals(MusicTrack.CALM_EVENING, defaults.musicTrack)
+        assertEquals(SoundEffectPack.CLASSIC_CHIME, defaults.soundEffectPack)
+        assertTrue(defaults.musicVolume in 0f..1f)
+        assertTrue(defaults.sfxVolume in 0f..1f)
     }
 }

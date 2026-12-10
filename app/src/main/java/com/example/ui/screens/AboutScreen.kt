@@ -155,6 +155,9 @@ import com.example.ui.components.QuizStylePromoGiftDialog
 import com.example.ui.components.QuizStyleRulesDialog
 import com.example.ui.components.SectionCrownHeader
 import com.example.ui.components.bouncyPressScale
+import com.example.ui.components.cardFilterChipColors
+import com.example.ui.components.cardInnerSurfaceColor
+import com.example.ui.components.cardSurfaceAccent
 import com.example.ui.localization.currentAiBrand
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatDigits
@@ -820,10 +823,10 @@ fun AboutScreen(
                     AboutFeatureRow(
                         icon = Icons.Rounded.MusicNote,
                         accent = PersianTeal,
-                        title = tr("۱۳. ۲۰+ آهنگ بدون کپی‌رایت و ۸ بسته افکت صوتی", "13. 20+ Music Tracks & 8 SFX Packs"),
+                        title = tr("۱۳. ۲۰+ آهنگ، ۸ بسته افکت و کنترل دقیق صدا", "13. 20+ Music Tracks, 8 SFX Packs & Volume Controls"),
                         subtitle = tr(
-                            "موسیقی‌های سنتور، پیانو، جاز، لو-فای و آرکید با اسلایدر بلندی صدا و افکت‌های اختصاصی برد، باخت و تایمر.",
-                            "20 royalty-free tracks across santur, piano, lofi, jazz & arcade styles plus 8 SFX packs & volume sliders.",
+                            "موسیقی‌های سنتور، پیانو، جاز، لو-فای و آرکید همراه با اسلایدر مستقل ۰ تا ۱۰۰٪ موزیک و افکت، کلید بی‌صدا و پیش‌نمایش زنده.",
+                            "20 royalty-free tracks across santur, piano, lofi, jazz & arcade plus 8 SFX packs, quick mute & 0–100% live volume sliders.",
                         ),
                     )
                     AboutFeatureRow(
@@ -938,6 +941,7 @@ fun AboutScreen(
                         FilterChip(
                             selected = !newestFirst,
                             onClick = { newestFirst = !newestFirst },
+                            colors = cardFilterChipColors(),
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Rounded.SwapVert,
@@ -966,6 +970,8 @@ fun AboutScreen(
                         val batchAiState = aboutChangelogBatchAiStates[batch.key] ?: GeminiTextAssistUiState.Idle
                         val isBatchAiBusy = batchAiState is GeminiTextAssistUiState.Loading ||
                             batchAiState is GeminiTextAssistUiState.Streaming
+                        val visibleLapis = cardSurfaceAccent(LapisBlue)
+                        val visibleTeal = cardSurfaceAccent(PersianTeal)
                         val batchRangeLabel = tr(
                             "بیلد ${formatNum(batch.startVersion)} تا ${formatNum(batch.endVersion)}",
                             "Builds ${batch.startVersion}–${batch.endVersion}",
@@ -978,14 +984,14 @@ fun AboutScreen(
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = if (isLatestBatch) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.36f)
+                                cardInnerSurfaceColor(MaterialTheme.colorScheme.primary, 0.36f)
                             } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f)
+                                cardInnerSurfaceColor()
                             },
                             border = BorderStroke(
                                 1.2.dp,
-                                if (isLatestBatch) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.24f),
+                                if (isLatestBatch) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.28f),
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1007,7 +1013,7 @@ fun AboutScreen(
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = if (isLatestBatch) PersianTeal else SaffronGold.copy(alpha = 0.22f),
+                                            color = if (isLatestBatch) PersianTeal else SaffronGold.copy(alpha = 0.26f),
                                         ) {
                                             Text(
                                                 text = batchRangeLabel,
@@ -1019,8 +1025,8 @@ fun AboutScreen(
                                         }
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
-                                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
+                                            color = cardInnerSurfaceColor(),
+                                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
                                         ) {
                                             Text(
                                                 text = batchCountLabel,
@@ -1033,8 +1039,8 @@ fun AboutScreen(
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
-                                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
+                                        color = cardInnerSurfaceColor(),
+                                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -1073,7 +1079,7 @@ fun AboutScreen(
                                         onClick = { onSummarizeChangelogBatchWithAi(batch) },
                                         enabled = !isBatchAiBusy,
                                         shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.1.dp, LapisBlue.copy(alpha = 0.58f)),
+                                        border = BorderStroke(1.1.dp, visibleLapis.copy(alpha = 0.65f)),
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                                         modifier = Modifier
                                             .weight(1f)
@@ -1083,14 +1089,14 @@ fun AboutScreen(
                                         if (isBatchAiBusy) {
                                             CircularProgressIndicator(
                                                 strokeWidth = 2.dp,
-                                                color = LapisBlue,
+                                                color = visibleLapis,
                                                 modifier = Modifier.size(14.dp),
                                             )
                                         } else {
                                             Icon(
                                                 imageVector = Icons.Rounded.AutoAwesome,
                                                 contentDescription = null,
-                                                tint = LapisBlue,
+                                                tint = visibleLapis,
                                                 modifier = Modifier.size(15.dp),
                                             )
                                         }
@@ -1099,7 +1105,7 @@ fun AboutScreen(
                                             text = tr("هوش مصنوعی خلاصه", "AI Summary"),
                                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                                             fontWeight = FontWeight.Bold,
-                                            color = LapisBlue,
+                                            color = visibleLapis,
                                             maxLines = 1,
                                             softWrap = false,
                                             overflow = TextOverflow.Ellipsis,
@@ -1117,7 +1123,7 @@ fun AboutScreen(
                                         shape = RoundedCornerShape(10.dp),
                                         border = BorderStroke(
                                             1.1.dp,
-                                            if (detailsExpanded) PersianTeal else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                                            if (detailsExpanded) visibleTeal else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
                                         ),
                                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
                                         modifier = Modifier
@@ -1128,7 +1134,7 @@ fun AboutScreen(
                                         Icon(
                                             imageVector = if (detailsExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                                             contentDescription = null,
-                                            tint = if (detailsExpanded) PersianTeal else MaterialTheme.colorScheme.onSurface,
+                                            tint = if (detailsExpanded) visibleTeal else MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.size(16.dp),
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -1136,7 +1142,7 @@ fun AboutScreen(
                                             text = tr("جزئیات کامل", "Full Details"),
                                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                                             fontWeight = FontWeight.Bold,
-                                            color = if (detailsExpanded) PersianTeal else MaterialTheme.colorScheme.onSurface,
+                                            color = if (detailsExpanded) visibleTeal else MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
                                             softWrap = false,
                                             overflow = TextOverflow.Ellipsis,
@@ -1578,13 +1584,13 @@ private fun DeveloperWebsiteBanner(
     onCopyWebsite: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val websiteTeal = PersianTeal
+    val websiteTeal = cardSurfaceAccent(PersianTeal)
     Surface(
         onClick = onOpenWebsite,
         interactionSource = interaction,
         shape = RoundedCornerShape(18.dp),
-        color = websiteTeal.copy(alpha = 0.10f),
-        border = BorderStroke(1.4.dp, websiteTeal.copy(alpha = 0.45f)),
+        color = cardInnerSurfaceColor(websiteTeal, 0.14f),
+        border = BorderStroke(1.4.dp, websiteTeal.copy(alpha = 0.55f)),
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
@@ -1645,13 +1651,13 @@ private fun TelegramHandleBanner(
     onCopyTelegram: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val telegramBlue = Color(0xFF229ED9)
+    val telegramBlue = cardSurfaceAccent(Color(0xFF229ED9))
     Surface(
         onClick = onOpenTelegram,
         interactionSource = interaction,
         shape = RoundedCornerShape(18.dp),
-        color = telegramBlue.copy(alpha = 0.11f),
-        border = BorderStroke(1.4.dp, telegramBlue.copy(alpha = 0.5f)),
+        color = cardInnerSurfaceColor(telegramBlue, 0.14f),
+        border = BorderStroke(1.4.dp, telegramBlue.copy(alpha = 0.55f)),
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
@@ -1735,11 +1741,12 @@ private fun ExpandableSectionCard(
         lipColor = if (expanded) accentColor.copy(alpha = 0.3f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
         modifier = Modifier.testTag(cardTestTag),
     ) {
+        val visibleAccent = cardSurfaceAccent(accentColor)
         Surface(
             onClick = onToggle,
             interactionSource = interaction,
             shape = RoundedCornerShape(14.dp),
-            color = if (expanded) accentColor.copy(alpha = 0.1f) else Color.Transparent,
+            color = if (expanded) cardInnerSurfaceColor(visibleAccent, 0.14f) else Color.Transparent,
             modifier = Modifier
                 .fillMaxWidth()
                 .minimumInteractiveComponentSize()
@@ -1753,14 +1760,14 @@ private fun ExpandableSectionCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = accentColor.copy(alpha = 0.16f),
+                    color = visibleAccent.copy(alpha = 0.18f),
                     modifier = Modifier.size(40.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = accentColor,
+                            tint = visibleAccent,
                             modifier = Modifier.size(22.dp),
                         )
                     }
@@ -1783,20 +1790,20 @@ private fun ExpandableSectionCard(
                 }
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = accentColor.copy(alpha = 0.16f),
+                    color = visibleAccent.copy(alpha = 0.18f),
                 ) {
                     Text(
                         text = badgeText,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = accentColor,
+                        color = visibleAccent,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
                 Icon(
                     imageVector = Icons.Rounded.KeyboardArrowDown,
                     contentDescription = if (expanded) tr("بستن منو", "Collapse section") else tr("باز کردن منو", "Expand section"),
-                    tint = accentColor,
+                    tint = visibleAccent,
                     modifier = Modifier
                         .size(24.dp)
                         .graphicsLayer { rotationZ = chevronRotation },
@@ -1812,7 +1819,7 @@ private fun ExpandableSectionCard(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 HorizontalDivider(
-                    color = accentColor.copy(alpha = 0.22f),
+                    color = visibleAccent.copy(alpha = 0.25f),
                     modifier = Modifier.padding(vertical = 4.dp),
                 )
                 content()
@@ -1916,10 +1923,11 @@ private fun AboutGeminiOutputBox(
     if (state is GeminiTextAssistUiState.Idle) return
 
     val aiBrand = currentAiBrand()
+    val visibleAccent = cardSurfaceAccent(LapisBlue)
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        border = BorderStroke(1.2.dp, LapisBlue.copy(alpha = 0.45f)),
+        color = cardInnerSurfaceColor(visibleAccent, 0.22f),
+        border = BorderStroke(1.2.dp, visibleAccent.copy(alpha = 0.55f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("${testTagPrefix}_box"),
@@ -1942,7 +1950,7 @@ private fun AboutGeminiOutputBox(
                         text = tr("پاسخ هوشمند $aiBrand", "$aiBrand AI Summary"),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = LapisBlue,
+                        color = visibleAccent,
                     )
                 }
                 IconButton(
@@ -1971,7 +1979,7 @@ private fun AboutGeminiOutputBox(
                     ) {
                         CircularProgressIndicator(
                             strokeWidth = 2.2.dp,
-                            color = LapisBlue,
+                            color = visibleAccent,
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
@@ -2069,12 +2077,13 @@ private fun OfficialLinkRow(
     onUpdate: (() -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val visibleAccent = cardSurfaceAccent(accentColor)
     Surface(
         onClick = onOpen,
         interactionSource = interaction,
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
-        border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.35f)),
+        color = cardInnerSurfaceColor(),
+        border = BorderStroke(1.2.dp, visibleAccent.copy(alpha = 0.45f)),
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
@@ -2178,7 +2187,7 @@ private fun OfficialLinkRow(
                             enabled = !isUpdateBusy,
                             shape = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
-                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.65f)),
+                            border = BorderStroke(1.dp, visibleAccent.copy(alpha = 0.65f)),
                             modifier = btnModifier
                                 .minimumInteractiveComponentSize()
                                 .let { base ->
@@ -2196,7 +2205,7 @@ private fun OfficialLinkRow(
                                         Icon(
                                             imageVector = Icons.Rounded.Update,
                                             contentDescription = null,
-                                            tint = accentColor,
+                                            tint = visibleAccent,
                                             modifier = Modifier.size(14.dp),
                                         )
                                     }
@@ -2205,7 +2214,7 @@ private fun OfficialLinkRow(
                                         text = tr("بررسی بروزرسانی", "Check Update"),
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                                         fontWeight = FontWeight.Bold,
-                                        color = accentColor,
+                                        color = visibleAccent,
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
@@ -2242,17 +2251,20 @@ private fun GitHubReleaseUpdateSection(
     onOpenGitHubUrl: (String) -> Unit,
 ) {
     val lang = currentAppLanguage()
+    val visibleGitHubAccent = cardSurfaceAccent(gitHubAccent)
+    val visibleLapis = cardSurfaceAccent(LapisBlue)
+    val visibleRed = cardSurfaceAccent(ScoreZeroRed)
     val statusAccent = when (state) {
-        GitHubReleaseCheckState.Idle -> gitHubAccent
-        GitHubReleaseCheckState.Checking -> LapisBlue
-        is GitHubReleaseCheckState.UpToDate -> if (state.noPublishedReleaseYet) LapisBlue else ScoreTenGreen
+        GitHubReleaseCheckState.Idle -> visibleGitHubAccent
+        GitHubReleaseCheckState.Checking -> visibleLapis
+        is GitHubReleaseCheckState.UpToDate -> if (state.noPublishedReleaseYet) visibleLapis else cardSurfaceAccent(ScoreTenGreen)
         is GitHubReleaseCheckState.UpdateAvailable -> SaffronGold
-        is GitHubReleaseCheckState.Error -> ScoreZeroRed
+        is GitHubReleaseCheckState.Error -> visibleRed
     }
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = statusAccent.copy(alpha = 0.09f),
-        border = BorderStroke(1.2.dp, statusAccent.copy(alpha = 0.42f)),
+        color = cardInnerSurfaceColor(statusAccent, 0.14f),
+        border = BorderStroke(1.2.dp, statusAccent.copy(alpha = 0.48f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("about_github_status_card"),
@@ -2288,8 +2300,8 @@ private fun GitHubReleaseUpdateSection(
                 }
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(0.8.dp, statusAccent.copy(alpha = 0.35f)),
+                    color = cardInnerSurfaceColor(),
+                    border = BorderStroke(0.8.dp, statusAccent.copy(alpha = 0.42f)),
                 ) {
                     Text(
                         text = tr(lang, "نسخه $currentVersionDisplay", "v$currentVersionDisplay"),
@@ -2319,7 +2331,7 @@ private fun GitHubReleaseUpdateSection(
                     ) {
                         CircularProgressIndicator(
                             strokeWidth = 2.dp,
-                            color = LapisBlue,
+                            color = visibleLapis,
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
@@ -2357,7 +2369,7 @@ private fun GitHubReleaseUpdateSection(
                         ),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = RoyalGoldLip,
+                        color = cardSurfaceAccent(RoyalGoldLip),
                     )
                     if (state.releaseNotes.isNotBlank()) {
                         Text(
@@ -2380,7 +2392,7 @@ private fun GitHubReleaseUpdateSection(
                     Text(
                         text = state.message,
                         style = MaterialTheme.typography.bodySmall,
-                        color = ScoreZeroRed,
+                        color = visibleRed,
                     )
                 }
             }
@@ -2427,7 +2439,7 @@ private fun GitHubReleaseUpdateSection(
                     },
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    border = BorderStroke(1.dp, gitHubAccent.copy(alpha = 0.45f)),
+                    border = BorderStroke(1.dp, visibleGitHubAccent.copy(alpha = 0.55f)),
                     modifier = Modifier
                         .weight(1f)
                         .minimumInteractiveComponentSize()
@@ -2436,7 +2448,7 @@ private fun GitHubReleaseUpdateSection(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                         contentDescription = null,
-                        tint = gitHubAccent,
+                        tint = visibleGitHubAccent,
                         modifier = Modifier.size(15.dp),
                     )
                     Spacer(modifier = Modifier.width(5.dp))
@@ -2444,7 +2456,7 @@ private fun GitHubReleaseUpdateSection(
                         text = tr(lang, "صفحه انتشار گیت‌هاب", "GitHub Releases"),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = gitHubAccent,
+                        color = visibleGitHubAccent,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -2464,23 +2476,26 @@ private fun GooglePlayDeltaUpdateSection(
     onOpenGooglePlay: () -> Unit,
 ) {
     val lang = currentAppLanguage()
-    val playGreen = Color(0xFF1A9E5B)
+    val playGreen = cardSurfaceAccent(Color(0xFF1A9E5B))
+    val visibleLapis = cardSurfaceAccent(LapisBlue)
+    val visibleGreen = cardSurfaceAccent(ScoreTenGreen)
+    val visibleRed = cardSurfaceAccent(ScoreZeroRed)
     val statusAccent = when (state.status) {
         PlayInAppUpdateStatus.IDLE -> playGreen
-        PlayInAppUpdateStatus.CHECKING -> LapisBlue
-        PlayInAppUpdateStatus.UP_TO_DATE -> ScoreTenGreen
+        PlayInAppUpdateStatus.CHECKING -> visibleLapis
+        PlayInAppUpdateStatus.UP_TO_DATE -> visibleGreen
         PlayInAppUpdateStatus.AVAILABLE -> SaffronGold
-        PlayInAppUpdateStatus.DOWNLOADING -> LapisBlue
-        PlayInAppUpdateStatus.DOWNLOADED -> ScoreTenGreen
-        PlayInAppUpdateStatus.INSTALLING -> LapisBlue
-        PlayInAppUpdateStatus.UNAVAILABLE -> PersianTeal
-        PlayInAppUpdateStatus.FAILED -> ScoreZeroRed
+        PlayInAppUpdateStatus.DOWNLOADING -> visibleLapis
+        PlayInAppUpdateStatus.DOWNLOADED -> visibleGreen
+        PlayInAppUpdateStatus.INSTALLING -> visibleLapis
+        PlayInAppUpdateStatus.UNAVAILABLE -> cardSurfaceAccent(PersianTeal)
+        PlayInAppUpdateStatus.FAILED -> visibleRed
     }
 
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = statusAccent.copy(alpha = 0.09f),
-        border = BorderStroke(1.2.dp, statusAccent.copy(alpha = 0.42f)),
+        color = cardInnerSurfaceColor(statusAccent, 0.14f),
+        border = BorderStroke(1.2.dp, statusAccent.copy(alpha = 0.48f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("about_play_delta_card"),
@@ -2516,7 +2531,7 @@ private fun GooglePlayDeltaUpdateSection(
                 }
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surface,
+                    color = cardInnerSurfaceColor(),
                     border = BorderStroke(0.8.dp, statusAccent.copy(alpha = 0.35f)),
                 ) {
                     Text(
@@ -2540,8 +2555,8 @@ private fun GooglePlayDeltaUpdateSection(
                 ).forEach { badge ->
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
-                        border = BorderStroke(0.8.dp, statusAccent.copy(alpha = 0.25f)),
+                        color = cardInnerSurfaceColor(),
+                        border = BorderStroke(0.8.dp, statusAccent.copy(alpha = 0.30f)),
                     ) {
                         Text(
                             text = badge,
@@ -2572,7 +2587,7 @@ private fun GooglePlayDeltaUpdateSection(
                     ) {
                         CircularProgressIndicator(
                             strokeWidth = 2.dp,
-                            color = LapisBlue,
+                            color = visibleLapis,
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
@@ -2612,7 +2627,7 @@ private fun GooglePlayDeltaUpdateSection(
                         },
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = RoyalGoldLip,
+                        color = cardSurfaceAccent(RoyalGoldLip),
                     )
                     Button(
                         onClick = onStartDeltaUpdate,
@@ -2642,12 +2657,12 @@ private fun GooglePlayDeltaUpdateSection(
                         },
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = LapisBlue,
+                        color = visibleLapis,
                     )
                     LinearProgressIndicator(
                         progress = { state.downloadProgressFraction() },
-                        color = LapisBlue,
-                        trackColor = LapisBlue.copy(alpha = 0.18f),
+                        color = visibleLapis,
+                        trackColor = visibleLapis.copy(alpha = 0.22f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
@@ -2661,7 +2676,7 @@ private fun GooglePlayDeltaUpdateSection(
                         },
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = ScoreTenGreen,
+                        color = visibleGreen,
                     )
                     Button(
                         onClick = onCompleteUpdate,
@@ -2691,7 +2706,7 @@ private fun GooglePlayDeltaUpdateSection(
                     ) {
                         CircularProgressIndicator(
                             strokeWidth = 2.dp,
-                            color = LapisBlue,
+                            color = visibleLapis,
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
@@ -2719,7 +2734,7 @@ private fun GooglePlayDeltaUpdateSection(
                             "Google Play update check failed.",
                         ),
                         style = MaterialTheme.typography.bodySmall,
-                        color = ScoreZeroRed,
+                        color = visibleRed,
                     )
                 }
             }
@@ -3044,12 +3059,13 @@ private fun CreatorPromoShowcaseTile(
     modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val visibleTeal = cardSurfaceAccent(PersianTeal)
     Surface(
         onClick = onClick,
         interactionSource = interaction,
         shape = RoundedCornerShape(18.dp),
-        color = PersianTeal.copy(alpha = 0.11f),
-        border = BorderStroke(1.3.dp, PersianTeal),
+        color = cardInnerSurfaceColor(visibleTeal, 0.14f),
+        border = BorderStroke(1.3.dp, visibleTeal),
         modifier = modifier
             .minimumInteractiveComponentSize()
             .bouncyPressScale(interaction, pressedScale = 0.97f)
@@ -3070,7 +3086,7 @@ private fun CreatorPromoShowcaseTile(
                     shape = CircleShape,
                     color = Color.White,
                     shadowElevation = 2.dp,
-                    border = BorderStroke(1.dp, PersianTeal.copy(alpha = 0.45f)),
+                    border = BorderStroke(1.dp, visibleTeal.copy(alpha = 0.5f)),
                     modifier = Modifier.size(26.dp),
                 ) {
                     Image(
@@ -3086,7 +3102,7 @@ private fun CreatorPromoShowcaseTile(
                     text = tr("تبلیغ حمایتی", "Creator Promo"),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.ExtraBold,
-                    color = PersianTeal,
+                    color = visibleTeal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -3201,6 +3217,7 @@ private fun AboutFeatureRow(
     title: String,
     subtitle: String,
 ) {
+    val safeAccent = cardSurfaceAccent(accent)
     Row(
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -3208,14 +3225,14 @@ private fun AboutFeatureRow(
     ) {
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = accent.copy(alpha = 0.14f),
+            color = safeAccent.copy(alpha = 0.18f),
             modifier = Modifier.size(38.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = accent,
+                    tint = safeAccent,
                     modifier = Modifier.size(20.dp),
                 )
             }

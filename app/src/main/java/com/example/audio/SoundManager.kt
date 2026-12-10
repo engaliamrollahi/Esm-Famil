@@ -71,6 +71,8 @@ class SoundManager(context: Context? = null) {
     private var soundPool: SoundPool? = null
     private val loadedSfxIds = ConcurrentHashMap<Int, Int>()
     private val readySoundIds = ConcurrentHashMap.newKeySet<Int>()
+    @Volatile
+    private var pendingSfxRequest: Pair<Int, Float>? = null
     private var loadedSfxPack: SoundEffectPack? = null
     private var toneJob: Job? = null
     private var foregroundSyncJob: Job? = null
@@ -165,9 +167,23 @@ class SoundManager(context: Context? = null) {
                 .setAudioAttributes(attrs)
                 .build()
                 .apply {
-                    setOnLoadCompleteListener { _, sampleId, status ->
+                    setOnLoadCompleteListener { poolRef, sampleId, status ->
                         if (status == 0) {
                             readySoundIds.add(sampleId)
+                            val pending = pendingSfxRequest
+                            if (pending != null &&
+                                loadedSfxIds[pending.first] == sampleId &&
+                                isSoundEnabled &&
+                                isForeground &&
+                                !isReleased &&
+                                sfxVolume > 0.001f
+                            ) {
+                                pendingSfxRequest = null
+                                val scaledVol = (pending.second * sfxVolume).coerceIn(0f, 1f)
+                                runCatching {
+                                    poolRef.play(sampleId, scaledVol, scaledVol, 1, 0, 1.0f)
+                                }
+                            }
                         }
                     }
                 }
@@ -184,7 +200,18 @@ class SoundManager(context: Context? = null) {
             }
         }
 
-        if (loadedSfxPack == pack) return
+        if (loadedSfxPack == pack) {
+            val pending = pendingSfxRequest
+            if (pending != null && isSoundEnabled && isForeground && sfxVolume > 0.001f) {
+                val sampleId = loadedSfxIds[pending.first]
+                if (sampleId != null && sampleId != 0 && readySoundIds.contains(sampleId)) {
+                    pendingSfxRequest = null
+                    val scaledVol = (pending.second * sfxVolume).coerceIn(0f, 1f)
+                    runCatching { pool.play(sampleId, scaledVol, scaledVol, 1, 0, 1.0f) }
+                }
+            }
+            return
+        }
 
         // Unload previous pack's 6 effects to keep AudioFlinger / ashmem / Binder buffers minimal
         loadedSfxPack?.let { oldPack ->
@@ -228,6 +255,9 @@ class SoundManager(context: Context? = null) {
     fun setSoundEnabled(enabled: Boolean) {
         if (isSoundEnabled == enabled) return
         isSoundEnabled = enabled
+        if (!enabled) {
+            pendingSfxRequest = null
+        }
         val ctx = appContext ?: return
         if (isReleased) return
         audioScope.launch {
@@ -278,14 +308,24 @@ class SoundManager(context: Context? = null) {
         musicVolume = clamped
         if (appContext == null || isReleased) return
         audioScope.launch {
-            runCatching {
-                musicPlayer?.setVolume(clamped, clamped)
+            if (isReleased) return@launch
+            if (musicPlayer == null && isMusicEnabled && isForeground && clamped > 0.001f) {
+                syncMusicPlaybackOnAudioThread()
+            } else {
+                runCatching {
+                    musicPlayer?.setVolume(clamped, clamped)
+                }
             }
         }
     }
 
     fun setSfxVolume(volume: Float) {
-        sfxVolume = volume.coerceIn(0f, 1f)
+        val clamped = volume.coerceIn(0f, 1f)
+        if (sfxVolume == clamped) return
+        sfxVolume = clamped
+        if (clamped <= 0.001f) {
+            pendingSfxRequest = null
+        }
     }
 
     fun setAppForeground(foreground: Boolean) {
@@ -428,10 +468,16 @@ class SoundManager(context: Context? = null) {
     }
 
     private fun playRawSfx(resId: Int, volume: Float = 0.85f): Boolean {
-        if (isReleased) return false
-        val pool = soundPool ?: return false
-        val soundId = loadedSfxIds[resId] ?: return false
-        if (soundId == 0 || !readySoundIds.contains(soundId)) return false
+        if (isReleased || !isSoundEnabled || sfxVolume <= 0.001f) return false
+        val pool = soundPool
+        val soundId = loadedSfxIds[resId]
+        if (pool == null || loadedSfxPack != currentSfxPack || soundId == null || soundId == 0 || !readySoundIds.contains(soundId)) {
+            if (isForeground && !soundPoolFailed && appContext != null) {
+                pendingSfxRequest = resId to volume
+            }
+            return false
+        }
+        pendingSfxRequest = null
         val scaledVol = (volume * sfxVolume).coerceIn(0f, 1f)
         return runCatching {
             pool.play(soundId, scaledVol, scaledVol, 1, 0, 1.0f) != 0
@@ -439,7 +485,7 @@ class SoundManager(context: Context? = null) {
     }
 
     fun playTap() {
-        if (!isSoundEnabled || isReleased) return
+        if (!isSoundEnabled || isReleased || sfxVolume <= 0.001f) return
         val resId = sfxResIdFor(currentSfxPack, SfxAction.TAP)
         if (!playRawSfx(resId, volume = 0.72f) && soundPoolFailed) {
             playTone(ToneGenerator.TONE_PROP_BEEP, 45)
@@ -447,7 +493,7 @@ class SoundManager(context: Context? = null) {
     }
 
     fun playLetterStart() {
-        if (!isSoundEnabled || isReleased) return
+        if (!isSoundEnabled || isReleased || sfxVolume <= 0.001f) return
         val resId = sfxResIdFor(currentSfxPack, SfxAction.START)
         if (!playRawSfx(resId, volume = 0.85f) && soundPoolFailed) {
             playToneSequence(
@@ -459,7 +505,7 @@ class SoundManager(context: Context? = null) {
     }
 
     fun playTickWarning() {
-        if (!isSoundEnabled || isReleased) return
+        if (!isSoundEnabled || isReleased || sfxVolume <= 0.001f) return
         val resId = sfxResIdFor(currentSfxPack, SfxAction.TICK)
         if (!playRawSfx(resId, volume = 0.75f) && soundPoolFailed) {
             playTone(ToneGenerator.TONE_PROP_BEEP, 60)
@@ -467,7 +513,7 @@ class SoundManager(context: Context? = null) {
     }
 
     fun playRoundStop() {
-        if (!isSoundEnabled || isReleased) return
+        if (!isSoundEnabled || isReleased || sfxVolume <= 0.001f) return
         val resId = sfxResIdFor(currentSfxPack, SfxAction.STOP)
         if (!playRawSfx(resId, volume = 0.85f) && soundPoolFailed) {
             playToneSequence(
@@ -479,7 +525,7 @@ class SoundManager(context: Context? = null) {
     }
 
     fun playVictoryChime() {
-        if (!isSoundEnabled || isReleased) return
+        if (!isSoundEnabled || isReleased || sfxVolume <= 0.001f) return
         val resId = sfxResIdFor(currentSfxPack, SfxAction.VICTORY)
         if (!playRawSfx(resId, volume = 0.92f) && soundPoolFailed) {
             playToneSequence(
@@ -492,7 +538,7 @@ class SoundManager(context: Context? = null) {
     }
 
     fun playDefeatTone() {
-        if (!isSoundEnabled || isReleased) return
+        if (!isSoundEnabled || isReleased || sfxVolume <= 0.001f) return
         val resId = sfxResIdFor(currentSfxPack, SfxAction.DEFEAT)
         if (!playRawSfx(resId, volume = 0.88f) && soundPoolFailed) {
             playToneSequence(
@@ -504,14 +550,14 @@ class SoundManager(context: Context? = null) {
     }
 
     fun playAchievementUnlock() {
-        if (!isSoundEnabled || isReleased) return
+        if (!isSoundEnabled || isReleased || sfxVolume <= 0.001f) return
         if (!playRawSfx(R.raw.sfx_achievement, volume = 0.90f)) {
             playVictoryChime()
         }
     }
 
     private fun playTone(toneType: Int, durationMs: Int) {
-        if (appContext == null || isReleased) return
+        if (appContext == null || isReleased || !isSoundEnabled || sfxVolume <= 0.001f) return
         toneJob?.cancel()
         toneJob = audioScope.launch {
             playToneImmediate(toneType, durationMs)
@@ -519,7 +565,7 @@ class SoundManager(context: Context? = null) {
     }
 
     private fun playToneSequence(vararg steps: Pair<Int, Int>, gapMs: Long) {
-        if (appContext == null || isReleased) return
+        if (appContext == null || isReleased || !isSoundEnabled || sfxVolume <= 0.001f) return
         toneJob?.cancel()
         toneJob = audioScope.launch {
             steps.forEachIndexed { index, (tone, duration) ->
