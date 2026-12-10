@@ -66,9 +66,13 @@ data class ApkCompatibilityReport(
     val minSdkVersion: Int,
     val targetSdkVersion: Int,
     val apkBytes: Long,
+    val installerPackageName: String? = null,
 ) {
     val isUniversalStandalone: Boolean
         get() = isValidArchive && !isSplitInstall
+
+    val isPlayStoreInstall: Boolean
+        get() = installerPackageName == PLAY_STORE_PACKAGE_NAME
 
     val hasAllFourCpuAbis: Boolean
         get() = REQUIRED_UNIVERSAL_ABIS.all { it in nativeAbis }
@@ -80,6 +84,7 @@ data class ApkCompatibilityReport(
     }
 
     companion object {
+        const val PLAY_STORE_PACKAGE_NAME = "com.android.vending"
         val REQUIRED_UNIVERSAL_ABIS = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
     }
 }
@@ -116,6 +121,12 @@ object AppShareExporter {
     const val XAPK_INSTALLER_PLAY_SEARCH_URL =
         "https://play.google.com/store/search?q=split+apk+installer+xapk&c=apps"
 
+    fun playStoreAppUrl(packageName: String): String =
+        "https://play.google.com/store/apps/details?id=$packageName"
+
+    fun isPlayStoreInstallerPackage(installerPackageName: String?): Boolean =
+        installerPackageName == ApkCompatibilityReport.PLAY_STORE_PACKAGE_NAME
+
     data class InstalledPackageSource(
         val packageName: String,
         val appLabel: String,
@@ -125,6 +136,7 @@ object AppShareExporter {
         val targetSdkVersion: Int,
         val baseApk: File,
         val splitApks: List<File>,
+        val installerPackageName: String? = null,
     )
 
     fun suggestedFileName(
@@ -210,8 +222,19 @@ object AppShareExporter {
             targetSdkVersion = appInfo.targetSdkVersion,
             baseApk = baseFile,
             splitApks = splits,
+            installerPackageName = resolveInstallerPackageName(context),
         )
     }
+
+    private fun resolveInstallerPackageName(context: Context): String? = runCatching {
+        val pm = context.packageManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            pm.getInstallSourceInfo(context.packageName).installingPackageName
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getInstallerPackageName(context.packageName)
+        }
+    }.getOrNull()
 
     fun inspectInstalledCompatibility(context: Context): Result<ApkCompatibilityReport> = runCatching {
         val source = resolveInstalledSource(context).getOrThrow()
@@ -220,6 +243,7 @@ object AppShareExporter {
             splitCount = source.splitApks.size,
             minSdkVersion = source.minSdkVersion,
             targetSdkVersion = source.targetSdkVersion,
+            installerPackageName = source.installerPackageName,
         )
     }
 
@@ -228,6 +252,7 @@ object AppShareExporter {
         splitCount: Int = 0,
         minSdkVersion: Int = 24,
         targetSdkVersion: Int = 36,
+        installerPackageName: String? = null,
     ): ApkCompatibilityReport {
         if (!apkFile.exists() || !apkFile.isFile || apkFile.length() <= 0L) {
             return ApkCompatibilityReport(
@@ -283,6 +308,7 @@ object AppShareExporter {
             minSdkVersion = minSdkVersion,
             targetSdkVersion = targetSdkVersion,
             apkBytes = apkFile.length(),
+            installerPackageName = installerPackageName,
         )
     }
 
@@ -300,6 +326,7 @@ object AppShareExporter {
                 splitCount = source.splitApks.size,
                 minSdkVersion = source.minSdkVersion,
                 targetSdkVersion = source.targetSdkVersion,
+                installerPackageName = source.installerPackageName,
             )
             require(compatibility.isValidArchive) {
                 "Installed base package failed integrity verification"
@@ -458,6 +485,56 @@ object AppShareExporter {
             clipData = clip
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
+    }
+
+    fun buildPlayStoreLinkShareIntent(
+        context: Context,
+        language: AppLanguage,
+    ): Intent {
+        val playUrl = playStoreAppUrl(context.packageName)
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(
+                Intent.EXTRA_SUBJECT,
+                tr(language, "نصب رسمی بازی اسم فامیل از گوگل‌پلی", "Install Esm Famil from Google Play"),
+            )
+            putExtra(
+                Intent.EXTRA_TEXT,
+                tr(
+                    language,
+                    "بازی دفترچه اسم فامیل رو مستقیماً و بدون هیچ محدودیت امنیتی از گوگل‌پلی نصب کن:\n$playUrl",
+                    "Install Esm Famil directly from Google Play with zero sideload warnings:\n$playUrl",
+                ),
+            )
+        }
+        return Intent.createChooser(
+            shareIntent,
+            tr(language, "ارسال لینک گوگل‌پلی با...", "Share Google Play link via..."),
+        )
+    }
+
+    fun buildGitHubApkLinkShareIntent(
+        language: AppLanguage,
+    ): Intent {
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(
+                Intent.EXTRA_SUBJECT,
+                tr(language, "دانلود مستقیم APK کامل اسم فامیل (بدون قفل گوگل‌پلی)", "Download Clean Esm Famil Universal APK (GitHub)"),
+            )
+            putExtra(
+                Intent.EXTRA_TEXT,
+                tr(
+                    language,
+                    "فایل نصب کامل APK اسم فامیل (همه پردازنده‌ها و بدون خطای «دریافت این برنامه از Play»):\n$GITHUB_RELEASES_URL",
+                    "Download the clean Universal All-CPU APK for Esm Famil (no Google Play integrity lock):\n$GITHUB_RELEASES_URL",
+                ),
+            )
+        }
+        return Intent.createChooser(
+            shareIntent,
+            tr(language, "ارسال لینک دانلود گیت‌هاب با...", "Share GitHub APK link via..."),
+        )
     }
 
     fun buildOpenExportedFileIntent(

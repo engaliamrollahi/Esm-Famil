@@ -316,10 +316,10 @@ private fun HowToPlaySection(lang: com.example.model.AppLanguage) {
     )
     GuideStepCard(
         stepNumber = 6,
-        title = tr("اشتراک‌گذاری مستقیم APK جامع، زیپ امن و ذخیره XAPK", "Share Universal All-CPU APK, Safe ZIP & XAPK"),
+        title = tr("اشتراک‌گذاری APK کامل، لینک گوگل‌پلی و رفع خطای گوشی دوم", "Share Full APK, Play Link & Fix Second-Phone Play Block"),
         description = tr(
-            "در تنظیمات ← اشتراک‌گذاری، نسخه یکپارچه همه پردازنده‌ها (ARM32/ARM64/x86/x64 و اندروید ۷ تا ۱۶) را مستقیماً یا به‌صورت «ZIP امن» ارسال کنید، یا فایل APK / XAPK / AAB را در پوشه دانلود ذخیره و بلافاصله با دکمه باز کردن نصب نمایید.",
-            "In Settings → Share App, directly send the unified All-CPU APK (Android 7–16) or anti-block Safe ZIP, or save APK / XAPK / AAB to Downloads with 1-tap Open & Share shortcuts.",
+            "در تنظیمات ← اشتراک‌گذاری، نسخه کامل همه پردازنده‌ها (ARM32/ARM64/x86/x64 و اندروید ۷ تا ۱۶) را مستقیماً یا به‌صورت «ZIP امن» بفرستید و یا فایل APK / XAPK / AAB را ذخیره کنید. نکته مهم: اگر نسخه خود را از گوگل‌پلی نصب کرده‌اید و گوشی دوم خطای «دریافت این برنامه از Play» را نمایش داد، به‌خاطر محافظت یکپارچگی گوگل‌پلی روی نسخه فروشگاه است؛ از دکمه «ارسال لینک گوگل‌پلی» یا «APK آزاد گیت‌هاب» در همان بخش استفاده کنید (و توسعه‌دهنده در کنسول گوگل‌پلی می‌تواند Automatic integrity protection را خاموش کند).",
+            "In Settings → Share App, send the full All-CPU APK (Android 7–16) or Safe ZIP, or save APK / XAPK / AAB. Important: if your copy came from Google Play and a friend's phone shows 'Get this app from Play', Play's Automatic Integrity Protection is locking sideloaded copies—use 'Share Play Link' or 'Clean GitHub APK' right in the Share card (or turn off Automatic integrity protection in Play Console).",
         ),
         icon = Icons.Rounded.AutoAwesome,
     )

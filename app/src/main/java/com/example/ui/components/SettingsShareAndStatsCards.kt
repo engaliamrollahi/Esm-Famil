@@ -218,19 +218,27 @@ fun AppShareSettingsCard(
 
                     compatibilityReport?.let { report ->
                         val isUniversal = report.isUniversalStandalone
-                        val pillColor = cardSurfaceAccent(if (isUniversal) EmeraldPlay else RoyalGold)
+                        val isPlayStore = report.isPlayStoreInstall
+                        val pillColor = cardSurfaceAccent(
+                            if (isUniversal && !isPlayStore) EmeraldPlay else RoyalGold,
+                        )
                         val abiText = report.abiSummaryLabel(language)
-                        val statusText = if (isUniversal) {
-                            tr(
+                        val installedSizeLabel = Formatter.formatShortFileSize(context, report.apkBytes)
+                        val statusText = when {
+                            !isUniversal -> tr(
                                 language,
-                                "APK جامع و یکپارچه ($abiText) • آماده نصب مستقیم روی اندروید ۷ تا ۱۶ (سامسونگ، شیائومی و...)",
-                                "Universal Standalone APK ($abiText) • Ready for Android 7–16 (Samsung, Xiaomi, etc.)",
+                                "نصب فعلی گوشی چندبخشی است (${report.splitCount} پارت • $installedSizeLabel پایه)؛ ارسال مستقیم به‌صورت XAPK انجام می‌شود. نکته: اگر از گوگل‌پلی نصب شده و «محافظت خودکار یکپارچگی» در کنسول روشن باشد، گوشی دوم خطای «دریافت این برنامه از Play» می‌بیند — برای نصب تضمینی از لینک گوگل‌پلی یا APK کامل گیت‌هاب استفاده کنید.",
+                                "Device has a Split Play install (${report.splitCount} parts • $installedSizeLabel base). Direct Send uses XAPK. Note: Play-distributed builds with Play Automatic Integrity Protection show 'Get this app from Play' on sideloaded phones — use the Play link or clean GitHub APK below.",
                             )
-                        } else {
-                            tr(
+                            isPlayStore -> tr(
                                 language,
-                                "نصب فعلی گوشی چندبخشی است (${report.splitCount} پارت از نسخه قبلی گوگل‌پلی) • ارسال مستقیم به‌صورت XAPK انجام می‌شود؛ از نسخه ۶۷ به بعد تمام بیلدها یکپارچه هستند.",
-                                "Current device install is Split (${report.splitCount} parts from an earlier Play release) • Direct Send packages full XAPK; from v67+ all builds are unified universal APKs.",
+                                "APK یکپارچه ($abiText • $installedSizeLabel) از گوگل‌پلی نصب شده است. اگر روی گوشی نفر دوم هنگام اجرا خطای «دریافت این برنامه از Play» ظاهر شد، به‌خاطر قفل یکپارچگی خودکار کنسول گوگل‌پلی روی نسخه فروشگاه است؛ لینک گوگل‌پلی یا APK آزاد گیت‌هاب را بفرستید (یا در کنسول گوگل‌پلی، Automatic integrity protection را خاموش کنید).",
+                                "Full Universal APK ($abiText • $installedSizeLabel) installed from Google Play. If a receiver phone shows 'Get this app from Play', Play Console's Automatic Integrity Protection is locking sideloaded Play copies — share the Play link or clean GitHub APK below (or turn off Automatic integrity protection in Play Console).",
+                            )
+                            else -> tr(
+                                language,
+                                "APK کامل و آزاد ($abiText • $installedSizeLabel) • بدون قفل گوگل‌پلی و آماده ارسال مستقیم و نصب روی اندروید ۷ تا ۱۶.",
+                                "Full Clean Universal APK ($abiText • $installedSizeLabel) • No Play integrity lock; ready for Direct Send on Android 7–16.",
                             )
                         }
                         Surface(
@@ -250,40 +258,78 @@ fun AppShareSettingsCard(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
-                                if (!isUniversal) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            runCatching {
-                                                uriHandler.openUri(AppShareExporter.GITHUB_RELEASES_URL)
-                                            }.onFailure {
-                                                onShowMessage(AppShareExporter.GITHUB_RELEASES_URL)
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(10.dp),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                        border = BorderStroke(1.dp, pillColor.copy(alpha = 0.65f)),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .minimumInteractiveComponentSize()
-                                            .testTag("settings_share_universal_github_button"),
+                                if (!isUniversal || isPlayStore) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                            contentDescription = null,
-                                            tint = pillColor,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = tr(
-                                                language,
-                                                "دانلود مستقیم APK جامع (All-CPU) از گیت‌هاب",
-                                                "Download Universal All-CPU APK on GitHub",
-                                            ),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = pillColor,
-                                        )
+                                        OutlinedButton(
+                                            onClick = {
+                                                val playLinkChooser = AppShareExporter.buildPlayStoreLinkShareIntent(
+                                                    context = context,
+                                                    language = language,
+                                                )
+                                                if (!AppShareExporter.launchChooserSafely(context, playLinkChooser)) {
+                                                    onShowMessage(AppShareExporter.playStoreAppUrl(context.packageName))
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                            border = BorderStroke(1.dp, cardSurfaceAccent(EmeraldPlay).copy(alpha = 0.65f)),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("settings_share_play_link_button"),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Share,
+                                                contentDescription = null,
+                                                tint = cardSurfaceAccent(EmeraldPlay),
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = tr(language, "ارسال لینک گوگل‌پلی", "Share Play Link"),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = cardSurfaceAccent(EmeraldPlay),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+
+                                        OutlinedButton(
+                                            onClick = {
+                                                runCatching {
+                                                    uriHandler.openUri(AppShareExporter.GITHUB_RELEASES_URL)
+                                                }.onFailure {
+                                                    onShowMessage(AppShareExporter.GITHUB_RELEASES_URL)
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                            border = BorderStroke(1.dp, pillColor.copy(alpha = 0.65f)),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("settings_share_universal_github_button"),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                                contentDescription = null,
+                                                tint = pillColor,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = tr(language, "APK آزاد گیت‌هاب", "Clean GitHub APK"),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = pillColor,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -602,8 +648,8 @@ fun AppShareSettingsCard(
                                                     val extra = if (exported.splitWarningAttached) {
                                                         tr(
                                                             language,
-                                                            " (نکته: این گوشی نصب Split قدیمی دارد؛ از XAPK یا بیلد v67 استفاده کنید)",
-                                                            " (Note: device has older Split install; use XAPK or a v67+ universal build)",
+                                                            " (نکته: این گوشی نصب Split قدیمی دارد؛ از XAPK یا APK کامل گیت‌هاب / نسخه ۶۸ استفاده کنید)",
+                                                            " (Note: device has older Split install; use XAPK or a v68+ clean universal APK)",
                                                         )
                                                     } else ""
                                                     onShowMessage(

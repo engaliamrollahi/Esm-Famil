@@ -274,8 +274,8 @@ fun SettingsScreen(
                     Text(
                         text = tr(
                             lang,
-                            "هوش مصنوعی، ظاهر و کادرها، فونت دلخواه، موزیک و افکت، سرعت و باتری، قوانین و ارسال APK جامع",
-                            "AI studio, themes & 3D cards, fonts, music/SFX sliders, speed/battery, rules & All-CPU APK share",
+                            "هوش مصنوعی، ظاهر و کادرها، فونت دلخواه، موزیک و افکت، سرعت و باتری، قوانین و اشتراک APK کامل",
+                            "AI studio, themes & 3D cards, fonts, music/SFX sliders, speed/battery, rules & Full APK share",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -201,9 +201,9 @@ class V42FeaturesAndPoliciesTest {
     }
 
     @Test
-    fun `release history starts on Azar 1 and ends on Azar 19 at version 67`() {
+    fun `release history starts on Azar 1 and ends on Azar 19 at version 68`() {
         val entries = ReleaseHistoryCatalog.entries
-        assertEquals(67, entries.size)
+        assertEquals(68, entries.size)
         assertEquals("۱۴۰۵/۰۹/۰۱", entries.first().localizedDate(AppLanguage.PERSIAN))
         assertEquals("۱۴۰۵/۰۹/۱۹", entries.last().localizedDate(AppLanguage.PERSIAN))
         assertTrue(entries.zipWithNext().all { (a, b) -> b.releaseGregorianDate >= a.releaseGregorianDate })
@@ -294,12 +294,27 @@ class V42FeaturesAndPoliciesTest {
             val universalReport = AppShareExporter.inspectApkArchiveCompatibility(
                 apkFile = universalApk,
                 splitCount = 0,
+                installerPackageName = null,
             )
             assertTrue(universalReport.isValidArchive)
             assertTrue(universalReport.isUniversalStandalone)
+            assertFalse(universalReport.isPlayStoreInstall)
             assertTrue(universalReport.hasAllFourCpuAbis)
             assertFalse(universalReport.isSplitInstall)
             assertEquals(setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"), universalReport.nativeAbis)
+
+            val playInstalledReport = AppShareExporter.inspectApkArchiveCompatibility(
+                apkFile = universalApk,
+                splitCount = 0,
+                installerPackageName = com.example.data.ApkCompatibilityReport.PLAY_STORE_PACKAGE_NAME,
+            )
+            assertTrue(playInstalledReport.isPlayStoreInstall)
+            assertTrue(AppShareExporter.isPlayStoreInstallerPackage("com.android.vending"))
+            assertFalse(AppShareExporter.isPlayStoreInstallerPackage("com.sec.android.app.samsungapps"))
+            assertEquals(
+                "https://play.google.com/store/apps/details?id=com.aistudio.esmfamil.pzqmrk",
+                AppShareExporter.playStoreAppUrl("com.aistudio.esmfamil.pzqmrk"),
+            )
 
             // Direct share uses universal */* MIME for APK/XAPK and application/zip for Safe ZIP
             assertEquals("*/*", AppShareExporter.resolveShareIntentMimeType(com.example.data.AppExportFormat.APK, isZipWrapped = false))

@@ -850,10 +850,10 @@ fun AboutScreen(
                     AboutFeatureRow(
                         icon = Icons.Rounded.Folder,
                         accent = RoyalGold,
-                        title = tr("۱۶. ارسال مستقیم APK جامع (همه CPUها)، ZIP امن و خروجی XAPK/AAB", "16. Universal All-CPU Direct Share, Safe ZIP & XAPK/AAB"),
+                        title = tr("۱۶. APK کامل و یکپارچه (همه CPUها)، لینک گوگل‌پلی و ZIP امن", "16. Full Universal All-CPU APK, Play Link & Safe ZIP"),
                         subtitle = tr(
-                            "ساخت یکپارچه بدون تفکیک Split (سازگار با ARMv7/ARM64/x86/x86_64 و اندروید ۷ تا ۱۶)، ارسال مستقیم با Quick Share و بلوتوث، بسته‌بندی ZIP امن و ذخیره یا باز کردن APK، XAPK و AAB.",
-                            "Unified All-CPU APK (ARMv7/ARM64/x86/x86_64, Android 7–16) with reliable Quick Share/Bluetooth Direct Send, anti-block Safe ZIP transfer, and 1-tap Open/Share for APK, XAPK & AAB exports.",
+                            "خروجی کامل بدون حذف منابع و تفکیک Split (سازگار با ARMv7/ARM64/x86/x86_64 و اندروید ۷ تا ۱۶)، ارسال مستقیم و ZIP امن، تشخیص نصب گوگل‌پلی و ارسال لینک فروشگاه یا APK آزاد گیت‌هاب.",
+                            "Full un-shrunk Universal APK (ARMv7/ARM64/x86/x86_64, Android 7–16) with Direct Send, anti-block Safe ZIP, Play Store install detection & 1-tap Play Link / clean GitHub APK sharing.",
                         ),
                     )
                 }
@@ -2549,9 +2549,9 @@ private fun GooglePlayDeltaUpdateSection(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 listOf(
-                    tr(lang, "تفکیک معماری ABI و DPI", "Per-CPU ABI & DPI Splits"),
-                    tr(lang, "پچ تفاضلی گوگل‌پلی (حداقل حجم)", "Play Binary Delta Patching"),
-                    tr(lang, "فشرده‌سازی R8 نسخه انتشار", "R8 Code & Resource Shrinking"),
+                    tr(lang, "بسته یکپارچه و کامل All-CPU", "Full Unified All-CPU Bundle"),
+                    tr(lang, "پچ تفاضلی گوگل‌پلی", "Play Binary Delta Patching"),
+                    tr(lang, "بدون حذف منابع (Full Size)", "Un-shrunk Full Resources"),
                 ).forEach { badge ->
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -2573,8 +2573,8 @@ private fun GooglePlayDeltaUpdateSection(
                     Text(
                         text = tr(
                             lang,
-                            "بسته‌های انتشار با تفکیک ABI/DPI و فشرده‌سازی R8 آماده شده‌اند تا در آپدیت‌های گوگل‌پلی فقط بخش‌های تغییریافته (مثلاً ۲۰ تا ۳۰٪ حجم) دانلود شوند نه کل برنامه.",
-                            "App Bundle ABI/DPI splits & R8 shrinking are active so Google Play updates transfer only changed delta patches instead of the full app.",
+                            "بسته انتشار به‌صورت کامل و یکپارچه (بدون Split و حذف منابع) آماده شده تا علاوه بر دریافت پچ تفاضلی در گوگل‌پلی، فایل APK جامع گوشی نیز با حجم کامل برای اشتراک‌گذاری حفظ شود.",
+                            "The release bundle stays full-size and unified (no ABI/DPI splits or stripping) while Play In-App Updates deliver compact binary patches automatically on Google Play.",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2719,8 +2719,8 @@ private fun GooglePlayDeltaUpdateSection(
                     Text(
                         text = state.statusMessage ?: tr(
                             lang,
-                            "تنظیمات AAB Split و R8 برای کاهش حجم آپدیت روی گوگل‌پلی فعال است. در نصب‌های غیراز گوگل‌پلی برای بروزرسانی مستقیم از لینک گوگل‌پلی استفاده کنید.",
-                            "AAB Split & R8 delta optimization is enabled. For non-Play sideloaded installs, open the Google Play page directly.",
+                            "آپدیت درون‌برنامه‌ای فقط برای نصب‌های مستقیم از گوگل‌پلی فعال است. در نصب‌های مستقیم APK/گیت‌هاب از دکمه گوگل‌پلی یا بخش انتشارهای گیت‌هاب بروزرسانی کنید.",
+                            "In-app Play updates activate for Google Play installs. For direct APK/GitHub builds, use the Google Play or GitHub Releases links.",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
