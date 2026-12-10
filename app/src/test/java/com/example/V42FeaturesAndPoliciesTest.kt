@@ -201,9 +201,9 @@ class V42FeaturesAndPoliciesTest {
     }
 
     @Test
-    fun `release history starts on Azar 1 and ends on Azar 19 at version 65`() {
+    fun `release history starts on Azar 1 and ends on Azar 19 at version 67`() {
         val entries = ReleaseHistoryCatalog.entries
-        assertEquals(65, entries.size)
+        assertEquals(67, entries.size)
         assertEquals("۱۴۰۵/۰۹/۰۱", entries.first().localizedDate(AppLanguage.PERSIAN))
         assertEquals("۱۴۰۵/۰۹/۱۹", entries.last().localizedDate(AppLanguage.PERSIAN))
         assertTrue(entries.zipWithNext().all { (a, b) -> b.releaseGregorianDate >= a.releaseGregorianDate })
@@ -297,8 +297,47 @@ class V42FeaturesAndPoliciesTest {
             )
             assertTrue(universalReport.isValidArchive)
             assertTrue(universalReport.isUniversalStandalone)
+            assertTrue(universalReport.hasAllFourCpuAbis)
             assertFalse(universalReport.isSplitInstall)
             assertEquals(setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"), universalReport.nativeAbis)
+
+            // Direct share uses universal */* MIME for APK/XAPK and application/zip for Safe ZIP
+            assertEquals("*/*", AppShareExporter.resolveShareIntentMimeType(com.example.data.AppExportFormat.APK, isZipWrapped = false))
+            assertEquals("*/*", AppShareExporter.resolveShareIntentMimeType(com.example.data.AppExportFormat.XAPK, isZipWrapped = false))
+            assertEquals("application/zip", AppShareExporter.resolveShareIntentMimeType(com.example.data.AppExportFormat.APK, isZipWrapped = true))
+            assertEquals("EsmFamil-v67.0-b67-universal-safe-share.zip", AppShareExporter.buildSafeZipFileName("EsmFamil-v67.0-b67-universal.apk"))
+
+            // Safe ZIP archive bundles README-INSTALL.txt + full universal APK cleanly
+            val source = AppShareExporter.InstalledPackageSource(
+                packageName = "com.aistudio.esmfamil.pzqmrk",
+                appLabel = "اسم فامیل",
+                versionName = "67.0",
+                versionCode = 67L,
+                minSdkVersion = 24,
+                targetSdkVersion = 36,
+                baseApk = universalApk,
+                splitApks = emptyList(),
+            )
+            val safeZipBytes = java.io.ByteArrayOutputStream().use { out ->
+                AppShareExporter.writeSafeZipShareArchive(
+                    innerFormat = com.example.data.AppExportFormat.APK,
+                    innerFileName = "EsmFamil-v67.0-b67-universal.apk",
+                    source = source,
+                    iconPngBytes = null,
+                    output = out,
+                )
+                out.toByteArray()
+            }
+            val safeZipEntries = mutableSetOf<String>()
+            java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(safeZipBytes)).use { zis ->
+                var entry = zis.nextEntry
+                while (entry != null) {
+                    safeZipEntries.add(entry.name)
+                    zis.closeEntry()
+                    entry = zis.nextEntry
+                }
+            }
+            assertEquals(setOf("README-INSTALL.txt", "EsmFamil-v67.0-b67-universal.apk"), safeZipEntries)
 
             val splitReport = AppShareExporter.inspectApkArchiveCompatibility(
                 apkFile = universalApk,
@@ -317,6 +356,7 @@ class V42FeaturesAndPoliciesTest {
             val brokenReport = AppShareExporter.inspectApkArchiveCompatibility(brokenApk)
             assertFalse(brokenReport.isValidArchive)
             assertFalse(brokenReport.isUniversalStandalone)
+            assertFalse(brokenReport.hasAllFourCpuAbis)
         } finally {
             tempDir.deleteRecursively()
         }

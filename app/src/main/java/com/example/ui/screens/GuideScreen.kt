@@ -174,7 +174,7 @@ fun GuideScreen(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = tr("بخش‌بندی‌شده: آموزش، امتیازدهی، ۷ مود بازی و مبدل کلمات", "Sectioned: Rules, Scoring, 7 Modes & Word Converters"),
+                        text = tr("بخش‌بندی‌شده: آموزش، امتیازدهی، ۷ مود بازی، تنظیمات صدا و مبدل کلمات", "Sectioned: Rules, Scoring, 7 Modes, Audio Controls & Word Converters"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -313,6 +313,15 @@ private fun HowToPlaySection(lang: com.example.model.AppLanguage) {
             "In Settings, adjust 0–100% Background Music & SFX volume sliders or quick-mute toggles, pick 20+ music tracks & 8 SFX packs, and customize 3D cards, scenery & battery saver.",
         ),
         icon = Icons.Rounded.Lightbulb,
+    )
+    GuideStepCard(
+        stepNumber = 6,
+        title = tr("اشتراک‌گذاری مستقیم APK جامع، زیپ امن و ذخیره XAPK", "Share Universal All-CPU APK, Safe ZIP & XAPK"),
+        description = tr(
+            "در تنظیمات ← اشتراک‌گذاری، نسخه یکپارچه همه پردازنده‌ها (ARM32/ARM64/x86/x64 و اندروید ۷ تا ۱۶) را مستقیماً یا به‌صورت «ZIP امن» ارسال کنید، یا فایل APK / XAPK / AAB را در پوشه دانلود ذخیره و بلافاصله با دکمه باز کردن نصب نمایید.",
+            "In Settings → Share App, directly send the unified All-CPU APK (Android 7–16) or anti-block Safe ZIP, or save APK / XAPK / AAB to Downloads with 1-tap Open & Share shortcuts.",
+        ),
+        icon = Icons.Rounded.AutoAwesome,
     )
 }
 

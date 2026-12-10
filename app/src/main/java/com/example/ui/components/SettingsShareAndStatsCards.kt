@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import android.content.Intent
+import android.net.Uri
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,6 +17,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,7 +26,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.SendToMobile
+import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
@@ -32,12 +37,9 @@ import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.SendToMobile
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -60,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -83,11 +86,13 @@ fun AppShareSettingsCard(
     onShowMessage: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
 
     var shareExpanded by rememberSaveable { mutableStateOf(false) }
     var saveFormatsExpanded by rememberSaveable { mutableStateOf(false) }
     var isPreparingDirectShare by remember { mutableStateOf(false) }
+    var isPreparingZipShare by remember { mutableStateOf(false) }
     var exportingFormat by remember { mutableStateOf<AppExportFormat?>(null) }
     var pendingSafFormat by remember { mutableStateOf<AppExportFormat?>(null) }
     var lastExportResult by remember { mutableStateOf<AppExportResult?>(null) }
@@ -185,8 +190,8 @@ fun AppShareSettingsCard(
                         Text(
                             text = tr(
                                 language,
-                                "ارسال مستقیم یا ذخیره فایل APK / XAPK / AAB",
-                                "Direct send or save APK / XAPK / AAB to Downloads",
+                                "ارسال مستقیم APK جامع (همه CPUها)، زیپ امن یا ذخیره APK / XAPK / AAB",
+                                "Direct universal All-CPU APK share, safe ZIP or save APK / XAPK / AAB",
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -214,17 +219,18 @@ fun AppShareSettingsCard(
                     compatibilityReport?.let { report ->
                         val isUniversal = report.isUniversalStandalone
                         val pillColor = cardSurfaceAccent(if (isUniversal) EmeraldPlay else RoyalGold)
+                        val abiText = report.abiSummaryLabel(language)
                         val statusText = if (isUniversal) {
                             tr(
                                 language,
-                                "بسته یکپارچه و سالم • آماده نصب روی سامسونگ، شیائومی و پردازنده‌های ARM32/ARM64/x86/x86_64 (Android 7+)",
-                                "Verified Universal Standalone APK • Compatible with Samsung, Xiaomi & ARM/x86/x64 (Android 7+)",
+                                "APK جامع و یکپارچه ($abiText) • آماده نصب مستقیم روی اندروید ۷ تا ۱۶ (سامسونگ، شیائومی و...)",
+                                "Universal Standalone APK ($abiText) • Ready for Android 7–16 (Samsung, Xiaomi, etc.)",
                             )
                         } else {
                             tr(
                                 language,
-                                "نصب فعلی چندبخشی است (${report.splitCount} پارت) • برای جلوگیری از خطای «تجزیه بسته»، ارسال مستقیم به‌صورت XAPK کامل انجام می‌شود.",
-                                "Device has a Split install (${report.splitCount} parts) • Direct Send auto-packages full XAPK to prevent Parse Errors.",
+                                "نصب فعلی گوشی چندبخشی است (${report.splitCount} پارت از نسخه قبلی گوگل‌پلی) • ارسال مستقیم به‌صورت XAPK انجام می‌شود؛ از نسخه ۶۷ به بعد تمام بیلدها یکپارچه هستند.",
+                                "Current device install is Split (${report.splitCount} parts from an earlier Play release) • Direct Send packages full XAPK; from v67+ all builds are unified universal APKs.",
                             )
                         }
                         Surface(
@@ -235,32 +241,73 @@ fun AppShareSettingsCard(
                                 .fillMaxWidth()
                                 .testTag("settings_share_compatibility_badge"),
                         ) {
-                            Text(
-                                text = statusText,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
+                            Column(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            )
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = statusText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                if (!isUniversal) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            runCatching {
+                                                uriHandler.openUri(AppShareExporter.GITHUB_RELEASES_URL)
+                                            }.onFailure {
+                                                onShowMessage(AppShareExporter.GITHUB_RELEASES_URL)
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        border = BorderStroke(1.dp, pillColor.copy(alpha = 0.65f)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("settings_share_universal_github_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                            contentDescription = null,
+                                            tint = pillColor,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = tr(
+                                                language,
+                                                "دانلود مستقیم APK جامع (All-CPU) از گیت‌هاب",
+                                                "Download Universal All-CPU APK on GitHub",
+                                            ),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = pillColor,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
-                    // Option 1: Direct Send
+                    // Option 1: Direct Send (All-CPU APK / XAPK with */* MIME + URI grants)
                     val directInteraction = remember { MutableInteractionSource() }
                     val visibleEmerald = cardSurfaceAccent(EmeraldPlay)
                     val visibleLapis = cardSurfaceAccent(LapisBlue)
+                    val visibleGold = cardSurfaceAccent(RoyalGold)
                     Surface(
                         onClick = {
-                            if (isPreparingDirectShare || exportingFormat != null) return@Surface
+                            if (isPreparingDirectShare || isPreparingZipShare || exportingFormat != null) return@Surface
                             scope.launch {
                                 isPreparingDirectShare = true
-                                val prepared = AppShareExporter.prepareSharePackage(context)
+                                val prepared = AppShareExporter.prepareSharePackage(context, wrapAsSafeZip = false)
                                 isPreparingDirectShare = false
                                 prepared.onSuccess { pkg ->
                                     if (pkg.compatibility.isSplitInstall) {
                                         onShowMessage(
                                             tr(
                                                 language,
-                                                "چون نسخه این گوشی چندبخشی است، پکیج کامل XAPK جهت جلوگیری از خطای تجزیه بسته آماده شد.",
+                                                "چون نسخه فعلی این گوشی چندبخشی است، پکیج کامل XAPK جهت جلوگیری از خطای تجزیه آماده شد.",
                                                 "Split install detected: prepared complete XAPK bundle to avoid parse errors on receiver.",
                                             ),
                                         )
@@ -271,10 +318,9 @@ fun AppShareSettingsCard(
                                         fileName = pkg.fileName,
                                         language = language,
                                         format = pkg.format,
+                                        isZipWrapped = false,
                                     )
-                                    runCatching {
-                                        context.startActivity(chooser)
-                                    }.onFailure {
+                                    if (!AppShareExporter.launchChooserSafely(context, chooser)) {
                                         onShowMessage(
                                             tr(
                                                 language,
@@ -325,7 +371,7 @@ fun AppShareSettingsCard(
                                         )
                                     } else {
                                         Icon(
-                                            imageVector = Icons.Rounded.SendToMobile,
+                                            imageVector = Icons.AutoMirrored.Rounded.SendToMobile,
                                             contentDescription = null,
                                             tint = visibleEmerald,
                                         )
@@ -341,10 +387,106 @@ fun AppShareSettingsCard(
                                 Text(
                                     text = tr(
                                         language,
-                                        "باز کردن برنامه‌های ارسال مثل SHAREit، Quick Share، بلوتوث و...",
-                                        "Open sharing apps such as SHAREit, Quick Share, Bluetooth, etc.",
+                                        "ارسال APK یکپارچه (همه پردازنده‌ها و اندروید ۷–۱۶) در SHAREit، Quick Share، بلوتوث و...",
+                                        "Send All-CPU Universal APK (Android 7–16) via SHAREit, Quick Share, Bluetooth, etc.",
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    // Safe ZIP fallback button for messengers/Bluetooth blocking .apk files
+                    val safeZipInteraction = remember { MutableInteractionSource() }
+                    Surface(
+                        onClick = {
+                            if (isPreparingDirectShare || isPreparingZipShare || exportingFormat != null) return@Surface
+                            scope.launch {
+                                isPreparingZipShare = true
+                                val prepared = AppShareExporter.prepareSharePackage(context, wrapAsSafeZip = true)
+                                isPreparingZipShare = false
+                                prepared.onSuccess { pkg ->
+                                    val chooser = AppShareExporter.buildShareChooserIntent(
+                                        context = context,
+                                        apkUri = pkg.uri,
+                                        fileName = pkg.fileName,
+                                        language = language,
+                                        format = pkg.format,
+                                        isZipWrapped = true,
+                                    )
+                                    if (!AppShareExporter.launchChooserSafely(context, chooser)) {
+                                        onShowMessage(
+                                            tr(
+                                                language,
+                                                "برنامه‌ای برای اشتراک‌گذاری فایل ZIP پیدا نشد.",
+                                                "No app available to share ZIP file.",
+                                            ),
+                                        )
+                                    }
+                                }.onFailure { err ->
+                                    onShowMessage(
+                                        err.localizedMessage ?: tr(
+                                            language,
+                                            "ساخت فایل ZIP امن برای ارسال ناموفق بود.",
+                                            "Failed to create safe-share ZIP.",
+                                        ),
+                                    )
+                                }
+                            }
+                        },
+                        interactionSource = safeZipInteraction,
+                        shape = MaterialTheme.shapes.medium,
+                        color = cardInnerSurfaceColor(visibleGold, 0.12f),
+                        border = BorderStroke(1.dp, visibleGold.copy(alpha = 0.50f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .bouncyPressScale(safeZipInteraction, pressedScale = 0.97f)
+                            .testTag("settings_share_safe_zip_button"),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = visibleGold.copy(alpha = 0.22f),
+                                modifier = Modifier.size(34.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (isPreparingZipShare) {
+                                        CircularProgressIndicator(
+                                            strokeWidth = 2.2.dp,
+                                            color = visibleGold,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Archive,
+                                            contentDescription = null,
+                                            tint = visibleGold,
+                                            modifier = Modifier.size(19.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tr(language, "ارسال به‌صورت ZIP امن (بدون مسدودی)", "Safe ZIP Send (Anti-Block)"),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = tr(
+                                        language,
+                                        "اگر بلوتوث یا پیام‌رسان ارسال مستقیم .apk را مسدود کرد، از این گزینه استفاده کنید",
+                                        "Use if Bluetooth or a messenger blocks raw .apk attachments",
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -397,8 +539,8 @@ fun AppShareSettingsCard(
                                 Text(
                                     text = tr(
                                         language,
-                                        "انتخاب فرمت APK، XAPK یا AAB و ذخیره خودکار در پوشه دانلود",
-                                        "Choose APK, XAPK, or AAB and auto-save to Downloads",
+                                        "انتخاب فرمت APK (همه CPUها)، XAPK یا AAB و ذخیره خودکار در پوشه دانلود",
+                                        "Choose Universal APK, XAPK, or AAB and auto-save to Downloads",
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -434,8 +576,8 @@ fun AppShareSettingsCard(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 listOf(
-                                    Triple(AppExportFormat.APK, tr(language, "نصب مستقیم", "Standard APK"), Icons.Rounded.InstallMobile to EmeraldPlay),
-                                    Triple(AppExportFormat.XAPK, tr(language, "پکیج کامل", "Split Bundle"), Icons.Rounded.FolderZip to LapisBlue),
+                                    Triple(AppExportFormat.APK, tr(language, "همه CPU و اندروید", "All-CPU APK"), Icons.Rounded.InstallMobile to EmeraldPlay),
+                                    Triple(AppExportFormat.XAPK, tr(language, "پکیج XAPK", "XAPK Bundle"), Icons.Rounded.FolderZip to LapisBlue),
                                     Triple(AppExportFormat.AAB, tr(language, "بسته باندل", "App Bundle"), Icons.Rounded.Inventory2 to RoyalGold),
                                 ).forEach { (format, subtitle, iconAndColor) ->
                                     AppExportFormatChip(
@@ -444,7 +586,7 @@ fun AppShareSettingsCard(
                                         icon = iconAndColor.first,
                                         accentColor = iconAndColor.second,
                                         isLoading = exportingFormat == format,
-                                        enabled = exportingFormat == null && !isPreparingDirectShare,
+                                        enabled = exportingFormat == null && !isPreparingDirectShare && !isPreparingZipShare,
                                         onClick = {
                                             scope.launch {
                                                 exportingFormat = format
@@ -460,8 +602,8 @@ fun AppShareSettingsCard(
                                                     val extra = if (exported.splitWarningAttached) {
                                                         tr(
                                                             language,
-                                                            " (نکته: این گوشی نصب Split دارد؛ برای نصب در گوشی دیگر فرمت XAPK کامل‌تر است)",
-                                                            " (Note: device uses Split install; XAPK is recommended for other phones)",
+                                                            " (نکته: این گوشی نصب Split قدیمی دارد؛ از XAPK یا بیلد v67 استفاده کنید)",
+                                                            " (Note: device has older Split install; use XAPK or a v67+ universal build)",
                                                         )
                                                     } else ""
                                                     onShowMessage(
@@ -504,26 +646,177 @@ fun AppShareSettingsCard(
                                         .fillMaxWidth()
                                         .testTag("settings_export_result_banner"),
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.CheckCircle,
-                                            contentDescription = null,
-                                            tint = visibleEmerald,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Text(
-                                            text = tr(
-                                                language,
-                                                "ذخیره شد (${saved.format.label} • $sizeLabel): ${saved.savedLocationLabel}",
-                                                "Saved (${saved.format.label} • $sizeLabel): ${saved.savedLocationLabel}",
-                                            ),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.CheckCircle,
+                                                contentDescription = null,
+                                                tint = visibleEmerald,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Text(
+                                                text = tr(
+                                                    language,
+                                                    "ذخیره شد (${saved.format.label} • $sizeLabel): ${saved.savedLocationLabel}",
+                                                    "Saved (${saved.format.label} • $sizeLabel): ${saved.savedLocationLabel}",
+                                                ),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+
+                                        if (saved.format == AppExportFormat.XAPK) {
+                                            Text(
+                                                text = tr(
+                                                    language,
+                                                    "طبق قوانین امنیتی گوگل‌پلی، فایل XAPK بدون نصب‌کننده پنهان ذخیره می‌شود. برای نصب فوری با ZArchiver یا SAI باز کنید (یا در گوشی‌هایی که نسخه ۶۷ به بعد دارند مستقیماً از APK جامع استفاده کنید).",
+                                                    "Per Google Play safety rules, XAPK saves cleanly without an embedded dropper APK. Tap Open with XAPK Installer / Files below, or use Universal APK on v67+ installs.",
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+
+                                        saved.contentUri?.let { uri ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        val openIntent = AppShareExporter.buildOpenExportedFileIntent(
+                                                            context = context,
+                                                            exported = saved,
+                                                            language = language,
+                                                        )
+                                                        if (openIntent == null || !AppShareExporter.launchChooserSafely(context, openIntent)) {
+                                                            onShowMessage(
+                                                                tr(
+                                                                    language,
+                                                                    "برنامه‌ای برای باز کردن ${saved.format.label} پیدا نشد؛ از پوشه Download باز کنید.",
+                                                                    "No viewer found for ${saved.format.label}; open it from your Downloads app.",
+                                                                ),
+                                                            )
+                                                        }
+                                                    },
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                    border = BorderStroke(1.dp, visibleEmerald.copy(alpha = 0.65f)),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .minimumInteractiveComponentSize()
+                                                        .testTag("settings_export_open_button"),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.InstallMobile,
+                                                        contentDescription = null,
+                                                        tint = visibleEmerald,
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text(
+                                                        text = tr(language, "باز کردن / نصب", "Open / Install"),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = visibleEmerald,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
+
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        val shareChooser = AppShareExporter.buildShareChooserIntent(
+                                                            context = context,
+                                                            apkUri = uri,
+                                                            fileName = saved.fileName,
+                                                            language = language,
+                                                            format = saved.format,
+                                                            isZipWrapped = false,
+                                                        )
+                                                        if (!AppShareExporter.launchChooserSafely(context, shareChooser)) {
+                                                            onShowMessage(
+                                                                tr(
+                                                                    language,
+                                                                    "برنامه‌ای برای ارسال فایل پیدا نشد.",
+                                                                    "No app found to share this file.",
+                                                                ),
+                                                            )
+                                                        }
+                                                    },
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                    border = BorderStroke(1.dp, visibleLapis.copy(alpha = 0.65f)),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .minimumInteractiveComponentSize()
+                                                        .testTag("settings_export_share_saved_button"),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Share,
+                                                        contentDescription = null,
+                                                        tint = visibleLapis,
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text(
+                                                        text = tr(language, "ارسال فایل", "Share File"),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = visibleLapis,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        if (saved.format == AppExportFormat.XAPK) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    val intent = Intent(
+                                                        Intent.ACTION_VIEW,
+                                                        Uri.parse(AppShareExporter.XAPK_INSTALLER_PLAY_SEARCH_URL),
+                                                    )
+                                                    if (!AppShareExporter.launchChooserSafely(context, intent)) {
+                                                        runCatching {
+                                                            uriHandler.openUri(AppShareExporter.XAPK_INSTALLER_PLAY_SEARCH_URL)
+                                                        }
+                                                    }
+                                                },
+                                                shape = RoundedCornerShape(10.dp),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                border = BorderStroke(1.dp, visibleLapis.copy(alpha = 0.55f)),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .minimumInteractiveComponentSize()
+                                                    .testTag("settings_export_get_xapk_installer_button"),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                                    contentDescription = null,
+                                                    tint = visibleLapis,
+                                                    modifier = Modifier.size(15.dp),
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = tr(
+                                                        language,
+                                                        "دریافت نصب‌کننده معتبر XAPK از گوگل‌پلی",
+                                                        "Get Trusted XAPK Installer on Google Play",
+                                                    ),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = visibleLapis,
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

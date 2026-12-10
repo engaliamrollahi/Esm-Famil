@@ -769,10 +769,10 @@ fun AboutScreen(
                     AboutFeatureRow(
                         icon = Icons.AutoMirrored.Rounded.VolumeUp,
                         accent = TerracottaRose,
-                        title = tr("۷. روخوانی صوتی (TTS) پاسخ‌های هوش مصنوعی", "7. Voice Read-Aloud (TTS) for AI Output"),
+                        title = tr("۷. گوینده صوتی داخلی (فارسی و لهجه‌های انگلیسی)", "7. Built-in Cloud AI Voice Studio (FA & EN Accents)"),
                         subtitle = tr(
-                            "خواندن صوتی متن‌های تولیدشده توسط هوش مصنوعی در کارنامه، راهنما، تنظیمات، داور دور، همیار بازی و کتابخانه کلمات.",
-                            "Listen to AI coaching, rulings & explanations read aloud via built-in Android Text-to-Speech.",
+                            "روخوانی کامل تمام خط‌های پاسخ هوش مصنوعی بدون نیاز به TTS گوشی با صدای زن/مرد، تنظیم سرعت و مکث بین خط‌ها.",
+                            "Full multi-line AI read-aloud without phone TTS required, featuring Female/Male voices, speed & line-pause controls.",
                         ),
                     )
                     AboutFeatureRow(
@@ -850,10 +850,10 @@ fun AboutScreen(
                     AboutFeatureRow(
                         icon = Icons.Rounded.Folder,
                         accent = RoyalGold,
-                        title = tr("۱۶. اشتراک‌گذاری مستقیم و خروجی APK / XAPK / AAB", "16. Direct App Share & APK/XAPK/AAB Export"),
+                        title = tr("۱۶. ارسال مستقیم APK جامع (همه CPUها)، ZIP امن و خروجی XAPK/AAB", "16. Universal All-CPU Direct Share, Safe ZIP & XAPK/AAB"),
                         subtitle = tr(
-                            "ارسال مستقیم فایل نصبی به دوستان با Quick Share و ذخیره فوری فایل‌های APK، XAPK و AAB داخل پوشه Downloads.",
-                            "Instant nearby APK sharing via Quick Share plus 1-tap export to Downloads in APK, XAPK & AAB formats.",
+                            "ساخت یکپارچه بدون تفکیک Split (سازگار با ARMv7/ARM64/x86/x86_64 و اندروید ۷ تا ۱۶)، ارسال مستقیم با Quick Share و بلوتوث، بسته‌بندی ZIP امن و ذخیره یا باز کردن APK، XAPK و AAB.",
+                            "Unified All-CPU APK (ARMv7/ARM64/x86/x86_64, Android 7–16) with reliable Quick Share/Bluetooth Direct Send, anti-block Safe ZIP transfer, and 1-tap Open/Share for APK, XAPK & AAB exports.",
                         ),
                     )
                 }
@@ -1307,8 +1307,8 @@ fun AboutScreen(
                         accent = RoyalGold,
                         title = tr("حافظه داخلی (پوشه دانلود)", "Internal Storage (Downloads)"),
                         subtitle = tr(
-                            "برای ذخیره فایل بک‌آپ و خروجی نصبی برنامه (APK / XAPK / AAB) در پوشه دانلود و نگهداری آفلاین پیشرفت بازی.",
-                            "Used to save app backup & export packages (APK / XAPK / AAB) in Downloads and keep offline progress.",
+                            "برای ذخیره فایل بک‌آپ و خروجی نصبی برنامه (APK جامع، ZIP امن، XAPK و AAB) در پوشه دانلود، اشتراک‌گذاری مستقیم و نگهداری آفلاین پیشرفت بازی (بدون دسترسی نصب پنهان).",
+                            "Used to save universal APK, Safe ZIP, XAPK, and AAB exports in Downloads, share directly, and keep offline progress (with zero hidden package-install permissions).",
                         ),
                     )
                     AboutFeatureRow(

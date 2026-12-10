@@ -1,5 +1,6 @@
 package com.example.data
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
@@ -68,6 +69,19 @@ data class ApkCompatibilityReport(
 ) {
     val isUniversalStandalone: Boolean
         get() = isValidArchive && !isSplitInstall
+
+    val hasAllFourCpuAbis: Boolean
+        get() = REQUIRED_UNIVERSAL_ABIS.all { it in nativeAbis }
+
+    fun abiSummaryLabel(language: AppLanguage): String = when {
+        hasAllFourCpuAbis -> tr(language, "ARM32 + ARM64 + x86 + x86_64", "ARM32 + ARM64 + x86 + x86_64")
+        nativeAbis.isNotEmpty() -> nativeAbis.sorted().joinToString(" • ")
+        else -> tr(language, "همه پردازنده‌ها (کد خالص)", "All CPUs (Pure Java/Kotlin)")
+    }
+
+    companion object {
+        val REQUIRED_UNIVERSAL_ABIS = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+    }
 }
 
 data class SharePreparedPackage(
@@ -76,6 +90,7 @@ data class SharePreparedPackage(
     val format: AppExportFormat,
     val bytesWritten: Long,
     val compatibility: ApkCompatibilityReport,
+    val isZipWrapped: Boolean = false,
 )
 
 data class AppExportResult(
@@ -97,6 +112,9 @@ object AppShareExporter {
 
     private const val BUFFER_SIZE = 16 * 1024
     private const val SHARED_DIR_NAME = "shared_app"
+    const val GITHUB_RELEASES_URL = "https://github.com/engaliamrollahi/Esm-Famil/releases"
+    const val XAPK_INSTALLER_PLAY_SEARCH_URL =
+        "https://play.google.com/store/search?q=split+apk+installer+xapk&c=apps"
 
     data class InstalledPackageSource(
         val packageName: String,
@@ -119,6 +137,20 @@ object AppShareExporter {
         val buildSuffix = versionCode?.let { "-b$it" }.orEmpty()
         val archSuffix = if (universalTag && format == AppExportFormat.APK) "-universal" else ""
         return "EsmFamil-v$version$buildSuffix$archSuffix.${format.extension}"
+    }
+
+    internal fun buildSafeZipFileName(innerFileName: String): String {
+        val stem = innerFileName.substringBeforeLast('.', innerFileName)
+        return "$stem-safe-share.zip"
+    }
+
+    internal fun resolveShareIntentMimeType(
+        format: AppExportFormat,
+        isZipWrapped: Boolean,
+    ): String = when {
+        isZipWrapped -> "application/zip"
+        format == AppExportFormat.APK || format == AppExportFormat.XAPK -> "*/*"
+        else -> format.mimeType
     }
 
     private fun resolveVersionName(context: Context): String {
@@ -257,7 +289,10 @@ object AppShareExporter {
     suspend fun prepareShareApkUri(context: Context): Result<Pair<Uri, String>> =
         prepareSharePackage(context).map { it.uri to it.fileName }
 
-    suspend fun prepareSharePackage(context: Context): Result<SharePreparedPackage> = withContext(Dispatchers.IO) {
+    suspend fun prepareSharePackage(
+        context: Context,
+        wrapAsSafeZip: Boolean = false,
+    ): Result<SharePreparedPackage> = withContext(Dispatchers.IO) {
         runCatching {
             val source = resolveInstalledSource(context).getOrThrow()
             val compatibility = inspectApkArchiveCompatibility(
@@ -270,21 +305,29 @@ object AppShareExporter {
                 "Installed base package failed integrity verification"
             }
 
-            // If this phone received the app as Split APKs, sharing base.apk alone causes
-            // "There was a problem parsing the package" on receiving devices; package all splits as .xapk.
             val shareFormat = if (source.splitApks.isNotEmpty()) {
                 AppExportFormat.XAPK
             } else {
                 AppExportFormat.APK
             }
-            val fileName = suggestedFileName(
+            val innerFileName = suggestedFileName(
                 context = context,
                 format = shareFormat,
                 versionCode = source.versionCode,
                 universalTag = shareFormat == AppExportFormat.APK,
             )
+            val fileName = if (wrapAsSafeZip) {
+                buildSafeZipFileName(innerFileName)
+            } else {
+                innerFileName
+            }
 
-            val sharedDir = File(context.cacheDir, SHARED_DIR_NAME).apply { mkdirs() }
+            // Store inside persistent filesDir/shared_app (not cacheDir) so OEM cleaners
+            // don't evict the APK mid-transfer during slow Bluetooth or Quick Share sessions.
+            runCatching {
+                File(context.cacheDir, SHARED_DIR_NAME).takeIf { it.exists() }?.deleteRecursively()
+            }
+            val sharedDir = File(context.filesDir, SHARED_DIR_NAME).apply { mkdirs() }
             sharedDir.listFiles()?.forEach { existing ->
                 if (existing.name != fileName) {
                     existing.delete()
@@ -292,8 +335,9 @@ object AppShareExporter {
             }
 
             val targetFile = File(sharedDir, fileName)
-            val expectedBytes = if (shareFormat == AppExportFormat.APK) source.baseApk.length() else -1L
-            val canReuseCachedApk = shareFormat == AppExportFormat.APK &&
+            val expectedBytes = if (!wrapAsSafeZip && shareFormat == AppExportFormat.APK) source.baseApk.length() else -1L
+            val canReuseCachedApk = !wrapAsSafeZip &&
+                shareFormat == AppExportFormat.APK &&
                 targetFile.exists() &&
                 targetFile.length() == expectedBytes &&
                 targetFile.lastModified() >= source.baseApk.lastModified() &&
@@ -309,15 +353,25 @@ object AppShareExporter {
                     } else null
 
                     val written = FileOutputStream(tempFile).use { output ->
-                        writePackageBytes(
-                            format = shareFormat,
-                            source = source,
-                            iconPngBytes = iconPng,
-                            output = output,
-                        )
+                        if (wrapAsSafeZip) {
+                            writeSafeZipShareArchive(
+                                innerFormat = shareFormat,
+                                innerFileName = innerFileName,
+                                source = source,
+                                iconPngBytes = iconPng,
+                                output = output,
+                            )
+                        } else {
+                            writePackageBytes(
+                                format = shareFormat,
+                                source = source,
+                                iconPngBytes = iconPng,
+                                output = output,
+                            )
+                        }
                     }
 
-                    if (shareFormat == AppExportFormat.APK) {
+                    if (!wrapAsSafeZip && shareFormat == AppExportFormat.APK) {
                         val verified = inspectApkArchiveCompatibility(tempFile)
                         require(verified.isValidArchive && verified.apkBytes == source.baseApk.length()) {
                             "Prepared APK copy failed integrity check"
@@ -348,6 +402,7 @@ object AppShareExporter {
                 format = shareFormat,
                 bytesWritten = finalBytes,
                 compatibility = compatibility,
+                isZipWrapped = wrapAsSafeZip,
             )
         }
     }
@@ -358,10 +413,14 @@ object AppShareExporter {
         fileName: String,
         language: AppLanguage,
         format: AppExportFormat = AppExportFormat.APK,
+        isZipWrapped: Boolean = false,
     ): Intent {
         val clip = ClipData.newUri(context.contentResolver, fileName, apkUri)
+        val effectiveMime = resolveShareIntentMimeType(format = format, isZipWrapped = isZipWrapped)
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = format.mimeType
+            // Using */* for APK/XAPK avoids Android Bluetooth/Quick Share/messenger filtering
+            // that blocks "application/vnd.android.package-archive" from appearing in the chooser.
+            type = effectiveMime
             putExtra(Intent.EXTRA_STREAM, apkUri)
             putExtra(
                 Intent.EXTRA_SUBJECT,
@@ -369,30 +428,106 @@ object AppShareExporter {
             )
             putExtra(
                 Intent.EXTRA_TEXT,
-                if (format == AppExportFormat.XAPK) {
-                    tr(
+                when {
+                    isZipWrapped -> tr(
                         language,
-                        "پکیج کامل بازی اسم فامیل ($fileName) پیوست شد. چون نسخه این گوشی چندبخشی است، برای جلوگیری از خطای تجزیه بسته با نصب‌کننده XAPK (مثل ZArchiver یا SAI) نصب کنید.",
-                        "Attached full Esm Famil bundle ($fileName). Install with an XAPK installer (e.g. SAI/ZArchiver) to avoid split-APK parse errors.",
+                        "فایل زیپ امن بازی اسم فامیل ($fileName) پیوست شد. فایل را استخراج کرده و روی فایل داخل آن بزنید تا نصب شود.",
+                        "Attached safe-share ZIP for Esm Famil ($fileName). Unzip and tap the package inside to install.",
                     )
-                } else {
-                    tr(
+                    format == AppExportFormat.XAPK -> tr(
                         language,
-                        "بازی اسم فامیل ($fileName) رو برات فرستادم! فایل APK یکپارچه رو روی هر گوشی سامسونگ، شیائومی و... مستقیماً نصب کن.",
-                        "Sending you Esm Famil ($fileName)! Install this standalone universal APK directly.",
+                        "پکیج کامل بازی اسم فامیل ($fileName) پیوست شد. برای نصب با یک فایل‌منیجر یا نصب‌کننده XAPK (مثل ZArchiver یا SAI) باز کنید.",
+                        "Attached full Esm Famil XAPK bundle ($fileName). Open with an XAPK installer (e.g. SAI/ZArchiver).",
+                    )
+                    else -> tr(
+                        language,
+                        "نسخه یکپارچه بازی اسم فامیل ($fileName • قابل نصب روی تمام پردازنده‌ها و اندروید ۷ تا ۱۶) پیوست شد؛ مستقیماً نصب کنید.",
+                        "Sending Esm Famil Universal APK ($fileName • All CPUs ARM32/ARM64/x86/x64, Android 7–16); install directly.",
                     )
                 },
             )
             clipData = clip
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
+        grantUriPermissionToResolvers(context, shareIntent, apkUri)
+
         return Intent.createChooser(
             shareIntent,
             tr(language, "ارسال مستقیم برنامه با...", "Send app directly via..."),
         ).apply {
-            // Samsung OneUI & Xiaomi MIUI/HyperOS share sheets require grant flag & clipData on the chooser itself
             clipData = clip
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    fun buildOpenExportedFileIntent(
+        context: Context,
+        exported: AppExportResult,
+        language: AppLanguage,
+    ): Intent? {
+        val uri = exported.contentUri ?: return null
+        val viewMime = when (exported.format) {
+            AppExportFormat.APK -> "application/vnd.android.package-archive"
+            AppExportFormat.XAPK, AppExportFormat.AAB -> "application/octet-stream"
+        }
+        val clip = ClipData.newUri(context.contentResolver, exported.fileName, uri)
+        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, viewMime)
+            clipData = clip
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        grantUriPermissionToResolvers(context, viewIntent, uri)
+        return Intent.createChooser(
+            viewIntent,
+            tr(
+                language,
+                "باز کردن فایل ${exported.format.label} با...",
+                "Open ${exported.format.label} with...",
+            ),
+        ).apply {
+            clipData = clip
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    fun launchChooserSafely(context: Context, chooserIntent: Intent): Boolean {
+        val prepared = Intent(chooserIntent).apply {
+            if (context !is Activity) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+        return runCatching {
+            context.startActivity(prepared)
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun grantUriPermissionToResolvers(
+        context: Context,
+        intent: Intent,
+        uri: Uri,
+    ) {
+        runCatching {
+            val pm = context.packageManager
+            val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentActivities(
+                    intent,
+                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            }
+            resolved.forEach { info ->
+                val targetPkg = info.activityInfo?.packageName ?: return@forEach
+                runCatching {
+                    context.grantUriPermission(
+                        targetPkg,
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                }
+            }
         }
     }
 
@@ -481,6 +616,9 @@ object AppShareExporter {
                             output = output,
                         )
                     }
+                    val shareableUri = runCatching {
+                        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", targetFile)
+                    }.getOrElse { Uri.fromFile(targetFile) }
                     AppExportResult(
                         format = format,
                         fileName = targetFile.name,
@@ -490,7 +628,7 @@ object AppShareExporter {
                             "Downloads (${targetFile.absolutePath})",
                         ),
                         bytesWritten = bytesWritten,
-                        contentUri = Uri.fromFile(targetFile),
+                        contentUri = shareableUri,
                         splitWarningAttached = splitWarning,
                     )
                 } catch (_: SecurityException) {
@@ -562,6 +700,50 @@ object AppShareExporter {
         }
     }
 
+    internal fun writeSafeZipShareArchive(
+        innerFormat: AppExportFormat,
+        innerFileName: String,
+        source: InstalledPackageSource,
+        iconPngBytes: ByteArray?,
+        output: OutputStream,
+    ): Long {
+        val countingOut = CountingOutputStream(BufferedOutputStream(output, BUFFER_SIZE))
+        ZipOutputStream(countingOut).apply {
+            setLevel(Deflater.NO_COMPRESSION)
+        }.use { zip ->
+            val guideText = buildString {
+                appendLine("=== Esm Famil Notebook (دفترچه اسم فامیل) ===")
+                appendLine("Version: ${source.versionName} (Build ${source.versionCode})")
+                appendLine("Min Android: API ${source.minSdkVersion} (Android 7.0+)")
+                appendLine("Package inside: $innerFileName")
+                appendLine()
+                if (innerFormat == AppExportFormat.XAPK) {
+                    appendLine("FA: پس از استخراج، فایل XAPK را با برنامه ZArchiver یا SAI نصب کنید.")
+                    appendLine("EN: Extract and install the .xapk using ZArchiver or Split APKs Installer (SAI).")
+                } else {
+                    appendLine("FA: پس از استخراج (Extract)، روی فایل $innerFileName بزنید تا مستقیماً نصب شود.")
+                    appendLine("EN: Extract this ZIP and tap $innerFileName to install directly on Android 7–16.")
+                }
+            }.toByteArray(Charsets.UTF_8)
+
+            zip.putNextEntry(ZipEntry("README-INSTALL.txt"))
+            zip.write(guideText)
+            zip.closeEntry()
+
+            zip.putNextEntry(ZipEntry(innerFileName))
+            writePackageBytes(
+                format = innerFormat,
+                source = source,
+                iconPngBytes = iconPngBytes,
+                output = NonClosingOutputStream(zip),
+            )
+            zip.closeEntry()
+            zip.finish()
+        }
+        countingOut.flush()
+        return countingOut.bytesWritten
+    }
+
     internal fun writePackageBytes(
         format: AppExportFormat,
         source: InstalledPackageSource,
@@ -610,8 +792,16 @@ object AppShareExporter {
                     put("id", "base")
                 }
             )
+            val usedEntryNames = hashSetOf("base.apk", "manifest.json", "icon.png")
             val splitEntries = source.splitApks.mapIndexed { idx, file ->
-                val cleanName = file.name.takeIf { it.endsWith(".apk") } ?: "split_$idx.apk"
+                val baseName = file.name.takeIf { it.endsWith(".apk") } ?: "split_$idx.apk"
+                val cleanName = if (usedEntryNames.add(baseName)) {
+                    baseName
+                } else {
+                    val alt = "split_${idx}_$baseName"
+                    usedEntryNames.add(alt)
+                    alt
+                }
                 val splitId = cleanName.removeSuffix(".apk")
                 splitList.put(
                     JSONObject().apply {
@@ -705,6 +895,17 @@ object AppShareExporter {
                 }
             }
             aabZip.finish()
+        }
+    }
+
+    private class NonClosingOutputStream(
+        private val delegate: OutputStream,
+    ) : OutputStream() {
+        override fun write(b: Int) = delegate.write(b)
+        override fun write(b: ByteArray, off: Int, len: Int) = delegate.write(b, off, len)
+        override fun flush() = delegate.flush()
+        override fun close() {
+            delegate.flush()
         }
     }
 

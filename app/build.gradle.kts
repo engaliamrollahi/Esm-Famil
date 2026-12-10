@@ -14,8 +14,8 @@ android {
     applicationId = "com.aistudio.esmfamil.pzqmrk"
     minSdk = 24
     targetSdk = 36
-    versionCode = 65
-    versionName = "65.0"
+    versionCode = 67
+    versionName = "67.0"
 
     ndk {
       abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
@@ -96,12 +96,13 @@ android {
   }
   bundle {
     abi {
-      // Enable per-ABI configuration APKs so Google Play downloads & delta-patches only the user's CPU architecture
-      enableSplit = true
+      // Keep all 4 CPU ABIs (ARMv7, ARM64, x86, x86_64) unified inside one standalone APK
+      // so Direct Send & APK export work on all CPUs and Android versions without split parse errors.
+      enableSplit = false
     }
     density {
-      // Enable per-DPI configuration APKs to cut update download volume on Google Play
-      enableSplit = true
+      // Keep all screen densities unified inside the standalone universal APK
+      enableSplit = false
     }
     language {
       // Keep language strings bundled (app supports instant in-app Persian <-> English switching)
