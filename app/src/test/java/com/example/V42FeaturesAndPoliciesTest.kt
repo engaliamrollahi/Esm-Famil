@@ -201,14 +201,15 @@ class V42FeaturesAndPoliciesTest {
     }
 
     @Test
-    fun `release history starts on Azar 1 and ends on Azar 19 at version 68`() {
+    fun `release history starts on Azar 1 and ends on Azar 22 at version 70`() {
         val entries = ReleaseHistoryCatalog.entries
-        assertEquals(68, entries.size)
+        assertEquals(70, entries.size)
         assertEquals("۱۴۰۵/۰۹/۰۱", entries.first().localizedDate(AppLanguage.PERSIAN))
-        assertEquals("۱۴۰۵/۰۹/۱۹", entries.last().localizedDate(AppLanguage.PERSIAN))
+        assertEquals("۱۴۰۵/۰۹/۲۲", entries.last().localizedDate(AppLanguage.PERSIAN))
         assertTrue(entries.zipWithNext().all { (a, b) -> b.releaseGregorianDate >= a.releaseGregorianDate })
 
         val defaults = GameSettings()
+        assertTrue(defaults.playPassiveMode)
         assertEquals(BackgroundAtmosphere.LEAF_FALL, defaults.backgroundAtmosphere)
         assertEquals(com.example.model.AppCardStyle.QUIZ_BLUE, defaults.cardStyle)
         assertEquals(5, com.example.model.AppCardStyle.entries.size)
@@ -372,6 +373,67 @@ class V42FeaturesAndPoliciesTest {
             assertFalse(brokenReport.isValidArchive)
             assertFalse(brokenReport.isUniversalStandalone)
             assertFalse(brokenReport.hasAllFourCpuAbis)
+
+            // v69: Cafe Bazaar installer detection & zero-lock standalone share safety
+            val bazaarReport = AppShareExporter.inspectApkArchiveCompatibility(
+                apkFile = universalApk,
+                splitCount = 0,
+                installerPackageName = com.example.data.ApkCompatibilityReport.BAZAAR_PACKAGE_NAME,
+            )
+            assertTrue(bazaarReport.isBazaarInstall)
+            assertFalse(bazaarReport.isPlayStoreInstall)
+            assertFalse(bazaarReport.hasPlayIntegrityLock)
+            assertTrue(bazaarReport.isCleanUniversalShareSafe)
+            assertFalse(bazaarReport.requiresShareGuardForSecondPhone)
+            assertTrue(AppShareExporter.isBazaarInstallerPackage("com.farsitel.bazaar"))
+            assertTrue(AppShareExporter.isBazaarInstallerPackage("com.farsitel.bazaar.paid"))
+            assertFalse(AppShareExporter.isBazaarInstallerPackage("com.android.vending"))
+            assertEquals(
+                "https://cafebazaar.ir/app/com.aistudio.esmfamil.pzqmrk",
+                AppShareExporter.cafeBazaarAppUrl("com.aistudio.esmfamil.pzqmrk"),
+            )
+
+            // v69: Play Pairip integrity lock detection triggers second-phone Share Guard
+            val pairipSoApk = File(tempDir, "pairip_lib.apk")
+            ZipOutputStream(FileOutputStream(pairipSoApk)).use { zip ->
+                listOf(
+                    "AndroidManifest.xml",
+                    "classes.dex",
+                    "resources.arsc",
+                    "lib/arm64-v8a/libpairipcore.so",
+                ).forEach { entry ->
+                    zip.putNextEntry(ZipEntry(entry))
+                    zip.write(byteArrayOf(1, 2, 3, 4))
+                    zip.closeEntry()
+                }
+            }
+            val pairipLibReport = AppShareExporter.inspectApkArchiveCompatibility(
+                apkFile = pairipSoApk,
+                splitCount = 0,
+                installerPackageName = com.example.data.ApkCompatibilityReport.PLAY_STORE_PACKAGE_NAME,
+            )
+            assertTrue(pairipLibReport.hasPlayIntegrityLock)
+            assertFalse(pairipLibReport.isCleanUniversalShareSafe)
+            assertTrue(pairipLibReport.requiresShareGuardForSecondPhone)
+
+            val pairipManifestApk = File(tempDir, "pairip_manifest.apk")
+            ZipOutputStream(FileOutputStream(pairipManifestApk)).use { zip ->
+                zip.putNextEntry(ZipEntry("AndroidManifest.xml"))
+                zip.write("com.pairip.application.Application".toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+                listOf("classes.dex", "resources.arsc").forEach { entry ->
+                    zip.putNextEntry(ZipEntry(entry))
+                    zip.write(byteArrayOf(1, 2, 3))
+                    zip.closeEntry()
+                }
+            }
+            val pairipManifestReport = AppShareExporter.inspectApkArchiveCompatibility(
+                apkFile = pairipManifestApk,
+                splitCount = 0,
+                installerPackageName = com.example.data.ApkCompatibilityReport.PLAY_STORE_PACKAGE_NAME,
+            )
+            assertTrue(pairipManifestReport.hasPlayIntegrityLock)
+            assertTrue(pairipManifestReport.requiresShareGuardForSecondPhone)
         } finally {
             tempDir.deleteRecursively()
         }

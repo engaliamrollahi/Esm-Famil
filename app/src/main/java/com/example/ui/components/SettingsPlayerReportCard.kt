@@ -133,12 +133,27 @@ fun PlayerReportCard(
         "Grade ${report.grade.code} • W ${report.wins} | D ${report.draws} | L ${report.losses}",
     )
 
+    val reportInfoTitle = tr(language, "راهنمای کارنامه و تحلیل رفتار بازیکن", "Player Report Card Guide")
+    val reportInfoBody = tr(
+        language,
+        "این بخش عملکرد واقعی شما را از تمام مسابقات ذخیره و تحلیل می‌کند: رتبه کلی (S تا D)، سرعت پاسخ‌گویی، تسلط روی ۳۲ حرف، عملکرد در ۷ سبک بازی، پرتکرارترین کلمات و تحلیل هوشمند مربی AI.",
+        "Analyzes your real match history: overall Grade (S–D), average speed, mastery across all 32 Persian letters, win rates by variant & mode, top repeated words, and AI coaching.",
+    )
+    val reportInfoHighlights = listOf(
+        tr(language, "فیلتر برترین حروف، نیازمند تمرین و سریع‌ترین‌ها", "Filter letters by Top, Practice Needed, or Fastest"),
+        tr(language, "دریافت برنامه تمرینی اختصاصی از هوش مصنوعی", "Tap AI Coach for personalized improvement drills"),
+    )
+
     if (inlineMode) {
         val visibleTeal = cardSurfaceAccent(PersianTeal)
         Game3DSurfaceCard(
             cornerRadius = 20.dp,
             borderColor = visibleTeal.copy(alpha = 0.65f),
             contentPadding = 14.dp,
+            infoTitle = reportInfoTitle,
+            infoBody = reportInfoBody,
+            infoHighlights = reportInfoHighlights,
+            infoTestTag = "player_report_info_btn",
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("settings_stats_card"),
@@ -149,7 +164,9 @@ fun PlayerReportCard(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 24.dp),
                 ) {
                     Surface(
                         shape = MaterialTheme.shapes.small,
@@ -204,6 +221,10 @@ fun PlayerReportCard(
             onToggle = onToggle,
             toggleTestTag = "settings_stats_toggle",
             cardTestTag = "settings_stats_card",
+            infoTitle = reportInfoTitle,
+            infoBody = reportInfoBody,
+            infoHighlights = reportInfoHighlights,
+            infoTestTag = "player_report_info_btn",
         ) {
             PlayerReportCardBody(
                 report = report,

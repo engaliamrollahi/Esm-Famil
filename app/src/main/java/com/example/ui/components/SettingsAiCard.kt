@@ -255,6 +255,17 @@ fun AiCustomizationCard(
         onToggle = onToggle,
         toggleTestTag = "settings_ai_toggle",
         cardTestTag = "settings_ai_card",
+        infoTitle = tr(language, "راهنمای تنظیمات هوش مصنوعی و VPN", "AI Studio & VPN Guide"),
+        infoBody = tr(
+            language,
+            "در این بخش موتور هوش مصنوعی (Gemini یا OpenAI ChatGPT)، مدل، عمق تفکر، خلاقیت، ۷ لحن پاسخ و تنظیمات گوینده صوتی داخلی (بانو/آقا، سرعت و لهجه) را انتخاب می‌کنید و وضعیت اتصال VPN را بررسی می‌کنید.",
+            "Choose between Firebase Gemini and OpenAI ChatGPT, configure model presets, thinking budget, creativity, 7 speech tones, built-in Cloud TTS voice & speed, and check live VPN status.",
+        ),
+        infoHighlights = listOf(
+            tr(language, "گوینده صوتی داخلی بدون نیاز به TTS گوشی", "Built-in Cloud TTS works without system TTS packs"),
+            tr(language, "بررسی زنده وضعیت تحریم‌شکن (VPN)", "Includes live VPN connectivity verification"),
+        ),
+        infoTestTag = "settings_ai_info_btn",
         trailingControl = {
             Switch(
                 checked = settings.aiEnabled,

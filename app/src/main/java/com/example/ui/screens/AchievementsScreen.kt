@@ -81,6 +81,7 @@ import com.example.model.AchievementIconKind
 import com.example.model.AchievementProgress
 import com.example.model.PersianTextHelper
 import com.example.ui.components.Game3DSurfaceCard
+import com.example.ui.components.SectionInfoBadgeButton
 import com.example.ui.components.cardSurfaceAccent
 import com.example.ui.components.categoryIcon
 import com.example.ui.localization.currentAppLanguage
@@ -203,6 +204,14 @@ fun AchievementsScreen(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         )
                     }
+                    SectionInfoBadgeButton(
+                        infoTitle = tr("دستاوردها و همگام‌سازی ابری", "Achievements & Play Games Sync"),
+                        infoBody = tr(
+                            "۱۰۰ دستاورد پلکانی از سطح آسان تا افسانه‌ای که با بازی کردن و بردن دست‌ها به‌صورت خودکار باز می‌شوند و به شما سکه طلا و XP می‌دهند.",
+                            "100 tiered milestones from Easy to Legendary that unlock automatically as you play, awarding gold coins and XP.",
+                        ),
+                        testTagName = "achievements_header_info_btn",
+                    )
                 }
             }
 
@@ -214,68 +223,89 @@ fun AchievementsScreen(
                     border = BorderStroke(1.5.dp, com.example.ui.theme.RoyalGold.copy(alpha = 0.72f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Brush.linearGradient(listOf(com.example.ui.theme.RoyalNavy, PersianTealDark)))
-                            .padding(16.dp),
+                            .background(Brush.linearGradient(listOf(com.example.ui.theme.RoyalNavy, PersianTealDark))),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth(),
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = 26.dp),
                             ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = SaffronGold,
-                                    modifier = Modifier.size(44.dp),
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.weight(1f),
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.EmojiEvents,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(24.dp),
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = SaffronGold,
+                                        modifier = Modifier.size(44.dp),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.EmojiEvents,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(24.dp),
+                                            )
+                                        }
+                                    }
+                                    Column {
+                                        Text(
+                                            text = tr("پیشرفت کل اچیومنت‌ها", "Overall Completion"),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White,
+                                        )
+                                        Text(
+                                            text = tr(
+                                                "${formatNum(unlockedCount)} نشان باز شده از ${formatNum(totalCount)} نشان",
+                                                "$unlockedCount of $totalCount achievements unlocked",
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color.White.copy(alpha = 0.85f),
                                         )
                                     }
                                 }
-                                Column {
-                                    Text(
-                                        text = tr("پیشرفت کل اچیومنت‌ها", "Overall Completion"),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White,
-                                    )
-                                    Text(
-                                        text = tr(
-                                            "${formatNum(unlockedCount)} نشان باز شده از ${formatNum(totalCount)} نشان",
-                                            "$unlockedCount of $totalCount achievements unlocked",
-                                        ),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.85f),
-                                    )
-                                }
+                                Text(
+                                    text = "${formatNum(completionPercent)}٪",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SaffronGold,
+                                )
                             }
-                            Text(
-                                text = "${formatNum(completionPercent)}٪",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
+                            LinearProgressIndicator(
+                                progress = { (unlockedCount.toFloat() / totalCount.toFloat()).coerceIn(0f, 1f) },
                                 color = SaffronGold,
+                                trackColor = Color.White.copy(alpha = 0.22f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(999.dp)),
                             )
                         }
-                        LinearProgressIndicator(
-                            progress = { (unlockedCount.toFloat() / totalCount.toFloat()).coerceIn(0f, 1f) },
-                            color = SaffronGold,
-                            trackColor = Color.White.copy(alpha = 0.22f),
+                        SectionInfoBadgeButton(
+                            infoTitle = tr("نوار پیشرفت کل دستاوردها", "Overall Achievement Progress"),
+                            infoBody = tr(
+                                "درصد تکمیل کل ۱۰۰ دستاورد برنامه را نشان می‌دهد. از فیلترهای پایین می‌توانید دستاوردهای بازشده، قفل یا دسته‌بندی دلخواه را جدا ببینید.",
+                                "Shows overall completion across all 100 milestones. Use the filters below to inspect unlocked, locked, or category groups.",
+                            ),
+                            testTagName = "achievements_hero_info_btn",
+                            badgeSize = 23.dp,
+                            compactCornerHitBox = true,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(999.dp)),
+                                .align(Alignment.TopEnd)
+                                .padding(6.dp),
                         )
                     }
                 }
@@ -287,6 +317,12 @@ fun AchievementsScreen(
                     cornerRadius = 20.dp,
                     borderColor = if (playGamesState.isSignedIn) ScoreTenGreen.copy(alpha = 0.72f) else Color.Unspecified,
                     contentPadding = 14.dp,
+                    infoTitle = tr("گوگل پلی گیمز (Google Play Games)", "Google Play Games Services"),
+                    infoBody = tr(
+                        "با اتصال به Google Play Games نشان‌های افتخار شما در حساب گوگل ذخیره و همگام‌سازی می‌شوند (در حالت منفعل اتصال فقط با لمس دکمه توسط شما انجام می‌شود).",
+                        "Sign in to sync unlocked achievements with Google Play Games cloud storage (in Passive mode, connection runs only when you tap sign-in).",
+                    ),
+                    infoTestTag = "achievements_play_games_info_btn",
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("play_games_card"),
@@ -294,6 +330,7 @@ fun AchievementsScreen(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(end = 24.dp),
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),

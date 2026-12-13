@@ -164,6 +164,17 @@ fun ProfileAuthAndGoogleCard(
         cornerRadius = 22.dp,
         borderColor = visibleLapis.copy(alpha = 0.65f),
         contentPadding = 14.dp,
+        infoTitle = tr(lang, "راهنمای حساب کاربری، ۲FA و ورود گوگل", "Account, 2FA & Google Sign-In Guide"),
+        infoBody = tr(
+            lang,
+            "می‌توانید حساب محلی با رمز عبور و تایید دو مرحله‌ای ۶ رقمی (پیامک یا ایمیل) بسازید، یا با یک لمس به حساب گوگل خود متصل شوید تا در اتاق‌های آنلاین و عکس پروفایل از آن استفاده کنید.",
+            "Register or sign in locally with optional 6-digit OTP Two-Factor Authentication, or connect your Google account for Cloud Online rooms and profile photo syncing.",
+        ),
+        infoHighlights = listOf(
+            tr(lang, "بدون نیاز به رمز یا تایید پیچیده در بازی آفلاین", "Offline play works smoothly with zero login"),
+            tr(lang, "اطلاعات اختیاری سن و جنسیت تاثیری روی بازی ندارد", "Optional age & gender only personalize greetings"),
+        ),
+        infoTestTag = "profile_auth_info_btn",
         modifier = modifier
             .fillMaxWidth()
             .testTag("profile_auth_and_google_card"),
@@ -175,6 +186,9 @@ fun ProfileAuthAndGoogleCard(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 22.dp),
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),

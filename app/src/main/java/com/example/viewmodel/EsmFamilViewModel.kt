@@ -1115,6 +1115,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     // --- Play Games ---
 
     fun checkPlayGamesAuth(activity: Activity, force: Boolean = false) {
+        if (!force && settings.value.playPassiveMode) return
         playGamesManager.checkSignInStatus(activity, settings.value.language, force = force)
     }
 
@@ -2146,6 +2147,13 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
         soundManager.playTap()
         viewModelScope.launch {
             repository.updateSettings { it.copy(confirmBeforeStop = enabled) }
+        }
+    }
+
+    fun setPlayPassiveMode(enabled: Boolean) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(playPassiveMode = enabled) }
         }
     }
 
@@ -4915,6 +4923,7 @@ class EsmFamilViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun checkPlayInAppUpdate(silent: Boolean = false) {
+        if (silent && settings.value.playPassiveMode) return
         if (!silent) {
             soundManager.playTap()
         }

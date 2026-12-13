@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.GppBad
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VpnKey
@@ -85,6 +86,7 @@ import com.example.ui.components.GameplayRulesCard
 import com.example.ui.components.GeminiTextAssistCard
 import com.example.ui.components.LanguageAndBehaviorCard
 import com.example.ui.components.PerformanceBatteryAndMotionCard
+import com.example.ui.components.SectionInfoBadgeButton
 import com.example.ui.components.SettingsResetCard
 import com.example.ui.components.TypographyCustomizationCard
 import com.example.ui.components.cardFilterChipColors
@@ -147,6 +149,7 @@ fun SettingsScreen(
     onSetKeepScreenOn: (Boolean) -> Unit = {},
     onSetReduceAnimations: (Boolean) -> Unit = {},
     onSetConfirmBeforeStop: (Boolean) -> Unit = {},
+    onSetPlayPassiveMode: (Boolean) -> Unit = {},
     onSetAppSpeedPreset: (AppSpeedPreset) -> Unit = {},
     onSetAnimationLevel: (AnimationLevel) -> Unit = {},
     onSetGraphicsQuality: (GraphicsQuality) -> Unit = {},
@@ -274,22 +277,49 @@ fun SettingsScreen(
                     Text(
                         text = tr(
                             lang,
-                            "هوش مصنوعی، ظاهر و کادرها، فونت دلخواه، موزیک و افکت، سرعت و باتری، قوانین و اشتراک APK کامل",
-                            "AI studio, themes & 3D cards, fonts, music/SFX sliders, speed/battery, rules & Full APK share",
+                            "هوش مصنوعی، تم و کادرها، فونت دلخواه، صدا و افکت، سرعت/باتری، قوانین، حالت منفعل گوگل‌پلی، اشتراک بازار/پلی و راهنمای دایره‌ای (i)",
+                            "AI studio, 3D cards, fonts, music/SFX, speed/battery, rules, Play-passive isolation, safe share & (i) section guides",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                SectionInfoBadgeButton(
+                    infoTitle = tr(lang, "استودیو تنظیمات برنامه", "Settings & Customization Studio"),
+                    infoBody = tr(
+                        lang,
+                        "در این تب تمام تنظیمات هوش مصنوعی (Gemini/ChatGPT)، ظاهر و کادرها، فونت فارسی و انگلیسی، موزیک و افکت‌ها، عملکرد و باتری، قوانین دورها و اشتراک‌گذاری ایمن APK/XAPK/ZIP با حالت منفعل گوگل‌پلی قابل کنترل است. هر کارت یک دکمه آبی (i) در گوشه برای توضیح دقیق دارد.",
+                        "Configure AI providers, colors & 3D cards, custom fonts, audio sliders, speed/battery, match rules, and Play-passive safe sharing. Every card includes a corner (i) help button.",
+                    ),
+                    testTagName = "settings_header_info_btn",
+                )
             }
 
-            // Quick Personalization Overview Strip
-            SettingsOverviewStrip(
-                settings = settings,
-                vpnStatus = vpnStatus,
-                language = lang,
-                onJumpToFilter = ::selectFilter,
-            )
+            // Quick Personalization Overview Strip + Corner Info
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    SettingsOverviewStrip(
+                        settings = settings,
+                        vpnStatus = vpnStatus,
+                        language = lang,
+                        onJumpToFilter = ::selectFilter,
+                    )
+                }
+                SectionInfoBadgeButton(
+                    infoTitle = tr(lang, "نوار وضعیت سریع تنظیمات", "Quick Settings Status Strip"),
+                    infoBody = tr(
+                        lang,
+                        "این قرص‌های وضعیت خلاصه وضعیت فعلی AI، تم، فونت، ولوم موزیک و افکت، سرعت/باتری، قوانین و حالت منفعل گوگل‌پلی را نشان می‌دهند. با لمس هر قرص مستقیماً به همان بخش می‌روید.",
+                        "These live pills summarize AI, theme, font, music/SFX volumes, speed/battery, rules, and Play-Passive status. Tap any pill to jump straight to that section.",
+                    ),
+                    testTagName = "settings_overview_info_btn",
+                    badgeSize = 23.dp,
+                )
+            }
 
             // Horizontal Category Filter Pills
             Row(
@@ -477,6 +507,8 @@ fun SettingsScreen(
             if (selectedFilter == SettingsCategoryFilter.ALL || selectedFilter == SettingsCategoryFilter.DATA) {
                 AppShareSettingsCard(
                     language = lang,
+                    playPassiveMode = settings.playPassiveMode,
+                    onSetPlayPassiveMode = onSetPlayPassiveMode,
                     onShowMessage = onShowMessage,
                 )
 
@@ -584,6 +616,16 @@ private fun SettingsOverviewStrip(
             label = "${formatDuration(settings.timerSeconds, language)} • ${settings.botDifficulty.title(language)}",
             accent = com.example.ui.components.cardSurfaceAccent(EmeraldPlay),
             onClick = { onJumpToFilter(SettingsCategoryFilter.GAMEPLAY) },
+        )
+        OverviewPill(
+            icon = Icons.Rounded.Security,
+            label = if (settings.playPassiveMode) {
+                tr(language, "مستقل از گوگل‌پلی", "Play-Passive")
+            } else {
+                tr(language, "همگام‌سازی خودکار Play", "Auto Play Sync")
+            },
+            accent = com.example.ui.components.cardSurfaceAccent(if (settings.playPassiveMode) EmeraldPlay else LapisBlue),
+            onClick = { onJumpToFilter(SettingsCategoryFilter.DATA) },
         )
     }
 }

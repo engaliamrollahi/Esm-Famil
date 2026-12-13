@@ -151,6 +151,16 @@ fun LocalNetworkLobbyCard(
     Game3DSurfaceCard(
         cornerRadius = 22.dp,
         contentPadding = 16.dp,
+        infoTitle = tr("راهنمای بازی شبکه محلی (تا ۱۲ نفر)", "Local Network (LAN) Guide"),
+        infoBody = tr(
+            "بدون نیاز به اینترنت با دوستان خود بازی کنید! یک نفر «ساخت اتاق (میزبان)» را بزند و بقیه روی همان وای‌فای/هات‌اسپات یا از طریق بلوتوث به اتاق بپیوندند.",
+            "Play offline with up to 12 friends! One device hosts a room while others join over the same Wi-Fi/hotspot, direct IP, or Bluetooth.",
+        ),
+        infoHighlights = listOf(
+            tr("پشتیبانی از اتصال مستقیم با آدرس IP وای‌فای", "Supports automatic NSD & direct Wi-Fi IP entry"),
+            tr("امکان انتخاب داور مسابقه بین بازیکنان حاضر", "Host can appoint any player or Auto Referee"),
+        ),
+        infoTestTag = "local_lobby_info_btn",
         modifier = modifier
             .fillMaxWidth()
             .testTag("local_network_lobby_card"),
@@ -161,6 +171,9 @@ fun LocalNetworkLobbyCard(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 22.dp),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Hub,

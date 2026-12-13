@@ -94,6 +94,17 @@ fun PerformanceBatteryAndMotionCard(
         onToggle = onToggle,
         toggleTestTag = "settings_performance_toggle",
         cardTestTag = "settings_performance_card",
+        infoTitle = tr(language, "راهنمای سرعت، انیمیشن، سه‌بعدی و باتری", "Speed, Motion, 3D & Battery Guide"),
+        infoBody = tr(
+            language,
+            "سرعت اجرای انیمیشن‌ها (عادی، سریع، توربو)، سطح افکت‌های حرکتی، برجستگی سه‌بعدی کارت‌ها، کیفیت گرافیک، پس‌زمینه آب‌وهوایی (برگ، آفتاب، باران، برف، مهتاب) و حالت ذخیره هوشمند باتری را تنظیم کنید.",
+            "Configure animation responsiveness (Normal, Fast, Turbo), motion level, 3D beveled cards, graphics quality, live weather atmosphere (leaves, sun, rain, snow, moonlight), and Battery Saver.",
+        ),
+        infoHighlights = listOf(
+            tr(language, "۵ فضای منظره زنده در پس‌زمینه برنامه", "5 animated scenic weather atmospheres"),
+            tr(language, "کاهش مصرف باتری در گوشی‌های ضعیف‌تر", "Battery Saver reduces motion & GPU draw"),
+        ),
+        infoTestTag = "settings_performance_info_btn",
     ) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 

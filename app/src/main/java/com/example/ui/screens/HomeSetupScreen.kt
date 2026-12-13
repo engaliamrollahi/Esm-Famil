@@ -101,6 +101,7 @@ import com.example.ui.components.LocalNetworkLobbyCard
 import com.example.ui.components.OnlineLobbyCard
 import com.example.ui.components.RoyalHudTopBar
 import com.example.ui.components.SectionCrownHeader
+import com.example.ui.components.SectionInfoBadgeButton
 import com.example.ui.components.bouncyPressScale
 import com.example.ui.components.cardSurfaceAccent
 import com.example.ui.components.resolveCardAppearance
@@ -205,23 +206,39 @@ fun HomeSetupScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Top HUD Strip: Single-row 4-item bar (Coins+, Hearts+, Coffee 10-bar, Fillable Level XP)
-            RoyalHudTopBar(
-                level = stats.levelInfo.level,
-                currentLevelXp = stats.effectiveLevelXp,
-                nextLevelXp = stats.levelInfo.nextLevelXp,
-                levelProgress = stats.levelInfo.progressFractionXp(stats.effectiveLevelXp),
-                hearts = stats.hearts,
-                onOpenProfile = onOpenProfile,
-                onOpenAchievements = onOpenAchievements,
-                coins = stats.coins,
-                onOpenCoinShop = onOpenCoinShop,
-                onOpenHeartShop = onOpenHeartShop,
-                energyRemaining = energyState.clampedEnergy,
-                energyMax = energyState.maxEnergy,
-                energyState = energyState,
-                onEnergyClick = onOpenTiredDialog,
-            )
+            // Top HUD Strip: Single-row 4-item bar + Corner Info Badge
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                RoyalHudTopBar(
+                    level = stats.levelInfo.level,
+                    currentLevelXp = stats.effectiveLevelXp,
+                    nextLevelXp = stats.levelInfo.nextLevelXp,
+                    levelProgress = stats.levelInfo.progressFractionXp(stats.effectiveLevelXp),
+                    hearts = stats.hearts,
+                    onOpenProfile = onOpenProfile,
+                    onOpenAchievements = onOpenAchievements,
+                    coins = stats.coins,
+                    onOpenCoinShop = onOpenCoinShop,
+                    onOpenHeartShop = onOpenHeartShop,
+                    energyRemaining = energyState.clampedEnergy,
+                    energyMax = energyState.maxEnergy,
+                    energyState = energyState,
+                    onEnergyClick = onOpenTiredDialog,
+                    modifier = Modifier.weight(1f),
+                )
+                SectionInfoBadgeButton(
+                    infoTitle = tr("نوار سکه، قلب، انرژی قهوه و سطح", "Coins, Hearts, Coffee Energy & Level HUD"),
+                    infoBody = tr(
+                        "سکه با برد، امتیاز و اچیومنت جمع می‌شود؛ قلب با کد جایزه؛ هر دست بازی ۱ فنجان انرژی قهوه مصرف می‌کند که با زمان برمی‌گردد یا با دکمه + پر می‌شود؛ و نوار سطح میزان XP تا لول بعدی را نشان می‌دهد.",
+                        "Earn coins from matches & achievements, unlock Hearts with Gift Codes, spend 1 Coffee Energy per match (auto-recharges or refill via +), and track XP toward your next player level.",
+                    ),
+                    testTagName = "home_hud_info_btn",
+                    badgeSize = 24.dp,
+                )
+            }
 
             DailyChallengeHomeCard(
                 dailyState = dailyChallengeState,
@@ -234,6 +251,12 @@ fun HomeSetupScreen(
                 SectionCrownHeader(
                     title = PersianHumorAndPersonaEngine.homeArenaHeader(persona, lang),
                     icon = Icons.Rounded.AutoAwesome,
+                    infoTitle = tr("انتخاب میدان رقابت", "Choose Competition Mode"),
+                    infoBody = tr(
+                        "بین رقابت با ربات هوشمند ۴ سطحه، بازی گروهی شبکه محلی بدون اینترنت (وای‌فای و بلوتوث تا ۱۲ نفر) و اتاق آنلاین ابری با دوستان یکی را انتخاب کنید.",
+                        "Pick Solo vs 4-tier AI, offline Wi-Fi/Bluetooth Local Network for up to 12 players, or Cloud Online rooms with friends.",
+                    ),
+                    infoTestTag = "home_modes_info_btn",
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -444,11 +467,18 @@ fun HomeSetupScreen(
                         Game3DSurfaceCard(
                             borderColor = RoyalGold.copy(alpha = 0.55f),
                             lipColor = RoyalGoldLip.copy(alpha = 0.25f),
+                            infoTitle = tr("انتخاب داور مسابقه", "Match Referee Selection"),
+                            infoBody = tr(
+                                "با «داور هوشمند خودکار» کلمات به‌صورت بی‌طرف بررسی می‌شوند و با «خودم داور باشم» در صفحه نتایج می‌توانید شخصاً کلمات را تایید یا رد کنید.",
+                                "Auto Referee scores answers impartially using built-in & AI checks, whereas Self Referee lets you manually accept or reject words on the results screen.",
+                            ),
+                            infoTestTag = "home_referee_info_btn",
                             modifier = Modifier.testTag("solo_referee_card"),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(end = 24.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Gavel,
@@ -527,6 +557,12 @@ fun HomeSetupScreen(
                         title = trTone(lang, "انتخاب سبک و حالت بازی", "چجوری حال می‌کنی بازی کنیم؟ 🎭", "Choose Game Variant"),
                         icon = Icons.Rounded.Bolt,
                         accentColor = PersianTeal,
+                        infoTitle = tr("۷ سبک و حالت بازی اسم فامیل", "7 Esm Famil Game Variants"),
+                        infoBody = tr(
+                            "شامل کلاسیک تک‌حرفی، هیبرید (۲ حرف همزمان)، چلنجر (حضور اجباری هر ۲ حرف در کلمه)، توربو ۶۰ ثانیه‌ای، وارانه (معکوس)، فینگلیش و انگلیسی (حروف معادل انگلیسی).",
+                            "Choose Classic single-letter, Hybrid (2 active letters), Challenger (word must contain BOTH letters), Turbo 60s, Reverse, Finglish, or English.",
+                        ),
+                        infoTestTag = "home_variants_info_btn",
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         GameVariant.entries.chunked(2).forEach { rowVariants ->
@@ -694,74 +730,89 @@ fun HomeSetupScreen(
                 (selectedGameMode == GameMode.LOCAL_NETWORK && localLobbyState.role != LocalRole.GUEST) ||
                 (selectedGameMode == GameMode.ONLINE && onlineLobbyState.role == LocalRole.HOST && onlineLobbyState.roomCode.isNotBlank())
             if (showSummaryStrip) {
-                Surface(
-                    onClick = onOpenSettings,
-                    interactionSource = rulesChipInteraction,
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                    border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bouncyPressScale(rulesChipInteraction, pressedScale = 0.97f)
-                        .testTag("home_rules_summary_strip"),
-                ) {
-                    Row(
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Surface(
+                        onClick = onOpenSettings,
+                        interactionSource = rulesChipInteraction,
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                            .bouncyPressScale(rulesChipInteraction, pressedScale = 0.97f)
+                            .testTag("home_rules_summary_strip"),
                     ) {
-                        val isTurbo = settings.gameVariant == GameVariant.TURBO
-                        val letterLabel = when {
-                            isTurbo -> tr("حرف تصادفی", "Random letter")
-                            settings.gameVariant.usesDualLetters() && settings.letterPickMode == LetterPickMode.MANUAL_CHOICE ->
-                                tr("حرف «${settings.manualLetter}» و «${settings.manualSecondaryLetter}»", "Letters «${settings.manualLetter}» & «${settings.manualSecondaryLetter}»")
-                            settings.gameVariant == GameVariant.CHALLENGER -> tr("۲ حرف اجباری در کلمه", "2 required letters")
-                            settings.gameVariant == GameVariant.HYBRID -> tr("۲ حرف همزمان", "2 simultaneous letters")
-                            settings.letterPickMode == LetterPickMode.MANUAL_CHOICE -> tr("حرف «${settings.manualLetter}»", "Letter «${settings.manualLetter}»")
-                            else -> tr("${formatNum(settings.selectedLetters.size)} حرف مجاز", "${formatNum(settings.selectedLetters.size)} letters")
-                        }
-                        val roundsLabel = if (!isTurbo && settings.letterPickMode == LetterPickMode.MANUAL_CHOICE) {
-                            tr("۱ دور", "1 Round")
-                        } else {
-                            tr("${formatNum(settings.roundsCount)} دور", "${formatNum(settings.roundsCount)} Rounds")
-                        }
-                        val durationText = if (isTurbo) {
-                            tr("۱ دقیقه (توربو)", "60s (Turbo)")
-                        } else {
-                            formatDuration(settings.timerSeconds, lang)
-                        }
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(
-                                text = "${settings.gameVariant.title(lang)} • $roundsLabel • $durationText • ${settings.botDifficulty.title(lang)} • $letterLabel",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
                         Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 34.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Tune,
-                                contentDescription = tr("تغییر در تنظیمات", "Configure in Settings"),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = tr("تنظیمات", "Rules"),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            val isTurbo = settings.gameVariant == GameVariant.TURBO
+                            val letterLabel = when {
+                                isTurbo -> tr("حرف تصادفی", "Random letter")
+                                settings.gameVariant.usesDualLetters() && settings.letterPickMode == LetterPickMode.MANUAL_CHOICE ->
+                                    tr("حرف «${settings.manualLetter}» و «${settings.manualSecondaryLetter}»", "Letters «${settings.manualLetter}» & «${settings.manualSecondaryLetter}»")
+                                settings.gameVariant == GameVariant.CHALLENGER -> tr("۲ حرف اجباری در کلمه", "2 required letters")
+                                settings.gameVariant == GameVariant.HYBRID -> tr("۲ حرف همزمان", "2 simultaneous letters")
+                                settings.letterPickMode == LetterPickMode.MANUAL_CHOICE -> tr("حرف «${settings.manualLetter}»", "Letter «${settings.manualLetter}»")
+                                else -> tr("${formatNum(settings.selectedLetters.size)} حرف مجاز", "${formatNum(settings.selectedLetters.size)} letters")
+                            }
+                            val roundsLabel = if (!isTurbo && settings.letterPickMode == LetterPickMode.MANUAL_CHOICE) {
+                                tr("۱ دور", "1 Round")
+                            } else {
+                                tr("${formatNum(settings.roundsCount)} دور", "${formatNum(settings.roundsCount)} Rounds")
+                            }
+                            val durationText = if (isTurbo) {
+                                tr("۱ دقیقه (توربو)", "60s (Turbo)")
+                            } else {
+                                formatDuration(settings.timerSeconds, lang)
+                            }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    text = "${settings.gameVariant.title(lang)} • $roundsLabel • $durationText • ${settings.botDifficulty.title(lang)} • $letterLabel",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Tune,
+                                    contentDescription = tr("تغییر در تنظیمات", "Configure in Settings"),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = tr("تنظیمات", "Rules"),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                     }
+                    SectionInfoBadgeButton(
+                        infoTitle = tr("خلاصه قوانین مسابقه فعلی", "Active Match Rules Summary"),
+                        infoBody = tr(
+                            "این نوار خلاصه سبک بازی، تعداد دورها، زمان هر دور، سطح هوش مصنوعی و حروف فعال را نشان می‌دهد. با لمس آن مستقیماً به تب تنظیمات هدایت می‌شوید تا قوانین را ویرایش کنید.",
+                            "Shows your current variant, rounds, round timer, AI tier, and active letters. Tap anywhere on this strip to jump to Settings.",
+                        ),
+                        testTagName = "home_rules_summary_info_btn",
+                        badgeSize = 22.dp,
+                        compactCornerHitBox = true,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(2.dp),
+                    )
                 }
             }
 

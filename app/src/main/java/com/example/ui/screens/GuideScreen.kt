@@ -87,6 +87,7 @@ import com.example.model.Category
 import com.example.model.GameVariant
 import com.example.ui.components.Game3DSurfaceCard
 import com.example.ui.components.GeminiTextAssistCard
+import com.example.ui.components.SectionInfoBadgeButton
 import com.example.ui.components.cardFilterChipColors
 import com.example.ui.components.cardOutlinedTextFieldColors
 import com.example.ui.components.cardSurfaceAccent
@@ -167,18 +168,26 @@ fun GuideScreen(
                         )
                     }
                 }
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = tr("راهنمای جامع اسم فامیل", "Complete Esm Famil Guide"),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = tr("بخش‌بندی‌شده: آموزش، امتیازدهی، ۷ مود بازی، تنظیمات صدا و مبدل کلمات", "Sectioned: Rules, Scoring, 7 Modes, Audio Controls & Word Converters"),
+                        text = tr("بخش‌بندی‌شده: آموزش، امتیازدهی، ۷ مود بازی، مبدل‌ها و دکمه‌های راهنمای (i)", "Sectioned: Rules, Scoring, 7 Modes, Converters & Corner (i) Info Guides"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                SectionInfoBadgeButton(
+                    infoTitle = tr("راهنمای استفاده از تب آموزش", "How to Use This Guide"),
+                    infoBody = tr(
+                        "این تب به ۴ بخش آموزش شروع، امتیازدهی و داوری، ۷ حالت بازی و مبدل کلمات تقسیم شده است. همچنین در تمام برنامه با لمس آیکون آبی (i) در گوشه هر کادر توضیح سریع آن بخش را می‌بینید.",
+                        "Explore How to Play, Scoring & Referee, all 7 Game Variants, and interactive Word Converters—plus tap any blue corner (i) button across the app for quick help.",
+                    ),
+                    testTagName = "guide_header_info_btn",
+                )
             }
 
             ScrollableTabRow(
@@ -316,10 +325,19 @@ private fun HowToPlaySection(lang: com.example.model.AppLanguage) {
     )
     GuideStepCard(
         stepNumber = 6,
-        title = tr("اشتراک‌گذاری APK کامل، لینک گوگل‌پلی و رفع خطای گوشی دوم", "Share Full APK, Play Link & Fix Second-Phone Play Block"),
+        title = tr("اشتراک‌گذاری بدون خطای گوگل‌پلی و بازار + حالت کاملاً منفعل", "Zero-Restriction Play & Bazaar Sharing + Play-Passive Mode"),
         description = tr(
-            "در تنظیمات ← اشتراک‌گذاری، نسخه کامل همه پردازنده‌ها (ARM32/ARM64/x86/x64 و اندروید ۷ تا ۱۶) را مستقیماً یا به‌صورت «ZIP امن» بفرستید و یا فایل APK / XAPK / AAB را ذخیره کنید. نکته مهم: اگر نسخه خود را از گوگل‌پلی نصب کرده‌اید و گوشی دوم خطای «دریافت این برنامه از Play» را نمایش داد، به‌خاطر محافظت یکپارچگی گوگل‌پلی روی نسخه فروشگاه است؛ از دکمه «ارسال لینک گوگل‌پلی» یا «APK آزاد گیت‌هاب» در همان بخش استفاده کنید (و توسعه‌دهنده در کنسول گوگل‌پلی می‌تواند Automatic integrity protection را خاموش کند).",
-            "In Settings → Share App, send the full All-CPU APK (Android 7–16) or Safe ZIP, or save APK / XAPK / AAB. Important: if your copy came from Google Play and a friend's phone shows 'Get this app from Play', Play's Automatic Integrity Protection is locking sideloaded copies—use 'Share Play Link' or 'Clean GitHub APK' right in the Share card (or turn off Automatic integrity protection in Play Console).",
+            "در تنظیمات ← اشتراک‌گذاری، نسخه کامل همه پردازنده‌ها (اندروید ۷ تا ۱۶) به‌صورت پیش‌فرض در «حالت کاملاً منفعل از گوگل‌پلی» اجرا می‌شود تا هیچ محدودیت یا اتصال اجباری به سرویس گوگل نداشته باشد. هنگام ارسال مستقیم یا ذخیره APK / XAPK روی نسخه‌های کافه‌بازار و گیت‌هاب فایل کامل مستقیماً آماده می‌شود؛ اما اگر روی فایل نصبی گوگل‌پلی قفل Pairip شناسایی شود، پنجره محافظ گوشی دوم فعال شده و با ۱ لمس لینک مستقیم APK آزاد گیت‌هاب، لینک کافه‌بازار یا لینک گوگل‌پلی را می‌فرستد تا گوشی مقابل هرگز خطای «دریافت این برنامه از Play» را نبیند.",
+            "In Settings → Share App, Google Play Passive Mode is enabled by default so no automatic Play background checks or restrictions run on Bazaar, sideloaded, or Play-free phones. Clean GitHub and Cafe Bazaar universal APKs export directly, while Play-locked (Pairip) or split binaries automatically trigger the Second-Phone Protection Guard with 1-tap Clean GitHub APK, Cafe Bazaar, or Google Play link sharing so the receiver never hits 'Get this app from Play'.",
+        ),
+        icon = Icons.Rounded.AutoAwesome,
+    )
+    GuideStepCard(
+        stepNumber = 7,
+        title = tr("راهنمای سریع با دکمه دایره‌ای آبی (i) در همه بخش‌ها", "Instant Help via Blue (i) Badges Everywhere"),
+        description = tr(
+            "در گوشه بالا یا کنار عنوان تمام بخش‌ها و کارت‌های بازی، تنظیمات، پروفایل، دستاوردها، کتابخانه کلمات و پشت‌صحنه یک آیکون دایره‌ای آبی (i) قرار دارد. با لمس آن در هر صفحه، توضیح دقیق و نکات همان بخش در یک کادر شفاف نمایش داده می‌شود.",
+            "Every section and card across Home, Settings, Profile, Word Library, Guide, Achievements, Gameplay, Results, and About features a sky-blue circular (i) button in its corner—tap it anytime for an instant explanation.",
         ),
         icon = Icons.Rounded.AutoAwesome,
     )
@@ -330,6 +348,7 @@ private fun ScoringAndRefereeSection() {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Icon(
             imageVector = Icons.Rounded.Calculate,
@@ -341,6 +360,16 @@ private fun ScoringAndRefereeSection() {
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f),
+        )
+        SectionInfoBadgeButton(
+            infoTitle = tr("قانون امتیازدهی ۱۰ / ۵ / ۰", "10 / 5 / 0 Scoring Rules"),
+            infoBody = tr(
+                "کلمه صحیح و یکتا ۱۰ امتیاز، کلمه صحیح مشترک بین ۲ نفر یا بیشتر ۵ امتیاز و پاسخ خالی یا نامعتبر ۰ امتیاز دارد.",
+                "Unique valid words score 10 points, shared valid words written by 2+ players score 5 points each, and blank/invalid answers score 0.",
+            ),
+            testTagName = "guide_scoring_info_btn",
+            badgeSize = 23.dp,
         )
     }
 
@@ -396,6 +425,12 @@ private fun ScoringAndRefereeSection() {
         cornerRadius = 18.dp,
         borderColor = RoyalGold.copy(alpha = 0.65f),
         contentPadding = 14.dp,
+        infoTitle = tr("قوانین داوری زنده و انتخاب داور", "Live Referee & Pre-Match Selection"),
+        infoBody = tr(
+            "داور منتخب می‌تواند پیش از آغاز دست انتخاب شود و در صفحه نتایج با یک لمس رای نهایی کلمات مشکوک را برای تمام بازیکنان گروهی صادر کند.",
+            "Pick the match referee before starting; only the chosen referee can override doubtful answers with live sync to all players.",
+        ),
+        infoTestTag = "guide_referee_info_btn",
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -404,6 +439,7 @@ private fun ScoringAndRefereeSection() {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(end = 24.dp),
             ) {
                 Icon(Icons.Rounded.Gavel, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text(
@@ -446,12 +482,28 @@ private fun ScoringAndRefereeSection() {
 
 @Composable
 private fun GameVariantsSection(lang: com.example.model.AppLanguage) {
-    Text(
-        text = tr("توضیح کامل تمام ۷ حالت بازی با مثال", "All 7 Game Variants with Examples"),
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.ExtraBold,
-        color = MaterialTheme.colorScheme.primary,
-    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = tr("توضیح کامل تمام ۷ حالت بازی با مثال", "All 7 Game Variants with Examples"),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f),
+        )
+        SectionInfoBadgeButton(
+            infoTitle = tr("مقایسه ۷ سبک بازی", "Comparing All 7 Game Variants"),
+            infoBody = tr(
+                "هر ۷ سبک در صفحه اصلی برای بازی با هوش مصنوعی و گروهی قابل انتخاب هستند. در توربو زمان خودکار ۶۰ ثانیه است و در چلنجر هر دو حرف انتخاب‌شده باید داخل کلمه باشند.",
+                "Pick any of the 7 variants on Home for Solo or Multiplayer: Turbo locks 60 seconds and Challenger requires both drawn letters anywhere inside every answer.",
+            ),
+            testTagName = "guide_variants_info_btn",
+            badgeSize = 23.dp,
+        )
+    }
 
     val variantDetails = listOf(
         Triple(
@@ -595,6 +647,12 @@ private fun ConvertersSection(
         cornerRadius = 20.dp,
         borderColor = reverseVisibleAccent.copy(alpha = 0.7f),
         contentPadding = 14.dp,
+        infoTitle = tr("مبدل کلمات فارسی و وارانه", "Reverse Word Converter"),
+        infoBody = tr(
+            "برای تمرین حالت وارانه، کلمه فارسی را به شکل معکوس یا کلمه برعکس‌شده را به اصل فارسی تبدیل کنید و با ۱ لمس کپی نمایید.",
+            "Convert Persian words backwards (or decode reversed answers back to normal Persian) and copy with one tap for Reverse mode practice.",
+        ),
+        infoTestTag = "guide_reverse_info_btn",
         modifier = Modifier
             .fillMaxWidth()
             .testTag("guide_reverse_converter_card"),
@@ -605,6 +663,7 @@ private fun ConvertersSection(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(end = 24.dp),
             ) {
                 Icon(Icons.Rounded.SwapHoriz, contentDescription = null, tint = reverseVisibleAccent)
                 Text(
@@ -732,6 +791,12 @@ private fun ConvertersSection(
         cornerRadius = 20.dp,
         borderColor = finglishVisibleAccent.copy(alpha = 0.65f),
         contentPadding = 14.dp,
+        infoTitle = tr("مبدل آوایی فارسی و فینگلیش", "Persian ↔ Finglish Converter"),
+        infoBody = tr(
+            "کلمات فینگلیش را دقیقاً به املای فارسی یا کلمات فارسی را به فینگلیش تبدیل کنید تا در حالت فینگلیش سریع‌تر امتیاز بگیرید.",
+            "Convert Latin-script Finglish to Persian script or vice versa to practice and check spellings for Finglish rounds.",
+        ),
+        infoTestTag = "guide_finglish_info_btn",
         modifier = Modifier
             .fillMaxWidth()
             .testTag("guide_finglish_converter_card"),
@@ -742,6 +807,7 @@ private fun ConvertersSection(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(end = 24.dp),
             ) {
                 Icon(Icons.Rounded.Translate, contentDescription = null, tint = finglishVisibleAccent)
                 Text(
@@ -879,6 +945,12 @@ private fun ConvertersSection(
         cornerRadius = 20.dp,
         borderColor = RoyalGold.copy(alpha = 0.65f),
         contentPadding = 14.dp,
+        infoTitle = tr("فرهنگ واژگان دوزبانه + هوش مصنوعی", "Bilingual Dictionary + AI Fallback"),
+        infoBody = tr(
+            "ابتدا فرهنگ لغت آفلاین برنامه جستجو می‌شود و اگر کلمه موجود نبود، می‌توانید ترجمه دقیق و معادل مناسب را از Gemini یا ChatGPT بگیرید.",
+            "Searches the built-in offline Persian⇄English dictionary first, with instant Gemini/ChatGPT AI translation for any word not cached locally.",
+        ),
+        infoTestTag = "guide_bilingual_info_btn",
         modifier = Modifier
             .fillMaxWidth()
             .testTag("guide_bilingual_converter_card"),
@@ -889,6 +961,7 @@ private fun ConvertersSection(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(end = 24.dp),
             ) {
                 Icon(Icons.Rounded.Language, contentDescription = null, tint = RoyalGold)
                 Column(modifier = Modifier.weight(1f)) {

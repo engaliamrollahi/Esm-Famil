@@ -81,10 +81,22 @@ fun DailyChallengeHomeCard(
         containerColor = RoyalNavy,
         borderColor = RoyalGold.copy(alpha = 0.85f),
         lipColor = RoyalGoldLip.copy(alpha = 0.6f),
+        infoTitle = tr("راهنمای چالش روزانه", "Daily Challenge Guide"),
+        infoBody = tr(
+            "هر روز یک حرف یکتا و ۵ دسته‌بندی ویژه برای همه بازیکنان انتخاب می‌شود. یک دور سریع بازی کنید و نتیجه خود را در رده‌بندی جهانی امروز ثبت نمایید.",
+            "Every day locks one shared target letter and 5 categories for all players. Complete the daily round to compete on the Global Leaderboard.",
+        ),
+        infoHighlights = listOf(
+            tr("شامل رده‌بندی کشوری/جهانی بر اساس امتیاز و زمان", "Global ranking by score and completion time"),
+            tr("ذخیره آفلاین و همگام‌سازی خودکار هنگام اتصال", "Saves locally & syncs online automatically"),
+        ),
+        infoTestTag = "daily_challenge_info_btn",
         modifier = modifier.testTag("daily_challenge_card"),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(end = 24.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {

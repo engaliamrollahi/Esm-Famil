@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CardGiftcard
@@ -39,7 +40,6 @@ import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Gavel
-import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LocalCafe
@@ -51,7 +51,6 @@ import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -96,14 +95,6 @@ import com.example.ui.theme.RoyalGoldTop
 import com.example.ui.theme.ScoreTenGreen
 import com.example.ui.theme.ScoreZeroRed
 
-private val QuizHeaderBlue = Color(0xFF0E4B78)
-private val QuizSkyTop = Color(0xFFDDF0FC)
-private val QuizSkyBottom = Color(0xFFB5DCF8)
-private val QuizCardBlueTop = Color(0xFF2896E3)
-private val QuizCardBlueBottom = Color(0xFF0E6BC0)
-private val QuizCardBlueLip = Color(0xFF074784)
-private val QuizTrayBlue = Color(0xFFA7D3F5)
-private val QuizDarkInk = Color(0xFF0E395E)
 private val QuizBannerGoldTop = Color(0xFFFFD54F)
 private val QuizBannerGoldBottom = Color(0xFFF59E0B)
 private val QuizBannerBrownLip = Color(0xFF78350F)
@@ -151,6 +142,16 @@ fun AboutQuizQuickActionsGrid(
             icon = Icons.Rounded.Gavel,
             badgeBg = Color(0xFFF59E0B),
             testTagName = "about_rules_button",
+            infoTitle = tr(language, "راهنمای قوانین و مقررات", "Rules & Regulations Guide"),
+            infoBody = tr(
+                language,
+                "در این بخش قوانین رسمی بازی، حقوق نسخه اصلی، ضوابط داوری کلمات و نحوه استفاده منصفانه از انرژی و امتیازات به صورت دسته‌بندی‌شده توضیح داده شده است.",
+                "View official fair-play policies, copyright & authentic build rules, word judging guidelines, and how energy & scoring limits work.",
+            ),
+            infoHighlights = listOf(
+                tr(language, "شامل ۴ بخش محصول، داوری، انرژی و تقلب", "Covers Product, Judging, Energy & Anti-Cheat"),
+                tr(language, "مشاهده با لمس همین کادر", "Tap anywhere on the card to open"),
+            ),
             onClick = onOpenRules,
         )
         QuizActionMenuTile(
@@ -163,6 +164,16 @@ fun AboutQuizQuickActionsGrid(
             icon = Icons.Rounded.CardGiftcard,
             badgeBg = Color(0xFF22C55E),
             testTagName = "about_gift_code_button",
+            infoTitle = tr(language, "راهنمای کد جایزه", "Gift Code Guide"),
+            infoBody = tr(
+                language,
+                "با لمس این بخش می‌توانید کدهای هدیه ویژه (مانند کد شروع new) را وارد کنید تا انرژی قهوه ☕، قلب ❤️ و امتیاز لول‌آپ ⭐ رایگان دریافت نمایید.",
+                "Open this card to redeem official promo codes (such as starter code 'new') for instant Coffee Energy ☕, Hearts ❤️, and Level-Up XP ⭐.",
+            ),
+            infoHighlights = listOf(
+                tr(language, "هر کد جایزه یک‌بار روی پروفایل فعال می‌شود", "Each promo code is single-use per profile"),
+                tr(language, "با لول‌آپ نوار قهوه تا ۱۰ پر می‌شود", "Leveling up automatically refills Coffee to 10"),
+            ),
             onClick = onOpenGiftCode,
         )
         QuizActionMenuTile(
@@ -172,9 +183,19 @@ fun AboutQuizQuickActionsGrid(
                 "پاسخ سریع درباره انرژی قهوه، لول‌آپ، هوش مصنوعی و آنلاین",
                 "Quick answers on Coffee Energy, Level-Up, AI & Online modes",
             ),
-            icon = Icons.Rounded.HelpOutline,
+            icon = Icons.AutoMirrored.Rounded.HelpOutline,
             badgeBg = Color(0xFFEC4899),
             testTagName = "about_faq_button",
+            infoTitle = tr(language, "راهنمای سوالات متداول", "FAQ Guide"),
+            infoBody = tr(
+                language,
+                "پاسخ سریع و دسته‌بندی‌شده به پرسش‌های پرتکرار کاربران درباره بازیابی انرژی قهوه، لول‌آپ، تنظیمات صدای هوش مصنوعی، VPN و حساب کاربری.",
+                "Browse categorized answers for common questions about Coffee recovery, Level-Up XP, Cloud AI TTS speed & gender, VPN, and 2FA login.",
+            ),
+            infoHighlights = listOf(
+                tr(language, "۴ دسته‌بندی موضوعی با پرسش و پاسخ بازشونده", "4 expandable Q&A categories"),
+                tr(language, "پوشش تمام بخش‌های آنلاین و آفلاین", "Covers offline, online & Cloud AI basics"),
+            ),
             onClick = onOpenFaq,
         )
     }
@@ -187,55 +208,55 @@ private fun QuizActionMenuTile(
     icon: ImageVector,
     badgeBg: Color,
     testTagName: String,
+    infoTitle: String,
+    infoBody: String,
+    infoHighlights: List<String>,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val lip = 4.dp
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = lip)
-            .bouncyPressScale(interaction, pressedScale = 0.97f),
+    val visibleAccent = cardSurfaceAccent(badgeBg)
+    Game3DSurfaceCard(
+        cornerRadius = 20.dp,
+        lipHeight = 3.5.dp,
+        contentPadding = 8.dp,
+        borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.42f),
+        lipColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+        infoTitle = infoTitle,
+        infoBody = infoBody,
+        infoHighlights = infoHighlights,
+        infoTestTag = "${testTagName}_info_btn",
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .offset(y = lip)
-                .clip(RoundedCornerShape(18.dp))
-                .background(QuizCardBlueLip),
-        )
         Surface(
             onClick = onClick,
             interactionSource = interaction,
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(14.dp),
             color = Color.Transparent,
-            border = BorderStroke(1.5.dp, Color(0xFF6CC0FA)),
             modifier = Modifier
                 .fillMaxWidth()
                 .minimumInteractiveComponentSize()
+                .bouncyPressScale(interaction, pressedScale = 0.98f)
                 .testTag(testTagName),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(QuizCardBlueTop, QuizCardBlueBottom)))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 24.dp),
             ) {
                 Surface(
-                    shape = CircleShape,
-                    color = badgeBg,
-                    border = BorderStroke(2.dp, Color.White.copy(alpha = 0.85f)),
-                    shadowElevation = 4.dp,
-                    modifier = Modifier.size(46.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = visibleAccent.copy(alpha = 0.18f),
+                    border = BorderStroke(1.2.dp, visibleAccent.copy(alpha = 0.45f)),
+                    modifier = Modifier.size(42.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(25.dp),
+                            tint = visibleAccent,
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                 }
@@ -245,16 +266,14 @@ private fun QuizActionMenuTile(
                 ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            shadow = Shadow(color = Color.Black.copy(alpha = 0.35f), offset = Offset(0f, 2f), blurRadius = 3f),
-                        ),
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFFE0F2FE),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -262,7 +281,7 @@ private fun QuizActionMenuTile(
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.9f),
+                    tint = visibleAccent,
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -377,6 +396,12 @@ fun QuizStyleRulesDialog(
         QuizDialogShell(
             headerTitle = tr(language, "قوانین و مقررات", "Rules & Regulations"),
             bannerTitle = tr(language, "قوانین و مقررات", "Rules & Regulations"),
+            infoTitle = tr(language, "درباره صفحه قوانین و مقررات", "About Rules & Regulations"),
+            infoBody = tr(
+                language,
+                "روی هر دسته بزنید تا بندهای زیرمجموعه باز شوند و با لمس هر سوال جزئیات کامل قانون را بخوانید.",
+                "Tap any category card to expand its rule items, then tap each item to read the full policy.",
+            ),
             onDismiss = onDismiss,
             dialogTestTag = "rules_dialog",
         ) {
@@ -504,6 +529,12 @@ fun QuizStyleFaqDialog(
         QuizDialogShell(
             headerTitle = tr(language, "سوالات متداول", "FAQ"),
             bannerTitle = tr(language, "سوالات متداول", "Frequently Asked Questions"),
+            infoTitle = tr(language, "راهنمای بخش سوالات متداول", "About FAQ"),
+            infoBody = tr(
+                language,
+                "این بخش پاسخ فوری سوالات رایج درباره انرژی قهوه، لول‌آپ، کدهای جایزه، هوش مصنوعی و حساب کاربری را نمایش می‌دهد.",
+                "Quick answers for common questions about Coffee Energy, Level-Up XP, Gift Codes, Cloud AI, and account security.",
+            ),
             onDismiss = onDismiss,
             dialogTestTag = "faq_dialog",
         ) {
@@ -548,10 +579,15 @@ fun QuizStylePromoGiftDialog(
         QuizDialogShell(
             headerTitle = tr(language, "دریافت جایزه", "Redeem Gift"),
             bannerTitle = tr(language, "وارد کردن کد جایزه", "Enter Gift Code"),
+            infoTitle = tr(language, "راهنمای کد جایزه", "About Gift Codes"),
+            infoBody = tr(
+                language,
+                "کد جایزه را به حروف لاتین بنویسید و دکمه سبز دریافت جایزه را بزنید تا سکه، قهوه، قلب یا XP لول‌آپ به حساب شما اضافه شود.",
+                "Enter a valid promo code and tap Redeem Gift to add Coffee Energy, Hearts, or Level-Up XP to your profile.",
+            ),
             onDismiss = onDismiss,
             dialogTestTag = "promo_code_dialog",
         ) {
-            // Crisp white input box matching Screenshot #2
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 OutlinedTextField(
                     value = codeInput,
@@ -561,24 +597,15 @@ fun QuizStylePromoGiftDialog(
                         Text(
                             text = tr(language, "کد جایزه را وارد کنید", "Enter gift code"),
                             textAlign = TextAlign.Center,
-                            color = Color(0xFF64748B),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     },
                     textStyle = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
-                        color = QuizDarkInk,
                     ),
                     shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color.White,
-                        unfocusedContainerColor = Color.White,
-                        focusedBorderColor = QuizHeaderBlue,
-                        unfocusedBorderColor = Color(0xFF93C5FD),
-                        focusedTextColor = QuizDarkInk,
-                        unfocusedTextColor = QuizDarkInk,
-                    ),
+                    colors = cardOutlinedTextFieldColors(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submitCode() }),
                     modifier = Modifier
@@ -638,25 +665,16 @@ fun QuizStylePromoGiftDialog(
                 val isSuccess = promoRedeemState.status == PromoCodeRedeemStatus.SUCCESS
                 val isWarn = promoRedeemState.status == PromoCodeRedeemStatus.ALREADY_REDEEMED ||
                     promoRedeemState.status == PromoCodeRedeemStatus.EMPTY_CODE
-                val bannerColor = when {
-                    isSuccess -> Color(0xFFECFDF5)
-                    isWarn -> Color(0xFFFFFBEB)
-                    else -> Color(0xFFFEF2F2)
-                }
                 val bannerBorder = when {
                     isSuccess -> ScoreTenGreen
                     isWarn -> RoyalGold
                     else -> ScoreZeroRed
                 }
-                val bannerTint = when {
-                    isSuccess -> Color(0xFF065F46)
-                    isWarn -> Color(0xFF92400E)
-                    else -> Color(0xFF991B1B)
-                }
+                val visibleBannerBorder = cardSurfaceAccent(bannerBorder)
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = bannerColor,
-                    border = BorderStroke(1.5.dp, bannerBorder),
+                    color = cardInnerSurfaceColor(bannerBorder, 0.22f),
+                    border = BorderStroke(1.5.dp, visibleBannerBorder),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("promo_code_result_banner"),
@@ -699,7 +717,7 @@ fun QuizStylePromoGiftDialog(
                                 },
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = bannerTint,
+                                color = visibleBannerBorder,
                             )
                         }
                         if (isSuccess && promoRedeemState.reward != null) {
@@ -713,21 +731,21 @@ fun QuizStylePromoGiftDialog(
                                     PromoRewardChip(
                                         icon = Icons.Rounded.LocalCafe,
                                         text = "+${formatNum(r.coffeeEnergy)} ☕",
-                                        color = Color(0xFF6F4E37),
+                                        color = cardSurfaceAccent(Color(0xFFC08457)),
                                     )
                                 }
                                 if (r.hearts > 0) {
                                     PromoRewardChip(
                                         icon = Icons.Rounded.Favorite,
                                         text = "+${formatNum(r.hearts)} ❤️",
-                                        color = Color(0xFFE53935),
+                                        color = cardSurfaceAccent(Color(0xFFFB7185)),
                                     )
                                 }
                                 if (r.levelUpXp > 0) {
                                     PromoRewardChip(
                                         icon = Icons.Rounded.Star,
                                         text = "+${formatNum(r.levelUpXp)} XP",
-                                        color = Color(0xFFD97706),
+                                        color = RoyalGoldTop,
                                     )
                                 }
                             }
@@ -740,7 +758,7 @@ fun QuizStylePromoGiftDialog(
                                     ),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF065F46),
+                                    color = visibleBannerBorder,
                                 )
                             }
                         }
@@ -831,66 +849,73 @@ private fun PromoRewardChip(
 private fun QuizDialogShell(
     headerTitle: String,
     bannerTitle: String,
+    infoTitle: String,
+    infoBody: String,
     onDismiss: () -> Unit,
     dialogTestTag: String,
     content: @Composable () -> Unit,
 ) {
-    Surface(
-        shape = RoundedCornerShape(26.dp),
-        color = QuizSkyTop,
-        border = BorderStroke(2.dp, QuizHeaderBlue),
+    Game3DSurfaceCard(
+        cornerRadius = 26.dp,
+        lipHeight = 4.dp,
+        contentPadding = 0.dp,
+        borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
         modifier = Modifier
             .fillMaxWidth(0.94f)
             .widthIn(max = 560.dp)
             .testTag(dialogTestTag),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Top Quiz of Kings dark-blue header bar with < back button
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(QuizHeaderBlue)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            // Theme-matched Header Bar matching the rest of the app cards
+            Surface(
+                color = cardInnerSurfaceColor(MaterialTheme.colorScheme.primary, 0.24f),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Surface(
-                    onClick = onDismiss,
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF1D6CA3),
-                    border = BorderStroke(1.2.dp, Color(0xFF64B5F6)),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
-                        .size(40.dp)
-                        .testTag("${dialogTestTag}_back_btn"),
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                            contentDescription = "Back",
-                            tint = Color.White,
-                            modifier = Modifier.size(26.dp),
-                        )
+                    Surface(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(12.dp),
+                        color = cardInnerSurfaceColor(MaterialTheme.colorScheme.primary, 0.22f),
+                        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("${dialogTestTag}_back_btn"),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                                contentDescription = "Back",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
                     }
+                    Text(
+                        text = headerTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    SectionInfoBadgeButton(
+                        infoTitle = infoTitle,
+                        infoBody = infoBody,
+                        testTagName = "${dialogTestTag}_info_btn",
+                        badgeSize = 26.dp,
+                    )
                 }
-                Text(
-                    text = headerTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.size(40.dp))
             }
 
-            // Sky-blue background with subtle question-mark watermark circles + scrollable body
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(QuizSkyTop, QuizSkyBottom))),
-            ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
                 Canvas(modifier = Modifier.matchParentSize()) {
-                    val markColor = Color(0xFF7CB9E8).copy(alpha = 0.22f)
+                    val markColor = Color(0xFF60A5FA).copy(alpha = 0.09f)
                     drawCircle(markColor, radius = 36.dp.toPx(), center = Offset(size.width * 0.14f, 44.dp.toPx()))
                     drawCircle(markColor, radius = 26.dp.toPx(), center = Offset(size.width * 0.86f, 68.dp.toPx()))
                     drawCircle(markColor, radius = 42.dp.toPx(), center = Offset(size.width * 0.88f, size.height * 0.68f))
@@ -959,30 +984,29 @@ private fun QuizExpandableBlueCategory(
     onToggleItem: (String) -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val lip = 4.dp
+    val visibleAccent = cardSurfaceAccent(group.badgeBg)
     Column(modifier = Modifier.fillMaxWidth()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = lip)
-                .bouncyPressScale(interaction, pressedScale = 0.98f),
+        Game3DSurfaceCard(
+            cornerRadius = 20.dp,
+            lipHeight = 3.5.dp,
+            contentPadding = 8.dp,
+            borderColor = if (expanded) group.badgeBg.copy(alpha = 0.68f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.42f),
+            lipColor = if (expanded) group.badgeBg.copy(alpha = 0.3f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+            infoTitle = tr(language, group.titleFa, group.titleEn),
+            infoBody = tr(language, group.subtitleFa, group.subtitleEn),
+            infoHighlights = group.items.take(3).map { tr(language, it.titleFa, it.titleEn) },
+            infoTestTag = "quiz_group_${group.id}_info_btn",
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .offset(y = lip)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(QuizCardBlueLip),
-            )
             Surface(
                 onClick = onToggleGroup,
                 interactionSource = interaction,
-                shape = RoundedCornerShape(18.dp),
-                color = Color.Transparent,
-                border = BorderStroke(1.4.dp, Color(0xFF6CC0FA)),
+                shape = RoundedCornerShape(14.dp),
+                color = if (expanded) cardInnerSurfaceColor(visibleAccent, 0.14f) else Color.Transparent,
                 modifier = Modifier
                     .fillMaxWidth()
                     .minimumInteractiveComponentSize()
+                    .bouncyPressScale(interaction, pressedScale = 0.98f)
                     .testTag("quiz_group_${group.id}"),
             ) {
                 Row(
@@ -990,48 +1014,45 @@ private fun QuizExpandableBlueCategory(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(QuizCardBlueTop, QuizCardBlueBottom)))
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                        .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 24.dp),
                 ) {
-                    Icon(
-                        imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp),
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = visibleAccent.copy(alpha = 0.18f),
+                        border = BorderStroke(1.2.dp, visibleAccent.copy(alpha = 0.45f)),
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = group.icon,
+                                contentDescription = null,
+                                tint = visibleAccent,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
                             text = tr(language, group.titleFa, group.titleEn),
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                shadow = Shadow(color = Color.Black.copy(alpha = 0.35f), offset = Offset(0f, 2f), blurRadius = 2f),
-                            ),
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
                             text = tr(language, group.subtitleFa, group.subtitleEn),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color(0xFFE0F2FE),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Surface(
-                        shape = CircleShape,
-                        color = group.badgeBg,
-                        border = BorderStroke(1.8.dp, Color.White),
-                        modifier = Modifier.size(42.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = group.icon,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                    }
+                    Icon(
+                        imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = visibleAccent,
+                        modifier = Modifier.size(22.dp),
+                    )
                 }
             }
         }
@@ -1042,8 +1063,9 @@ private fun QuizExpandableBlueCategory(
             exit = shrinkVertically() + fadeOut(),
         ) {
             Surface(
-                shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp, topStart = 10.dp, topEnd = 10.dp),
-                color = QuizTrayBlue.copy(alpha = 0.58f),
+                shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp, topStart = 12.dp, topEnd = 12.dp),
+                color = cardInnerSurfaceColor(),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp, bottom = 4.dp),
@@ -1058,7 +1080,8 @@ private fun QuizExpandableBlueCategory(
                         Surface(
                             onClick = { onToggleItem(itemKey) },
                             shape = RoundedCornerShape(14.dp),
-                            color = Color.White,
+                            color = if (isOpen) cardInnerSurfaceColor(visibleAccent, 0.16f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
                             shadowElevation = 2.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1078,13 +1101,13 @@ private fun QuizExpandableBlueCategory(
                                         text = tr(language, item.titleFa, item.titleEn),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = QuizDarkInk,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.weight(1f),
                                     )
                                     Icon(
                                         imageVector = if (isOpen) Icons.Rounded.KeyboardArrowDown else Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                                         contentDescription = null,
-                                        tint = QuizHeaderBlue,
+                                        tint = visibleAccent,
                                         modifier = Modifier.size(20.dp),
                                     )
                                 }
@@ -1092,7 +1115,7 @@ private fun QuizExpandableBlueCategory(
                                     Text(
                                         text = tr(language, item.detailFa, item.detailEn),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFF334155),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(top = 2.dp),
                                     )
                                 }

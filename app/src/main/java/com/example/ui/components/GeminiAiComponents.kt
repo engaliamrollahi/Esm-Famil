@@ -234,6 +234,16 @@ fun GeminiWordFinderCard(
         cornerRadius = 18.dp,
         borderColor = RoyalGold.copy(alpha = 0.72f),
         contentPadding = 14.dp,
+        infoTitle = tr("دستیار کلمه‌ساز هوشمند ($aiBrand)", "$aiBrand Word Finder AI Guide"),
+        infoBody = tr(
+            "دستیار کلمه‌ساز با توجه به حرف انتخابی («$selectedLetter»)، خط نوشته ($scriptLabel) و دسته‌بندی فعال، کلمات ناب ۱۰ امتیازی و ترفندهای طلایی همان حرف را به شما پیشنهاد می‌دهد.",
+            "Generates 10-point word suggestions and coaching tips for the active letter «$selectedLetter», script mode ($scriptLabel), and selected category.",
+        ),
+        infoHighlights = listOf(
+            tr("روی هر کلمه پیشنهادی بزنید تا کپی شود و مستقیماً در بازی یا تمرین استفاده کنید.", "Tap any suggested word chip to copy it immediately."),
+            tr("با دکمه «خواندن متن» پاسخ هوش مصنوعی با صدای بلند پخش می‌شود.", "Use Read Aloud to listen to the AI tips hands-free."),
+        ),
+        infoTestTag = "gemini_word_finder_info_btn",
         modifier = modifier
             .fillMaxWidth()
             .testTag("gemini_word_finder_card"),
@@ -242,7 +252,9 @@ fun GeminiWordFinderCard(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 24.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -576,11 +588,22 @@ fun GeminiRoundJudgeCard(
     Game3DSurfaceCard(
         borderColor = RoyalGold.copy(alpha = 0.65f),
         lipColor = RoyalGoldLip.copy(alpha = 0.28f),
+        infoTitle = tr("داور هوشمند پایان دور ($aiBrand)", "$aiBrand Smart AI Referee Guide"),
+        infoBody = tr(
+            "اگر کلمه‌ای نوشته‌اید که در بانک محلی ثبت نشده (مثل کلمات تازه، ترکیبی یا خاص)، از داور هوش مصنوعی بخواهید تمام پاسخ‌های این دور را بررسی و رای نهایی را صادر کند.",
+            "When you write creative, compound, or rare words not found in the offline dictionary, ask the AI Referee to inspect every answer and recommend verified verdicts.",
+        ),
+        infoHighlights = listOf(
+            tr("پس از دریافت تحلیل، اگر داور مسابقه هستید با «اعمال رای‌های هوش مصنوعی» امتیازها فوراً به‌روزرسانی می‌شوند.", "If you are the match Referee, tap Apply Verdicts to update scores immediately."),
+        ),
+        infoTestTag = "gemini_judge_info_btn",
         modifier = modifier.testTag("gemini_judge_card"),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 24.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -878,6 +901,9 @@ fun GeminiTextAssistCard(
     showQuestionInput: Boolean = false,
     inputPlaceholder: String = "",
     ttsController: AiTtsController? = null,
+    infoTitle: String? = null,
+    infoBody: String? = null,
+    infoHighlights: List<String> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     val aiBrand = currentAiBrand()
@@ -885,11 +911,20 @@ fun GeminiTextAssistCard(
     var questionText by rememberSaveable(utteranceId) { mutableStateOf("") }
     var lastSubmittedQuery by rememberSaveable(utteranceId) { mutableStateOf("") }
     val isBusy = state is GeminiTextAssistUiState.Loading || state is GeminiTextAssistUiState.Streaming
+    val resolvedInfoTitle = infoTitle ?: title
+    val resolvedInfoBody = infoBody ?: tr(
+        "این بخش با استفاده از هوش مصنوعی منتخب شما ($aiBrand)، به‌صورت زنده به پرسش‌ها و داده‌های همین صفحه پاسخ می‌دهد. می‌توانید از چیپ‌های آماده استفاده کنید یا سوال دلخواه خود را بنویسید.",
+        "This AI assistant ($aiBrand) analyzes your current screen context and answers custom questions or quick prompts live, with built-in Voice Read-Aloud.",
+    )
 
     Game3DSurfaceCard(
         cornerRadius = 18.dp,
         borderColor = RoyalGold.copy(alpha = 0.72f),
         contentPadding = 14.dp,
+        infoTitle = resolvedInfoTitle,
+        infoBody = resolvedInfoBody,
+        infoHighlights = infoHighlights,
+        infoTestTag = "${testTagPrefix}_info_btn",
         modifier = modifier
             .fillMaxWidth()
             .testTag("${testTagPrefix}_card"),
@@ -898,7 +933,9 @@ fun GeminiTextAssistCard(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 24.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {

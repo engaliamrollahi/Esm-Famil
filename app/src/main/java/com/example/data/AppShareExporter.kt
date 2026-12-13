@@ -28,6 +28,9 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.charset.StandardCharsets
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -67,12 +70,23 @@ data class ApkCompatibilityReport(
     val targetSdkVersion: Int,
     val apkBytes: Long,
     val installerPackageName: String? = null,
+    val hasPlayIntegrityLock: Boolean = false,
 ) {
     val isUniversalStandalone: Boolean
         get() = isValidArchive && !isSplitInstall
 
     val isPlayStoreInstall: Boolean
         get() = installerPackageName == PLAY_STORE_PACKAGE_NAME
+
+    val isBazaarInstall: Boolean
+        get() = installerPackageName == BAZAAR_PACKAGE_NAME ||
+            installerPackageName == BAZAAR_PAID_PACKAGE_NAME
+
+    val isCleanUniversalShareSafe: Boolean
+        get() = isValidArchive && !isSplitInstall && !hasPlayIntegrityLock
+
+    val requiresShareGuardForSecondPhone: Boolean
+        get() = hasPlayIntegrityLock || isSplitInstall
 
     val hasAllFourCpuAbis: Boolean
         get() = REQUIRED_UNIVERSAL_ABIS.all { it in nativeAbis }
@@ -85,6 +99,8 @@ data class ApkCompatibilityReport(
 
     companion object {
         const val PLAY_STORE_PACKAGE_NAME = "com.android.vending"
+        const val BAZAAR_PACKAGE_NAME = "com.farsitel.bazaar"
+        const val BAZAAR_PAID_PACKAGE_NAME = "com.farsitel.bazaar.paid"
         val REQUIRED_UNIVERSAL_ABIS = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
     }
 }
@@ -124,8 +140,15 @@ object AppShareExporter {
     fun playStoreAppUrl(packageName: String): String =
         "https://play.google.com/store/apps/details?id=$packageName"
 
+    fun cafeBazaarAppUrl(packageName: String): String =
+        "https://cafebazaar.ir/app/$packageName"
+
     fun isPlayStoreInstallerPackage(installerPackageName: String?): Boolean =
         installerPackageName == ApkCompatibilityReport.PLAY_STORE_PACKAGE_NAME
+
+    fun isBazaarInstallerPackage(installerPackageName: String?): Boolean =
+        installerPackageName == ApkCompatibilityReport.BAZAAR_PACKAGE_NAME ||
+            installerPackageName == ApkCompatibilityReport.BAZAAR_PAID_PACKAGE_NAME
 
     data class InstalledPackageSource(
         val packageName: String,
@@ -272,6 +295,7 @@ object AppShareExporter {
         var hasManifest = false
         var hasDex = false
         var hasResources = false
+        var hasPairipLock = false
         val nativeAbis = LinkedHashSet<String>()
 
         val parsedCleanly = runCatching {
@@ -279,8 +303,17 @@ object AppShareExporter {
                 var entry = zip.nextEntry
                 while (entry != null) {
                     val name = entry.name
+                    if (isPairipEntryName(name)) {
+                        hasPairipLock = true
+                    }
                     when {
-                        name == "AndroidManifest.xml" -> hasManifest = true
+                        name == "AndroidManifest.xml" -> {
+                            hasManifest = true
+                            val manifestBytes = readLimitedBytes(zip, maxBytes = 512 * 1024)
+                            if (containsPairipManifestMarker(manifestBytes)) {
+                                hasPairipLock = true
+                            }
+                        }
                         name == "resources.arsc" -> hasResources = true
                         name.startsWith("classes") && name.endsWith(".dex") -> hasDex = true
                         name.startsWith("lib/") -> {
@@ -309,7 +342,37 @@ object AppShareExporter {
             targetSdkVersion = targetSdkVersion,
             apkBytes = apkFile.length(),
             installerPackageName = installerPackageName,
+            hasPlayIntegrityLock = hasPairipLock,
         )
+    }
+
+    internal fun isPairipEntryName(entryName: String): Boolean {
+        val lower = entryName.lowercase()
+        return lower.contains("libpairipcore") ||
+            lower.startsWith("com/pairip/") ||
+            lower.contains("/pairip") ||
+            lower.contains("pairip.")
+    }
+
+    internal fun containsPairipManifestMarker(bytes: ByteArray): Boolean {
+        if (bytes.isEmpty()) return false
+        val ascii = String(bytes, Charsets.ISO_8859_1)
+        if (ascii.contains("pairip", ignoreCase = true)) return true
+        val utf16Le = String(bytes, StandardCharsets.UTF_16LE)
+        return utf16Le.contains("pairip", ignoreCase = true)
+    }
+
+    private fun readLimitedBytes(input: InputStream, maxBytes: Int): ByteArray {
+        val baos = ByteArrayOutputStream()
+        val buf = ByteArray(4096)
+        var total = 0
+        while (total < maxBytes) {
+            val read = input.read(buf, 0, minOf(buf.size, maxBytes - total))
+            if (read <= 0) break
+            baos.write(buf, 0, read)
+            total += read
+        }
+        return baos.toByteArray()
     }
 
     suspend fun prepareShareApkUri(context: Context): Result<Pair<Uri, String>> =
@@ -515,26 +578,105 @@ object AppShareExporter {
 
     fun buildGitHubApkLinkShareIntent(
         language: AppLanguage,
+        downloadUrl: String = GITHUB_RELEASES_URL,
     ): Intent {
+        val targetUrl = downloadUrl.takeIf { it.isNotBlank() } ?: GITHUB_RELEASES_URL
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(
                 Intent.EXTRA_SUBJECT,
-                tr(language, "دانلود مستقیم APK کامل اسم فامیل (بدون قفل گوگل‌پلی)", "Download Clean Esm Famil Universal APK (GitHub)"),
+                tr(language, "دانلود مستقیم APK کامل و آزاد اسم فامیل (بدون قفل گوگل‌پلی)", "Download Clean Esm Famil Universal APK (No Play Lock)"),
             )
             putExtra(
                 Intent.EXTRA_TEXT,
                 tr(
                     language,
-                    "فایل نصب کامل APK اسم فامیل (همه پردازنده‌ها و بدون خطای «دریافت این برنامه از Play»):\n$GITHUB_RELEASES_URL",
-                    "Download the clean Universal All-CPU APK for Esm Famil (no Google Play integrity lock):\n$GITHUB_RELEASES_URL",
+                    "نسخه کامل و منفعل بازی اسم فامیل (بدون محدودیت گوگل‌پلی و خطای «دریافت این برنامه از Play» برای تمام گوشی‌ها):\n$targetUrl",
+                    "Download the clean, Play-passive Universal APK for Esm Famil (runs on any phone with zero Play restrictions):\n$targetUrl",
                 ),
             )
         }
         return Intent.createChooser(
             shareIntent,
-            tr(language, "ارسال لینک دانلود گیت‌هاب با...", "Share GitHub APK link via..."),
+            tr(language, "ارسال لینک دانلود نسخه آزاد با...", "Share clean APK link via..."),
         )
+    }
+
+    fun buildCafeBazaarLinkShareIntent(
+        context: Context,
+        language: AppLanguage,
+    ): Intent {
+        val bazaarUrl = cafeBazaarAppUrl(context.packageName)
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(
+                Intent.EXTRA_SUBJECT,
+                tr(language, "نصب بازی اسم فامیل از کافه‌بازار", "Install Esm Famil from Cafe Bazaar"),
+            )
+            putExtra(
+                Intent.EXTRA_TEXT,
+                tr(
+                    language,
+                    "بازی دفترچه اسم فامیل را مستقیم و بدون نیاز به سرویس گوگل‌پلی از کافه‌بازار نصب کن:\n$bazaarUrl",
+                    "Install Esm Famil directly from Cafe Bazaar (no Google Play dependency):\n$bazaarUrl",
+                ),
+            )
+        }
+        return Intent.createChooser(
+            shareIntent,
+            tr(language, "ارسال لینک کافه‌بازار با...", "Share Cafe Bazaar link via..."),
+        )
+    }
+
+    suspend fun resolveCleanGitHubApkUrl(currentVersion: String = "70.0"): String = withContext(Dispatchers.IO) {
+        val endpoints = listOf(
+            "https://api.github.com/repos/engaliamrollahi/Esm-Famil/releases/latest",
+            "https://api.github.com/repos/engaliamrollahi/Esm-Famil/releases?per_page=1",
+        )
+        for (endpoint in endpoints) {
+            val resolved = runCatching {
+                val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 4_000
+                    readTimeout = 4_000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "EsmFamil-Android/$currentVersion")
+                }
+                try {
+                    if (conn.responseCode !in 200..299) return@runCatching null
+                    val body = conn.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+                    extractCleanApkUrlFromReleaseJson(body)
+                } finally {
+                    conn.disconnect()
+                }
+            }.getOrNull()
+            if (!resolved.isNullOrBlank()) return@withContext resolved
+        }
+        GITHUB_RELEASES_URL
+    }
+
+    internal fun extractCleanApkUrlFromReleaseJson(jsonBody: String): String? {
+        val trimmed = jsonBody.trim()
+        if (trimmed.isEmpty()) return null
+        val releaseObj = if (trimmed.startsWith("[")) {
+            val arr = JSONArray(trimmed)
+            if (arr.length() == 0) return null
+            arr.optJSONObject(0) ?: return null
+        } else {
+            JSONObject(trimmed)
+        }
+        val assets = releaseObj.optJSONArray("assets")
+        if (assets != null) {
+            for (i in 0 until assets.length()) {
+                val asset = assets.optJSONObject(i) ?: continue
+                val name = asset.optString("name").lowercase()
+                val downloadUrl = asset.optString("browser_download_url").trim()
+                if (downloadUrl.isNotBlank() && name.endsWith(".apk")) {
+                    return downloadUrl
+                }
+            }
+        }
+        return releaseObj.optString("html_url").trim().takeIf { it.isNotBlank() }
     }
 
     fun buildOpenExportedFileIntent(

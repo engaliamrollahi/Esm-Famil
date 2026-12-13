@@ -108,6 +108,7 @@ import com.example.ui.components.Game3DSurfaceCard
 import com.example.ui.components.PlayerAvatarBadge
 import com.example.ui.components.PlayerReportCard
 import com.example.ui.components.ProfileAuthAndGoogleCard
+import com.example.ui.components.SectionInfoBadgeButton
 import com.example.ui.components.badgeIcon
 import com.example.ui.components.cardSurfaceAccent
 import com.example.ui.localization.currentAppLanguage
@@ -210,7 +211,7 @@ fun ProfileScreen(
                         )
                     }
                 }
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = tr("پروفایل کاربری و رتبه‌بندی", "Player Profile & Rank"),
                         style = MaterialTheme.typography.headlineSmall,
@@ -222,6 +223,14 @@ fun ProfileScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                SectionInfoBadgeButton(
+                    infoTitle = tr("پروفایل، کارنامه و سطوح بازیکن", "Profile, Stats & Player Rank"),
+                    infoBody = tr(
+                        "در این بخش می‌توانید عکس یا کاراکتر آواتار را تغییر دهید، نام، سن و تاریخ تولد شمسی را ثبت کنید، با گوگل یا حساب کاربری وارد شوید، کارنامه حرفه‌ای ۳۲ حرف الفبا را ببینید و نشان‌های افتخار را دنبال کنید.",
+                        "Customize your avatar, enter optional Solar Hijri birth date/gender, sign in with Google or local account, inspect your 32-letter report card, and track Honor Badges.",
+                    ),
+                    testTagName = "profile_header_info_btn",
+                )
             }
 
             // Hero Profile Card (Compact with Avatar Pencil, Name/Account Pencil, and Play Games Achievements Chip)
@@ -232,18 +241,24 @@ fun ProfileScreen(
                 elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Brush.linearGradient(listOf(RoyalNavy, RoyalNavyDark)))
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                        .background(Brush.linearGradient(listOf(RoyalNavy, RoyalNavyDark))),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(end = 26.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -537,6 +552,20 @@ fun ProfileScreen(
                         )
                     }
                 }
+                SectionInfoBadgeButton(
+                    infoTitle = tr("کارت قهرمان پروفایل", "Player Identity Card"),
+                    infoBody = tr(
+                        "با لمس تصویر آواتار کاراکتر یا عکس دلخواه انتخاب کنید، با لمس نام کاربری مشخصات و تاریخ تولد شمسی را ویرایش کنید، با دکمه بلندگو خوشامدگویی صوتی را بشنوید و پیشرفت XP سطح و اچیومنت‌ها را دنبال نمایید.",
+                        "Tap avatar to customize portrait or game hero, tap your name to edit profile & account details, press audio to replay welcome voice, and track Level XP & Achievements.",
+                    ),
+                    testTagName = "profile_hero_info_btn",
+                    badgeSize = 23.dp,
+                    compactCornerHitBox = true,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp),
+                )
+                }
             }
 
             // Merged Player Report Card & Analytics directly in Profile (always visible, no toggle needed)
@@ -553,12 +582,27 @@ fun ProfileScreen(
                 ttsController = ttsController,
             )
 
-            Text(
-                text = tr("عملکرد و امتیازات کلی", "Overall Performance"),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = tr("عملکرد و امتیازات کلی", "Overall Performance"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                SectionInfoBadgeButton(
+                    infoTitle = tr("آمار عملکرد و اقتصاد بازیکن", "Career Stats, Coins & Hearts"),
+                    infoBody = tr(
+                        "نمایش مجموع امتیازات، بردها، نرخ برد، رکورد برد پیاپی، موجودی سکه طلا و تعداد قلب‌های جمع‌آوری‌شده در کل بازی‌ها.",
+                        "Displays total career score, wins, win rate, best win streak, gold coin balance, and bonus Hearts earned.",
+                    ),
+                    testTagName = "profile_performance_info_btn",
+                    badgeSize = 23.dp,
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -729,14 +773,28 @@ fun ProfileScreen(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                Text(
-                    text = tr(
-                        "${formatNum(unlockedCount)} از ${formatNum(HonorBadge.entries.size)} باز شده",
-                        "${formatNum(unlockedCount)} of ${formatNum(HonorBadge.entries.size)} unlocked",
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = tr(
+                            "${formatNum(unlockedCount)} از ${formatNum(HonorBadge.entries.size)} باز شده",
+                            "${formatNum(unlockedCount)} of ${formatNum(HonorBadge.entries.size)} unlocked",
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    SectionInfoBadgeButton(
+                        infoTitle = tr("نشان‌های افتخار", "Honor Badges"),
+                        infoBody = tr(
+                            "نشان‌های افتخار با پیشرفت در بازی‌ها، بردهای پیاپی، سرعت پاسخ‌گویی و امتیاز کل به‌صورت خودکار باز می‌شوند.",
+                            "Honor Badges unlock automatically as you win matches, build streaks, and reach score milestones.",
+                        ),
+                        testTagName = "profile_badges_info_btn",
+                        badgeSize = 22.dp,
+                    )
+                }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -762,9 +820,16 @@ fun ProfileScreen(
             Game3DSurfaceCard(
                 cornerRadius = 18.dp,
                 contentPadding = 14.dp,
+                infoTitle = tr("نقشه مسیر سطوح ۱ تا ۱۲", "12-Tier Level Progression Roadmap"),
+                infoBody = tr(
+                    "هر امتیاز و اچیومنت XP شما را افزایش می‌دهد تا از سطح ۱ (نوآموز) به سطح ۱۲ برسید. سطح فعلی با رنگ برجسته مشخص شده است.",
+                    "Every point and achievement adds XP toward level 12. Your current active tier is highlighted in primary color.",
+                ),
+                infoTestTag = "profile_levels_info_btn",
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 FlowRow(
+                    modifier = Modifier.padding(end = 22.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

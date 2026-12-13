@@ -559,6 +559,12 @@ fun GamePlayScreen(
                             targetLetter = roundState.targetLetter,
                             secondaryTargetLetter = roundState.secondaryTargetLetter,
                             gameVariant = roundState.gameVariant,
+                            infoTitle = tr("راهنمای سریع این دور", "Round Quick Guide"),
+                            infoBody = tr(
+                                "برای هر ۲۰ بخش کلمه مطابق حرف و حالت فعال بنویسید. از آیکون لامپ «نکته» روی کارت‌ها برای راهنمایی و از آیکون ستاره نوار بالا برای همیار هوشمند AI استفاده کنید. هر زمان آماده بودید دکمه قرمز «استپ!» را بزنید.",
+                                "Fill all 20 categories matching the active letter & variant. Tap the Hint bulb on any card for clues or the AI sparkle in the top bar for solo help, then press STOP! when done.",
+                            ),
+                            infoTestTag = "gameplay_round_info_btn",
                         )
                     }
 

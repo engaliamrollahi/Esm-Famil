@@ -100,6 +100,10 @@ fun SettingsAccordionCard(
     cardTestTag: String,
     modifier: Modifier = Modifier,
     trailingControl: (@Composable () -> Unit)? = null,
+    infoTitle: String? = null,
+    infoBody: String? = null,
+    infoHighlights: List<String> = emptyList(),
+    infoTestTag: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val arrowRotation by animateFloatAsState(
@@ -107,11 +111,16 @@ fun SettingsAccordionCard(
         animationSpec = tween(220),
         label = "settings_acc_$toggleTestTag",
     )
+    val hasInfo = !infoTitle.isNullOrBlank() && !infoBody.isNullOrBlank()
 
     Game3DSurfaceCard(
         cornerRadius = 20.dp,
         lipHeight = if (expanded) 4.dp else 3.dp,
         contentPadding = 14.dp,
+        infoTitle = infoTitle,
+        infoBody = infoBody,
+        infoHighlights = infoHighlights,
+        infoTestTag = infoTestTag ?: "${cardTestTag}_info",
         modifier = modifier.testTag(cardTestTag),
     ) {
             val safeAccent = cardSurfaceAccent(accentColor)
@@ -121,6 +130,7 @@ fun SettingsAccordionCard(
                 color = if (expanded) cardInnerSurfaceColor(safeAccent, 0.16f) else cardInnerSurfaceColor(),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(end = if (hasInfo) 24.dp else 0.dp)
                     .minimumInteractiveComponentSize()
                     .testTag(toggleTestTag),
             ) {
@@ -217,6 +227,17 @@ fun AppearanceCustomizationCard(
         onToggle = onToggle,
         toggleTestTag = "settings_appearance_toggle",
         cardTestTag = "settings_appearance_card",
+        infoTitle = tr(language, "تنظیمات ظاهر، رنگ‌بندی و کادرهای برنامه", "Appearance, Theme & Card Frames Guide"),
+        infoBody = tr(
+            language,
+            "در این بخش می‌توانید روشنایی صفحه (روشن، تیره یا خودکار سیستم)، پالت رنگی کل برنامه (۱۱ تم آماده یا ترکیب رنگ دلخواه RGB)، سبک کادرهای سه‌بعدی (مثل آبی کوییز و طلایی-آبی) و میزان گردی گوشه کارت‌ها را شخصی‌سازی کنید.",
+            "Customize brightness mode (Light/Dark/System), 11 color palettes or a live RGB Custom Color Picker, 3D card frame styles (Quiz-Blue, Royal Gold-Blue, Theme-Matched, etc.), and corner radius.",
+        ),
+        infoHighlights = listOf(
+            tr(language, "همه تغییرات به‌صورت آنی و زنده روی تمام صفحات و کارت‌ها اعمال می‌شوند.", "All visual changes preview live across every screen and card."),
+            tr(language, "انتخاب سبک کادر، رنگ دکمه‌ها، سوالات متداول و کارنامه را یکدست نگه می‌دارد.", "Card style keeps buttons, FAQ sheets, and cards visually cohesive."),
+        ),
+        infoTestTag = "settings_appearance_info_btn",
     ) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 
@@ -668,6 +689,16 @@ fun TypographyCustomizationCard(
         onToggle = onToggle,
         toggleTestTag = "settings_font_toggle",
         cardTestTag = "settings_font_card",
+        infoTitle = tr(language, "راهنمای فونت و اندازه متن", "Fonts & Text Size Guide"),
+        infoBody = tr(
+            language,
+            "این بخش اجازه می‌دهد بین فونت‌های آماده فارسی و انگلیسی (مثل وزیرمتن، شبنم، ساحل و...) جابه‌جا شوید، فایل فونت دلخواه خودتان را با فرمت .ttf یا .otf از حافظه گوشی بارگذاری کنید و بزرگ‌نمایی کل متن‌ها را تنظیم نمایید.",
+            "Switch between bundled Persian & English fonts, import your own .ttf/.otf font file from device storage, and adjust global text scaling with a live preview.",
+        ),
+        infoHighlights = listOf(
+            tr(language, "کادر پیش‌نمایش زنده بلافاصله نتیجه تغییر فونت و سایز را نمایش می‌دهد.", "The live preview box instantly shows your chosen font and scale."),
+        ),
+        infoTestTag = "settings_font_info_btn",
     ) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 

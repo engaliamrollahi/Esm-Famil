@@ -200,6 +200,7 @@ class SettingsRepository(private val context: Context) {
         val ENABLE_3D_SURFACES = booleanPreferencesKey("enable_3d_surfaces")
         val BACKGROUND_ATMOSPHERE = stringPreferencesKey("background_atmosphere")
         val CARD_STYLE = stringPreferencesKey("card_style")
+        val PLAY_PASSIVE_MODE = booleanPreferencesKey("play_passive_mode")
         val DAILY_PROMO_CLAIMED_DATE = stringPreferencesKey("daily_promo_claimed_date")
         val DAILY_PROMO_CLAIMED_IDS = stringSetPreferencesKey("daily_promo_claimed_ids")
     }
@@ -286,6 +287,7 @@ class SettingsRepository(private val context: Context) {
             enable3dSurfaces = prefs[Keys.ENABLE_3D_SURFACES] ?: true,
             backgroundAtmosphere = BackgroundAtmosphere.fromId(prefs[Keys.BACKGROUND_ATMOSPHERE]),
             cardStyle = AppCardStyle.fromId(prefs[Keys.CARD_STYLE]),
+            playPassiveMode = prefs[Keys.PLAY_PASSIVE_MODE] ?: true,
         )
     }
 
@@ -501,6 +503,7 @@ class SettingsRepository(private val context: Context) {
                 enable3dSurfaces = prefs[Keys.ENABLE_3D_SURFACES] ?: true,
                 backgroundAtmosphere = BackgroundAtmosphere.fromId(prefs[Keys.BACKGROUND_ATMOSPHERE]),
                 cardStyle = AppCardStyle.fromId(prefs[Keys.CARD_STYLE]),
+                playPassiveMode = prefs[Keys.PLAY_PASSIVE_MODE] ?: true,
             )
 
             val updated = transform(current)
@@ -556,6 +559,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.ENABLE_3D_SURFACES] = updated.enable3dSurfaces
             prefs[Keys.BACKGROUND_ATMOSPHERE] = updated.backgroundAtmosphere.id
             prefs[Keys.CARD_STYLE] = updated.cardStyle.id
+            prefs[Keys.PLAY_PASSIVE_MODE] = updated.playPassiveMode
         }
     }
 

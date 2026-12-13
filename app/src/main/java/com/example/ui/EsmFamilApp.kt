@@ -238,7 +238,9 @@ fun EsmFamilApp(
                 Lifecycle.Event.ON_RESUME -> {
                     viewModel.soundManager.setAppForeground(true)
                     viewModel.refreshEnergyOnResume()
-                    viewModel.checkPlayInAppUpdate(silent = true)
+                    if (!settings.playPassiveMode) {
+                        viewModel.checkPlayInAppUpdate(silent = true)
+                    }
                 }
                 Lifecycle.Event.ON_PAUSE -> viewModel.soundManager.setAppForeground(false)
                 else -> Unit
@@ -955,6 +957,7 @@ private fun MainHubScaffold(
                                     onSetKeepScreenOn = viewModel::setKeepScreenOn,
                                     onSetReduceAnimations = viewModel::setReduceAnimations,
                                     onSetConfirmBeforeStop = viewModel::setConfirmBeforeStop,
+                                    onSetPlayPassiveMode = viewModel::setPlayPassiveMode,
                                     onSetAppSpeedPreset = viewModel::setAppSpeedPreset,
                                     onSetAnimationLevel = viewModel::setAnimationLevel,
                                     onSetGraphicsQuality = viewModel::setGraphicsQuality,
@@ -1045,8 +1048,10 @@ private fun MainHubScaffold(
                                 )
                             }
                             composable(ROUTE_ACHIEVEMENTS) {
-                                LaunchedEffect(activity) {
-                                    activity?.let { viewModel.checkPlayGamesAuth(it) }
+                                LaunchedEffect(activity, settings.playPassiveMode) {
+                                    if (!settings.playPassiveMode) {
+                                        activity?.let { viewModel.checkPlayGamesAuth(it) }
+                                    }
                                 }
                                 AchievementsScreen(
                                     achievements = achievementsProgress,

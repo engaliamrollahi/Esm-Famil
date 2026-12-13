@@ -925,6 +925,7 @@ data class GameSettings(
     val aiTtsGender: AiTtsGender = AiTtsGender.FEMALE,
     val aiTtsSpeed: Float = 1.0f,
     val aiTtsPauseBetweenLines: Boolean = true,
+    val playPassiveMode: Boolean = true,
 ) {
     val effectiveAnimationsOff: Boolean
         get() = batterySaverEnabled || animationLevel == AnimationLevel.OFF

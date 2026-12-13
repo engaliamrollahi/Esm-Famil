@@ -81,6 +81,16 @@ fun OnlineLobbyCard(
         cornerRadius = 22.dp,
         borderColor = visibleLapis.copy(alpha = 0.65f),
         contentPadding = 16.dp,
+        infoTitle = tr("راهنمای مسابقه آنلاین ابری", "Cloud Online Match Guide"),
+        infoBody = tr(
+            "با ورود به حساب گوگل، یک اتاق آنلاین ۶ رقمی بسازید و کد اتاق را برای دوستان بفرستید تا از راه دور هم‌زمان بازی کنید و داور مشخص نمایید.",
+            "Sign in with Google, create a Cloud room, share the 6-character code with friends anywhere, and play together with synchronized rounds and refereeing.",
+        ),
+        infoHighlights = listOf(
+            tr("ظرفیت همزمان تا ۱۲ بازیکن در یک اتاق", "Supports up to 12 players per room"),
+            tr("همگام‌سازی فوری استاپ، داوری و امتیازات", "Real-time STOP sync & live scores via Firestore"),
+        ),
+        infoTestTag = "online_lobby_info_btn",
         modifier = modifier
             .fillMaxWidth()
             .testTag("online_lobby_card"),
@@ -91,6 +101,9 @@ fun OnlineLobbyCard(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 22.dp),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Public,

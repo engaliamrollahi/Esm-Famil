@@ -36,14 +36,18 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.MonetizationOn
@@ -78,6 +82,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -96,6 +101,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,6 +110,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.VariantTextHelper
 import com.example.model.AnimationLevel
@@ -939,6 +948,10 @@ fun Game3DSurfaceCard(
     cornerRadius: Dp = 20.dp,
     lipHeight: Dp = 3.5.dp,
     contentPadding: Dp = 14.dp,
+    infoTitle: String? = null,
+    infoBody: String? = null,
+    infoHighlights: List<String> = emptyList(),
+    infoTestTag: String? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -1032,6 +1045,17 @@ fun Game3DSurfaceCard(
                 border = BorderStroke(if (use3d) 1.4.dp else 1.dp, appearance.borderColor),
                 modifier = Modifier.fillMaxWidth(),
                 content = cardBody,
+            )
+        }
+        if (!infoTitle.isNullOrBlank() && !infoBody.isNullOrBlank()) {
+            SectionInfoBadgeButton(
+                infoTitle = infoTitle,
+                infoBody = infoBody,
+                extraHighlights = infoHighlights,
+                testTagName = infoTestTag ?: "card_info_button",
+                badgeSize = 24.dp,
+                compactCornerHitBox = true,
+                modifier = Modifier.align(Alignment.TopEnd),
             )
         }
     }
@@ -1886,6 +1910,10 @@ fun LetterRouletteBanner(
     targetLetter: String,
     secondaryTargetLetter: String? = null,
     gameVariant: GameVariant = GameVariant.CLASSIC,
+    infoTitle: String? = null,
+    infoBody: String? = null,
+    infoHighlights: List<String> = emptyList(),
+    infoTestTag: String? = null,
     modifier: Modifier = Modifier,
 ) {
     var displayedLetter by remember(roundNumber, targetLetter) { mutableStateOf(targetLetter) }
@@ -1967,7 +1995,7 @@ fun LetterRouletteBanner(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1991,7 +2019,10 @@ fun LetterRouletteBanner(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -2040,6 +2071,16 @@ fun LetterRouletteBanner(
                         )
                     }
                 }
+                if (!infoTitle.isNullOrBlank() && !infoBody.isNullOrBlank()) {
+                    SectionInfoBadgeButton(
+                        infoTitle = infoTitle,
+                        infoBody = infoBody,
+                        extraHighlights = infoHighlights,
+                        testTagName = infoTestTag ?: "letter_roulette_info_btn",
+                        badgeSize = 24.dp,
+                        compactCornerHitBox = true,
+                    )
+                }
             }
         }
     }
@@ -2050,6 +2091,10 @@ fun SectionCrownHeader(
     title: String,
     icon: ImageVector = Icons.Rounded.AutoAwesome,
     accentColor: Color = RoyalGoldTop,
+    infoTitle: String? = null,
+    infoBody: String? = null,
+    infoHighlights: List<String> = emptyList(),
+    infoTestTag: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val visibleAccent = if (accentColor.luminance() < 0.48f) {
@@ -2057,37 +2102,325 @@ fun SectionCrownHeader(
     } else {
         accentColor
     }
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = Color(0xFF0C4F8D).copy(alpha = 0.86f),
-        border = BorderStroke(1.dp, Color(0xFF7AD0FF).copy(alpha = 0.55f)),
-        modifier = modifier,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+    val pillContent: @Composable (Modifier) -> Unit = { pillMod ->
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = Color(0xFF0C4F8D).copy(alpha = 0.86f),
+            border = BorderStroke(1.dp, Color(0xFF7AD0FF).copy(alpha = 0.55f)),
+            modifier = pillMod,
         ) {
-            Surface(
-                shape = CircleShape,
-                color = visibleAccent.copy(alpha = 0.22f),
-                modifier = Modifier.size(26.dp),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = visibleAccent,
-                        modifier = Modifier.size(15.dp),
+                Surface(
+                    shape = CircleShape,
+                    color = visibleAccent.copy(alpha = 0.22f),
+                    modifier = Modifier.size(26.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = visibleAccent,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                )
+            }
+        }
+    }
+    if (!infoTitle.isNullOrBlank() && !infoBody.isNullOrBlank()) {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            pillContent(Modifier.weight(1f, fill = false))
+            SectionInfoBadgeButton(
+                infoTitle = infoTitle,
+                infoBody = infoBody,
+                extraHighlights = infoHighlights,
+                testTagName = infoTestTag ?: "section_header_info_button",
+                badgeSize = 25.dp,
+            )
+        }
+    } else {
+        pillContent(modifier)
+    }
+}
+
+private val InfoBlueTop = Color(0xFF38BDF8)
+private val InfoBlueBottom = Color(0xFF0284C7)
+private val InfoBlueBorder = Color(0xFFBAE6FD)
+
+/**
+ * Glossy circular blue `i` (Information / Help) button placed neatly in card/section corners.
+ * Tapping opens a themed bilingual explanation dialog describing the section's purpose and controls.
+ */
+@Composable
+fun SectionInfoBadgeButton(
+    infoTitle: String,
+    infoBody: String,
+    modifier: Modifier = Modifier,
+    badgeSize: Dp = 24.dp,
+    extraHighlights: List<String> = emptyList(),
+    testTagName: String = "section_info_button",
+    compactCornerHitBox: Boolean = false,
+) {
+    var showDialog by remember { mutableStateOf(false) }
+    val interaction = remember { MutableInteractionSource() }
+    val lang = currentAppLanguage()
+    val accessibilityLabel = tr("اطلاعات و راهنمای این بخش: $infoTitle", "Section info: $infoTitle")
+
+    val circleBadge: @Composable (Modifier) -> Unit = { circleMod ->
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = circleMod
+                .size(badgeSize)
+                .shadow(elevation = 3.dp, shape = CircleShape)
+                .clip(CircleShape)
+                .background(Brush.verticalGradient(listOf(InfoBlueTop, InfoBlueBottom)))
+                .border(width = 1.3.dp, color = InfoBlueBorder, shape = CircleShape),
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val cx = size.width * 0.5f
+                val dotRadius = size.minDimension * 0.088f
+                val stemWidth = size.minDimension * 0.145f
+                // Top dot of 'i'
+                drawCircle(
+                    color = Color.White,
+                    radius = dotRadius,
+                    center = Offset(cx, size.height * 0.285f),
+                )
+                // Vertical stem of 'i'
+                drawLine(
+                    color = Color.White,
+                    start = Offset(cx, size.height * 0.455f),
+                    end = Offset(cx, size.height * 0.74f),
+                    strokeWidth = stemWidth,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+    }
+
+    if (compactCornerHitBox) {
+        Box(
+            contentAlignment = Alignment.TopEnd,
+            modifier = modifier
+                .size(48.dp)
+                .minimumInteractiveComponentSize()
+                .bouncyPressScale(interaction, pressedScale = 0.88f)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    role = Role.Button,
+                    onClickLabel = accessibilityLabel,
+                    onClick = { showDialog = true },
+                )
+                .semantics { contentDescription = accessibilityLabel }
+                .padding(top = 6.dp, end = 6.dp)
+                .testTag(testTagName),
+        ) {
+            circleBadge(Modifier)
+        }
+    } else {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = modifier
+                .minimumInteractiveComponentSize()
+                .bouncyPressScale(interaction, pressedScale = 0.88f)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    role = Role.Button,
+                    onClickLabel = accessibilityLabel,
+                    onClick = { showDialog = true },
+                )
+                .semantics { contentDescription = accessibilityLabel }
+                .padding(4.dp)
+                .testTag(testTagName),
+        ) {
+            circleBadge(Modifier)
+        }
+    }
+
+    if (showDialog) {
+        SectionInfoModalDialog(
+            title = infoTitle,
+            body = infoBody,
+            highlights = extraHighlights,
+            language = lang,
+            onDismiss = { showDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun SectionInfoModalDialog(
+    title: String,
+    body: String,
+    highlights: List<String>,
+    language: AppLanguage,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 500.dp)
+                .testTag("section_info_dialog"),
+        ) {
+            Game3DSurfaceCard(
+                cornerRadius = 24.dp,
+                borderColor = InfoBlueTop.copy(alpha = 0.85f),
+                contentPadding = 16.dp,
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .shadow(4.dp, CircleShape)
+                                .clip(CircleShape)
+                                .background(Brush.verticalGradient(listOf(InfoBlueTop, InfoBlueBottom)))
+                                .border(1.5.dp, InfoBlueBorder, CircleShape),
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val cx = size.width * 0.5f
+                                drawCircle(
+                                    color = Color.White,
+                                    radius = size.minDimension * 0.088f,
+                                    center = Offset(cx, size.height * 0.285f),
+                                )
+                                drawLine(
+                                    color = Color.White,
+                                    start = Offset(cx, size.height * 0.455f),
+                                    end = Offset(cx, size.height * 0.74f),
+                                    strokeWidth = size.minDimension * 0.145f,
+                                    cap = StrokeCap.Round,
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = tr(language, "راهنما و توضیحات این بخش", "Section Guide & Info"),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = cardSurfaceAccent(InfoBlueTop),
+                            )
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Surface(
+                            onClick = onDismiss,
+                            shape = CircleShape,
+                            color = cardInnerSurfaceColor(),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+                            modifier = Modifier
+                                .size(36.dp)
+                                .minimumInteractiveComponentSize()
+                                .testTag("section_info_close_x"),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = tr(language, "بستن", "Close"),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = cardInnerSurfaceColor(InfoBlueTop, 0.15f),
+                        border = BorderStroke(1.dp, cardSurfaceAccent(InfoBlueTop).copy(alpha = 0.38f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = body,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(14.dp),
+                        )
+                    }
+
+                    if (highlights.isNotEmpty()) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            highlights.forEach { tip ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = cardInnerSurfaceColor(),
+                                    border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.Top,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            tint = cardSurfaceAccent(EmeraldPlay),
+                                            modifier = Modifier
+                                                .padding(top = 2.dp)
+                                                .size(16.dp),
+                                        )
+                                        Text(
+                                            text = tip,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Game3DButton(
+                        text = tr(language, "متوجه شدم", "Got it"),
+                        onClick = onDismiss,
+                        topColor = InfoBlueTop,
+                        bottomColor = InfoBlueBottom,
+                        lipColor = Color(0xFF075985),
+                        testTagName = "section_info_confirm_button",
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color.White,
-            )
         }
     }
 }

@@ -154,6 +154,7 @@ import com.example.ui.components.QuizStyleFaqDialog
 import com.example.ui.components.QuizStylePromoGiftDialog
 import com.example.ui.components.QuizStyleRulesDialog
 import com.example.ui.components.SectionCrownHeader
+import com.example.ui.components.SectionInfoBadgeButton
 import com.example.ui.components.bouncyPressScale
 import com.example.ui.components.cardFilterChipColors
 import com.example.ui.components.cardInnerSurfaceColor
@@ -372,18 +373,29 @@ fun AboutScreen(
                         )
                     }
                 }
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = tr("درباره برنامه و سازنده", "About App & Creator"),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
-                        text = tr("معرفی دفترچه اسم فامیل، امکانات و ارتباط مستقیم", "Esm Famil Notebook, highlights & official channels"),
+                        text = tr("معرفی دفترچه اسم فامیل، امکانات، قوانین، پرسش و ارتباط مستقیم", "Esm Famil Notebook, highlights, FAQ, rules & official channels"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                SectionInfoBadgeButton(
+                    infoTitle = tr("درباره بخش پشت‌صحنه", "About & Behind the Scenes"),
+                    infoBody = tr(
+                        "در این تب می‌توانید سازنده برنامه را بشناسید، کد جایزه وارد کنید، قوانین و سوالات متداول را بخوانید، فهرست امکانات و تاریخچه همه نسخه‌ها را ببینید و وضعیت بروزرسانی گوگل‌پلی، بازار و گیت‌هاب را بررسی کنید.",
+                        "Here you can meet the creator, redeem gift codes, read Rules & FAQ, inspect all features and version history, and check updates across Google Play, Cafe Bazaar & GitHub.",
+                    ),
+                    extraHighlights = listOf(
+                        tr("دکمه‌های دایره‌ای آبی (i) در گوشه تمام کارت‌ها توضیح سریع آن بخش را نمایش می‌دهند.", "Blue circular (i) icons on every section explain what each control or card does."),
+                    ),
+                    testTagName = "about_header_info_btn",
+                )
             }
 
             // Developer Showcase Card + Direct Telegram ID Badge
@@ -391,6 +403,12 @@ fun AboutScreen(
                 cornerRadius = 26.dp,
                 borderColor = RoyalGold.copy(alpha = 0.65f),
                 contentPadding = 0.dp,
+                infoTitle = tr("معرفی سازنده و ارتباط مستقیم", "Creator Profile & Direct Contact"),
+                infoBody = tr(
+                    "کارت معرفی طراح و برنامه‌نویس «دفترچه اسم فامیل» (علی امراللهی) به همراه شماره نسخه فعلی و لینک مستقیم و کپی تلگرام و وب‌سایت رسمی.",
+                    "Designer & developer card for Ali Amrollahi with active version badge plus direct Telegram & website copy/open actions.",
+                ),
+                infoTestTag = "about_showcase_info_btn",
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -421,7 +439,9 @@ fun AboutScreen(
                             .padding(horizontal = 18.dp, vertical = 14.dp),
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(end = 26.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.Top,
                         ) {
@@ -587,12 +607,27 @@ fun AboutScreen(
                             .offset(y = (-12).dp)
                             .padding(horizontal = 16.dp),
                     ) {
-                        Text(
-                            text = tr("حمایت مالی از توسعه‌دهنده", "Support Developer"),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = tr("حمایت مالی از توسعه‌دهنده", "Support Developer"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            SectionInfoBadgeButton(
+                                infoTitle = tr("حمایت مالی و پاداش روزانه", "Support & Daily Rewards"),
+                                infoBody = tr(
+                                    "با زدن کارت کافه‌تی می‌توانید از ادامه توسعه برنامه حمایت کنید، یا از بخش پاداش روزانه سکه رایگان بگیرید (بدون نمایش تبلیغ اجباری).",
+                                    "Use CoffeeTe to support app development or claim your daily bonus coin pack without forced ads.",
+                                ),
+                                testTagName = "about_support_info_btn",
+                                badgeSize = 22.dp,
+                            )
+                        }
                         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                             val sideBySide = maxWidth >= 280.dp
                             if (sideBySide) {
@@ -651,21 +686,27 @@ fun AboutScreen(
                 onOpenFaq = { showFaqDialog = true },
             )
 
-            // Accordion 1: App Highlights & Features (Collapsible Dropdown Menu - 16 Highlights)
+            // Accordion 1: App Highlights & Features (Collapsible Dropdown Menu - 17 Highlights)
             ExpandableSectionCard(
                 title = tr("ویژگی‌ها و امکانات برنامه", "App Features & Highlights"),
                 subtitle = if (featuresExpanded) {
                     tr("برای بستن لمس کنید", "Tap to collapse")
                 } else {
-                    tr("برای مشاهده قابلیت‌ها لمس کنید • ۱۶ ویژگی شاخص", "Tap to expand • 16 key highlights")
+                    tr("برای مشاهده قابلیت‌ها لمس کنید • ۱۷ ویژگی شاخص", "Tap to expand • 17 key highlights")
                 },
-                badgeText = formatNum(16),
+                badgeText = formatNum(17),
                 icon = Icons.Rounded.AutoAwesome,
                 accentColor = PersianTeal,
                 expanded = featuresExpanded,
                 onToggle = { featuresExpanded = !featuresExpanded },
                 toggleTestTag = "about_features_toggle",
                 cardTestTag = "about_features_card",
+                infoTitle = tr("فهرست کامل قابلیت‌های برنامه", "Complete App Capabilities"),
+                infoBody = tr(
+                    "در این بخش ۱۷ قابلیت اصلی بازی از جمله ۲۰ دسته‌بندی، هوش مصنوعی Gemini و ChatGPT، موسیقی و افکت، داوری، اقتصاد بازی و سیستم اشتراک‌گذاری ایمن مرور شده‌اند. می‌توانید با دکمه AI خلاصه هوشمند بگیرید.",
+                    "Browse 17 core capabilities across gameplay, AI judging/coaching, music & SFX controls, achievements, and safe sharing, or tap AI for a smart summary.",
+                ),
+                infoTestTag = "about_features_info_btn",
                 headerAction = {
                     val isBusy = aboutFeaturesAiState is GeminiTextAssistUiState.Loading ||
                         aboutFeaturesAiState is GeminiTextAssistUiState.Streaming
@@ -850,10 +891,19 @@ fun AboutScreen(
                     AboutFeatureRow(
                         icon = Icons.Rounded.Folder,
                         accent = RoyalGold,
-                        title = tr("۱۶. APK کامل و یکپارچه (همه CPUها)، لینک گوگل‌پلی و ZIP امن", "16. Full Universal All-CPU APK, Play Link & Safe ZIP"),
+                        title = tr("۱۶. اشتراک‌گذاری ایمن کافه‌بازار و گوگل‌پلی + حالت کاملاً منفعل", "16. Safe Bazaar & Play Sharing + Google Play Passive Mode"),
                         subtitle = tr(
-                            "خروجی کامل بدون حذف منابع و تفکیک Split (سازگار با ARMv7/ARM64/x86/x86_64 و اندروید ۷ تا ۱۶)، ارسال مستقیم و ZIP امن، تشخیص نصب گوگل‌پلی و ارسال لینک فروشگاه یا APK آزاد گیت‌هاب.",
-                            "Full un-shrunk Universal APK (ARMv7/ARM64/x86/x86_64, Android 7–16) with Direct Send, anti-block Safe ZIP, Play Store install detection & 1-tap Play Link / clean GitHub APK sharing.",
+                            "خروجی کامل همه CPUها (اندروید ۷ تا ۱۶) با ذخیره APK / XAPK / AAB و ZIP امن، تشخیص خودکار قفل Pairip گوگل‌پلی و نسخه کافه‌بازار، ارسال لینک مستقیم گیت‌هاب/بازار/پلی با سپر محافظ گوشی دوم، و حالت پیش‌فرض منفعل از بررسی‌های پس‌زمینه گوگل‌پلی.",
+                            "Full All-CPU (Android 7–16) APK/XAPK/AAB & Safe ZIP export, automatic Pairip Play-lock & Cafe Bazaar detection, Share Protection Guard with 1-tap GitHub APK / Bazaar / Play links, and default Google Play Passive isolation mode.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.Info,
+                        accent = LapisBlue,
+                        title = tr("۱۷. راهنمای دایره‌ای (i) در تمام بخش‌ها و یکپارچگی تم آبی", "17. Corner (i) Info Guides Everywhere & Unified Blue Theme"),
+                        subtitle = tr(
+                            "دکمه‌های آبی دایره‌ای (i) در گوشه تمام کارت‌ها و بخش‌های کل برنامه برای توضیح فوری کاربرد هر قسمت، همراه با هماهنگی کامل رنگ کادرهای قوانین، کد جایزه و سوالات متداول با تم اصلی.",
+                            "Circular sky-blue (i) guide buttons in every corner explaining each section, paired with unified dark-blue card styling across Rules, Gift Code & FAQ.",
                         ),
                     )
                 }
@@ -874,6 +924,12 @@ fun AboutScreen(
                 onToggle = { changelogExpanded = !changelogExpanded },
                 toggleTestTag = "about_changelog_toggle",
                 cardTestTag = "about_changelog_card",
+                infoTitle = tr("تاریخچه تغییرات نسخه‌ها", "Version Release History"),
+                infoBody = tr(
+                    "فهرست کامل و تاریخ‌دار تمام نسخه‌ها از ۱.۰ تا $versionDisplay به همراه فیلتر دسته‌ای، جستجوی سریع و خلاصه‌ساز هوشمند AI.",
+                    "Complete dated release notes from v1.0 to v$versionDisplay with batch chips, quick search, and an AI changelog summarizer.",
+                ),
+                infoTestTag = "about_changelog_info_btn",
                 headerAction = {
                     val isBusy = aboutChangelogAiState is GeminiTextAssistUiState.Loading ||
                         aboutChangelogAiState is GeminiTextAssistUiState.Streaming
@@ -1256,6 +1312,12 @@ fun AboutScreen(
                 onToggle = { permissionsExpanded = !permissionsExpanded },
                 toggleTestTag = "about_permissions_toggle",
                 cardTestTag = "about_permissions_card",
+                infoTitle = tr("شفافیت دسترسی‌ها و حریم خصوصی", "Permissions & Privacy Transparency"),
+                infoBody = tr(
+                    "برنامه فقط مجوزهای ضروری برای ذخیره خروجی اشتراک‌گذاری، شبکه محلی وای‌فای/بلوتوث، بازی آنلاین و انتخاب یک عکس آواتار را درخواست می‌کند و هیچ داده موقعیت یا شخصی را ذخیره یا ارسال نمی‌کند.",
+                    "Explains why each permission is requested (Downloads sharing, Wi-Fi/BT local play, online rooms, single photo picker) with zero hidden tracking.",
+                ),
+                infoTestTag = "about_permissions_info_btn",
                 headerAction = {
                     val isBusy = aboutPrivacyAiState is GeminiTextAssistUiState.Loading ||
                         aboutPrivacyAiState is GeminiTextAssistUiState.Streaming
@@ -1374,10 +1436,22 @@ fun AboutScreen(
                     title = tr("لینک‌های رسمی، امتیاز و بروزرسانی", "Official Links, Ratings & Updates"),
                     icon = Icons.Rounded.Public,
                     accentColor = RoyalGold,
+                    infoTitle = tr("کانال‌های رسمی، امتیاز و بروزرسانی", "Official Channels & App Updates"),
+                    infoBody = tr(
+                        "از اینجا می‌توانید صفحه برنامه در گوگل‌پلی، کافه‌بازار یا گیت‌هاب را باز کنید، لینک‌ها را کپی نمایید، امتیاز ۵ ستاره بدهید و آپدیت‌های جدید یا آپدیت دلتای Play را بررسی کنید.",
+                        "Open or copy official Google Play, Cafe Bazaar & GitHub links, leave a star rating, and check GitHub releases or Google Play In-App Delta updates.",
+                    ),
+                    infoTestTag = "about_links_info_btn",
                 )
                 Game3DSurfaceCard(
                     borderColor = RoyalGold.copy(alpha = 0.52f),
                     lipColor = RoyalGoldLip.copy(alpha = 0.28f),
+                    infoTitle = tr("بررسی آپدیت، امتیاز و لینک فروشگاه‌ها", "Store Links, Stars & Delta Updates"),
+                    infoBody = tr(
+                        "هر ردیف دکمه‌های باز کردن، کپی، امتیاز ستاره‌ای و بررسی آپدیت دارد. در صورت فعال بودن حالت منفعل گوگل‌پلی، بررسی خودکار پس‌زمینه خاموش است اما همچنان با دکمه دستی می‌توانید نسخه جدید را چک کنید.",
+                        "Each channel provides Open, Copy, Star, and Update actions. When Play Passive Mode is enabled, automatic background Play checks stay idle while manual check stays available.",
+                    ),
+                    infoTestTag = "about_links_card_info_btn",
                     modifier = Modifier.testTag("about_links_card"),
                 ) {
                     Text(
@@ -1387,6 +1461,7 @@ fun AboutScreen(
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = 26.dp),
                     )
 
                     OfficialLinkRow(
@@ -1723,6 +1798,10 @@ private fun ExpandableSectionCard(
     onToggle: () -> Unit,
     toggleTestTag: String,
     cardTestTag: String,
+    infoTitle: String? = null,
+    infoBody: String? = null,
+    infoHighlights: List<String> = emptyList(),
+    infoTestTag: String? = null,
     headerAction: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -1735,10 +1814,15 @@ private fun ExpandableSectionCard(
         label = "accordion_chevron_$cardTestTag",
     )
     val interaction = remember { MutableInteractionSource() }
+    val hasInfo = !infoTitle.isNullOrBlank() && !infoBody.isNullOrBlank()
 
     Game3DSurfaceCard(
         borderColor = if (expanded) accentColor.copy(alpha = 0.68f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.42f),
         lipColor = if (expanded) accentColor.copy(alpha = 0.3f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+        infoTitle = infoTitle,
+        infoBody = infoBody,
+        infoHighlights = infoHighlights,
+        infoTestTag = infoTestTag,
         modifier = Modifier.testTag(cardTestTag),
     ) {
         val visibleAccent = cardSurfaceAccent(accentColor)
@@ -1749,6 +1833,7 @@ private fun ExpandableSectionCard(
             color = if (expanded) cardInnerSurfaceColor(visibleAccent, 0.14f) else Color.Transparent,
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(end = if (hasInfo) 22.dp else 0.dp)
                 .minimumInteractiveComponentSize()
                 .bouncyPressScale(interaction, pressedScale = 0.98f)
                 .testTag(toggleTestTag),
@@ -2573,8 +2658,8 @@ private fun GooglePlayDeltaUpdateSection(
                     Text(
                         text = tr(
                             lang,
-                            "بسته انتشار به‌صورت کامل و یکپارچه (بدون Split و حذف منابع) آماده شده تا علاوه بر دریافت پچ تفاضلی در گوگل‌پلی، فایل APK جامع گوشی نیز با حجم کامل برای اشتراک‌گذاری حفظ شود.",
-                            "The release bundle stays full-size and unified (no ABI/DPI splits or stripping) while Play In-App Updates deliver compact binary patches automatically on Google Play.",
+                            "در حالت پیش‌فرض «منفعل از گوگل‌پلی»، هیچ بررسی خودکار پس‌زمینه‌ای روی گوگل‌پلی اجرا نمی‌شود تا نسخه کافه‌بازار، گیت‌هاب و تمام گوشی‌ها بدون وابستگی و محدودیت کار کنند؛ هر زمان بخواهید می‌توانید با دکمه بالا دستی بررسی کنید.",
+                            "In default Play-Passive Mode, no automatic background Google Play queries run so Cafe Bazaar, GitHub, and Play-free phones work without restrictions—tap Check Update above whenever you want a manual Play Store delta check.",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

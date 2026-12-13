@@ -92,6 +92,7 @@ import com.example.ui.components.LetterTileBadge
 import com.example.ui.components.PersianTileBackdrop
 import com.example.ui.components.PlayerAvatarBadge
 import com.example.ui.components.ScorePill
+import com.example.ui.components.SectionInfoBadgeButton
 import com.example.ui.components.badgeIcon
 import com.example.ui.components.bouncyPressScale
 import com.example.ui.components.cardSurfaceAccent
@@ -507,9 +508,17 @@ fun RoundResultScreen(
                             Game3DSurfaceCard(
                                 borderColor = RoyalGold.copy(alpha = 0.6f),
                                 lipColor = RoyalGoldLip.copy(alpha = 0.3f),
+                                infoTitle = tr("تابلوی امتیاز این دور", "Round Scoreboard"),
+                                infoBody = tr(
+                                    "مقایسه امتیاز این دور شما و حریف؛ پاسخ یکتا ۱۰ امتیاز، پاسخ مشترک صحیح ۵ امتیاز و پاسخ خالی یا نامعتبر ۰ امتیاز محاسبه می‌شود.",
+                                    "Shows this round's point split between you and your opponent (10 pts unique, 5 pts shared, 0 pts invalid/blank).",
+                                ),
+                                infoTestTag = "result_scoreboard_info_btn",
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(end = 22.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -988,10 +997,18 @@ private fun DailyChallengeResultRankCard(
         containerColor = RoyalNavy,
         borderColor = RoyalGold,
         lipColor = RoyalGoldLip,
+        infoTitle = tr("رتبه‌بندی جهانی چالش روزانه", "Daily Challenge Global Rank"),
+        infoBody = tr(
+            "جایگاه امروز شما در میان تمام شرکت‌کنندگان چالش ۵ دسته‌بندی روزانه. اگر آفلاین باشید نتیجه ذخیره شده و با اولین اتصال در جدول جهانی ثبت می‌شود.",
+            "Your global standing among today's 5-category Daily Challenge players. Offline results cache safely and sync once online.",
+        ),
+        infoTestTag = "result_daily_info_btn",
         modifier = Modifier.testTag("result_daily_rank_card"),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(end = 24.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1063,10 +1080,18 @@ private fun MultiPlayerRoundStandingsCard(
     Game3DSurfaceCard(
         borderColor = RoyalGold.copy(alpha = 0.6f),
         lipColor = RoyalGoldLip.copy(alpha = 0.3f),
+        infoTitle = tr("جدول رده‌بندی بازیکنان اتاق", "Multiplayer Room Standings"),
+        infoBody = tr(
+            "رتبه لحظه‌ای و مجموع امتیاز همه بازیکنان حاضر در مسابقه گروهی همراه با نام داور منتخب بازی.",
+            "Live total & round scores for every participant in the multiplayer match alongside the designated referee.",
+        ),
+        infoTestTag = "result_standings_info_btn",
         modifier = Modifier.testTag("multiplayer_round_standings"),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(end = 24.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1316,6 +1341,12 @@ private fun AnimatedMatchSummaryCard(
             },
             lipHeight = 0.dp,
             contentPadding = 0.dp,
+            infoTitle = tr("خلاصه نهایی کل مسابقه", "Final Match Summary"),
+            infoBody = tr(
+                "نتیجه نهایی مجموع تمام دورهای این بازی، برنده مسابقه و جایزه سکه طلا که به حساب شما اضافه شده است.",
+                "Final aggregate result across all rounds played, declaring the winner and gold coins rewarded.",
+            ),
+            infoTestTag = "result_match_summary_info_btn",
             modifier = Modifier.fillMaxWidth(),
         ) {
         Box(modifier = Modifier.fillMaxWidth()) {

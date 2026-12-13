@@ -157,6 +157,17 @@ fun AudioAndHapticsCard(
         onToggle = onToggle,
         toggleTestTag = "settings_audio_toggle",
         cardTestTag = "settings_audio_card",
+        infoTitle = tr(language, "راهنمای موسیقی، افکت صوتی و لرزش", "Music, SFX & Haptics Guide"),
+        infoBody = tr(
+            language,
+            "آهنگ پس‌زمینه (بیش از ۲۰ قطعه در ۵ ژانر) و ۸ بسته افکت صوتی را انتخاب کنید، بلندی هر کدام را از ۰ تا ۱۰۰٪ با پیش‌نمایش زنده و دکمه قطع سریع تنظیم کنید و بازخورد لمسی دکمه‌ها را کنترل نمایید.",
+            "Choose from 20+ background music tracks across 5 genres and 8 SFX packs, adjust 0–100% independent volume sliders with quick-mute buttons, and toggle tactile haptics.",
+        ),
+        infoHighlights = listOf(
+            tr(language, "اسلایدرهای ۰ تا ۱۰۰٪ همیشه در دسترس", "0–100% Music & SFX volume sliders always visible"),
+            tr(language, "پیش‌نمایش زنده کلیک، تایمر، شروع، توقف، برد و باخت", "Live tap/tick/start/stop/win/lose sound previews"),
+        ),
+        infoTestTag = "settings_audio_info_btn",
     ) {
         val darkCard = isDarkCardSurface()
         val sliderTrackActive = if (darkCard) RoyalGoldTop else MaterialTheme.colorScheme.primary
@@ -594,6 +605,17 @@ fun LanguageAndBehaviorCard(
         onToggle = onToggle,
         toggleTestTag = "settings_behavior_toggle",
         cardTestTag = "settings_behavior_card",
+        infoTitle = tr(language, "راهنمای زبان و رفتار مسابقه", "Language & Match Behavior Guide"),
+        infoBody = tr(
+            language,
+            "زبان و لحن برنامه را بین «فارسی رسمی»، «فارسی خودمونی طنز» و «English» تغییر دهید و رفتار صفحه نمایش هنگام مسابقه و تایید پیش از زدن دکمه استاپ را تنظیم کنید.",
+            "Switch UI language/tone between Formal Persian, Playful Colloquial Persian, and English, keep your screen awake during rounds, and require confirmation before pressing STOP early.",
+        ),
+        infoHighlights = listOf(
+            tr(language, "پشتیبانی از فارسی رسمی، خودمونی خنده‌دار و انگلیسی", "Supports Formal FA, Slang FA, and English UI"),
+            tr(language, "جلوگیری از خاموش شدن صفحه حین تایپ", "Prevents screen timeout mid-round"),
+        ),
+        infoTestTag = "settings_behavior_info_btn",
     ) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 
@@ -696,6 +718,17 @@ fun GameplayRulesCard(
         onToggle = onToggle,
         toggleTestTag = "settings_rules_toggle",
         cardTestTag = "settings_rules_card",
+        infoTitle = tr(language, "راهنمای قوانین مسابقه و حروف", "Match Rules & Alphabet Guide"),
+        infoBody = tr(
+            language,
+            "مدت‌زمان هر دور، تعداد دورها، سطح حریف هوشمند (از مبتدی تا شکست‌ناپذیر آنلاین) با اسلایدر ۱ تا ۱۰ هوشمند و سرعت، روش انتخاب حروف (تصادفی یا دستی) و حروف مجاز الفبا را سفارشی کنید.",
+            "Customize round timer, number of rounds, AI Bot difficulty (up to Unbeatable Online) with Smartness & Speed 1–10 sliders, Random vs Manual letter picking, and active Persian alphabet letters.",
+        ),
+        infoHighlights = listOf(
+            tr(language, "انتخاب آزادانه هر یک از ۳۲ حرف الفبای فارسی", "Select custom subsets from all 32 Persian letters"),
+            tr(language, "تنظیم هوش و سرعت دقیق حریف از ۱ تا ۱۰", "Fine-tune bot smartness and typing speed (1–10)"),
+        ),
+        infoTestTag = "settings_rules_info_btn",
     ) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 

@@ -63,6 +63,7 @@ import com.example.model.PersianTextHelper
 import com.example.ui.components.Game3DSurfaceCard
 import com.example.ui.components.GeminiWordFinderCard
 import com.example.ui.components.LetterTileBadge
+import com.example.ui.components.SectionInfoBadgeButton
 import com.example.ui.components.categoryIcon
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatNum
@@ -224,6 +225,14 @@ fun CheatSheetScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                SectionInfoBadgeButton(
+                    infoTitle = tr("راهنمای کتابخانه کلمات و تقلب", "Word Library & Study Guide"),
+                    infoBody = tr(
+                        "حالت فارسی، فینگلیش یا انگلیسی را انتخاب کنید، حرف الفبا را برگزینید یا در کادر جستجو تایپ کنید. با لمس هر کلمه یا دکمه کپی، کلمه مستقیماً در حافظه کپی می‌شود و در بالای لیست می‌توانید از کلمه‌ساز هوش مصنوعی هم کمک بگیرید.",
+                        "Pick Persian, Finglish, or English mode, choose a letter or search bar, and tap any word pill to copy it—plus use the AI Word Finder at the top of the list.",
+                    ),
+                    testTagName = "cheat_header_info_btn",
+                )
             }
 
             // Library Mode Selector: Persian / Finglish / English
@@ -444,12 +453,20 @@ fun CheatSheetScreen(
                         Game3DSurfaceCard(
                             cornerRadius = 18.dp,
                             contentPadding = 14.dp,
+                            infoTitle = tr("کلمات پیشنهادی ${category.title(lang)}", "${category.title(lang)} Word Suggestions"),
+                            infoBody = tr(
+                                "کلمات آماده این دسته‌بندی برای حرف «$selectedLetter» در حالت ${tr(scriptMode.titleFa, scriptMode.titleEn)}. با لمس هر کلمه بلافاصله کپی می‌شود تا در تمرین یا راهنمایی سریع استفاده کنید.",
+                                "Curated words for ${category.title(lang)} on letter «$selectedLetter» in ${tr(scriptMode.titleFa, scriptMode.titleEn)} mode. Tap any word chip to copy it instantly.",
+                            ),
+                            infoTestTag = "cheat_card_${category.id}_info_btn",
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("cheat_card_${category.id}"),
                         ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(end = 26.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
