@@ -14,8 +14,8 @@ android {
     applicationId = "com.aistudio.esmfamil.pzqmrk"
     minSdk = 24
     targetSdk = 36
-    versionCode = 70
-    versionName = "70.0"
+    versionCode = 71
+    versionName = "71.0"
 
     ndk {
       abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
@@ -114,6 +114,24 @@ android {
       useLegacyPackaging = true
     }
   }
+
+  // Enable native C11/C++17 CMake build automatically when NDK & CMake are installed in ANDROID_SDK_ROOT
+  val androidSdkRoot = System.getenv("ANDROID_SDK_ROOT") ?: System.getenv("ANDROID_HOME")
+  val hasNdkDir = androidSdkRoot?.let { root ->
+    val ndkDir = file("$root/ndk")
+    ndkDir.isDirectory && (ndkDir.listFiles()?.isNotEmpty() == true)
+  } == true
+  val hasCmakeDir = androidSdkRoot?.let { root ->
+    val cmakeDir = file("$root/cmake")
+    cmakeDir.isDirectory && (cmakeDir.listFiles()?.isNotEmpty() == true)
+  } == true
+  if (hasNdkDir && hasCmakeDir && file("src/main/cpp/CMakeLists.txt").exists()) {
+    externalNativeBuild {
+      cmake {
+        path = file("src/main/cpp/CMakeLists.txt")
+      }
+    }
+  }
 }
 
 // Configure the Secrets Gradle Plugin to use .env and .env.example files
@@ -164,6 +182,7 @@ dependencies {
   implementation(libs.play.app.update.ktx)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
+  implementation(libs.rhino)
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)
   // implementation(libs.okhttp)

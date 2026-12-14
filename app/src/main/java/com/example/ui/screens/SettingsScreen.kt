@@ -87,6 +87,7 @@ import com.example.ui.components.GeminiTextAssistCard
 import com.example.ui.components.LanguageAndBehaviorCard
 import com.example.ui.components.PerformanceBatteryAndMotionCard
 import com.example.ui.components.SectionInfoBadgeButton
+import com.example.ui.components.SettingsPolyglotEngineCard
 import com.example.ui.components.SettingsResetCard
 import com.example.ui.components.TypographyCustomizationCard
 import com.example.ui.components.cardFilterChipColors
@@ -208,6 +209,7 @@ fun SettingsScreen(
     var performanceExpanded by rememberSaveable { mutableStateOf(false) }
     var behaviorExpanded by rememberSaveable { mutableStateOf(false) }
     var rulesExpanded by rememberSaveable { mutableStateOf(false) }
+    var polyglotExpanded by rememberSaveable { mutableStateOf(false) }
     var resetExpanded by rememberSaveable { mutableStateOf(false) }
 
     fun selectFilter(filter: SettingsCategoryFilter) {
@@ -232,6 +234,7 @@ fun SettingsScreen(
                 behaviorExpanded = true
             }
             SettingsCategoryFilter.DATA -> {
+                polyglotExpanded = true
                 resetExpanded = true
             }
         }
@@ -277,8 +280,8 @@ fun SettingsScreen(
                     Text(
                         text = tr(
                             lang,
-                            "هوش مصنوعی، تم و کادرها، فونت دلخواه، صدا و افکت، سرعت/باتری، قوانین، حالت منفعل گوگل‌پلی، اشتراک بازار/پلی و راهنمای دایره‌ای (i)",
-                            "AI studio, 3D cards, fonts, music/SFX, speed/battery, rules, Play-passive isolation, safe share & (i) section guides",
+                            "هوش مصنوعی، تم و کادرها، فونت دلخواه، صدا و افکت، سرعت/باتری، قوانین، حالت منفعل گوگل‌پلی، هسته چندزبانه (Java/JS/Python/C++) و اشتراک بازار/پلی",
+                            "AI studio, 3D cards, fonts, music/SFX, speed/battery, rules, Play-passive isolation, polyglot engine (Java/JS/Python/C++) & safe share",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -288,8 +291,8 @@ fun SettingsScreen(
                     infoTitle = tr(lang, "استودیو تنظیمات برنامه", "Settings & Customization Studio"),
                     infoBody = tr(
                         lang,
-                        "در این تب تمام تنظیمات هوش مصنوعی (Gemini/ChatGPT)، ظاهر و کادرها، فونت فارسی و انگلیسی، موزیک و افکت‌ها، عملکرد و باتری، قوانین دورها و اشتراک‌گذاری ایمن APK/XAPK/ZIP با حالت منفعل گوگل‌پلی قابل کنترل است. هر کارت یک دکمه آبی (i) در گوشه برای توضیح دقیق دارد.",
-                        "Configure AI providers, colors & 3D cards, custom fonts, audio sliders, speed/battery, match rules, and Play-passive safe sharing. Every card includes a corner (i) help button.",
+                        "در این تب تمام تنظیمات هوش مصنوعی (Gemini/ChatGPT)، ظاهر و کادرها، فونت فارسی و انگلیسی، موزیک و افکت‌ها، عملکرد و باتری، قوانین دورها، اشتراک‌گذاری ایمن APK/XAPK/ZIP با حالت منفعل گوگل‌پلی و عیب‌یابی موتورهای ۵‌زبانه (کاتلین، جاوا، جاوا اسکریپت، پایتون و C/C++) قابل کنترل است. هر کارت یک دکمه آبی (i) در گوشه برای توضیح دقیق دارد.",
+                        "Configure AI providers, colors & 3D cards, custom fonts, audio sliders, speed/battery, match rules, Play-passive safe sharing, and live diagnostics for the 5-language Polyglot engine (Kotlin, Java, JS, Python & C/C++). Every card includes a corner (i) help button.",
                     ),
                     testTagName = "settings_header_info_btn",
                 )
@@ -503,12 +506,19 @@ fun SettingsScreen(
                 )
             }
 
-            // Category 4: App Share & Settings/Stats Reset (Separate Reset Card)
+            // Category 4: App Share, Polyglot Architecture & Settings/Stats Reset
             if (selectedFilter == SettingsCategoryFilter.ALL || selectedFilter == SettingsCategoryFilter.DATA) {
                 AppShareSettingsCard(
                     language = lang,
                     playPassiveMode = settings.playPassiveMode,
                     onSetPlayPassiveMode = onSetPlayPassiveMode,
+                    onShowMessage = onShowMessage,
+                )
+
+                SettingsPolyglotEngineCard(
+                    language = lang,
+                    expanded = polyglotExpanded,
+                    onToggle = { polyglotExpanded = !polyglotExpanded },
                     onShowMessage = onShowMessage,
                 )
 

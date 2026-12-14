@@ -175,7 +175,7 @@ fun GuideScreen(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = tr("بخش‌بندی‌شده: آموزش، امتیازدهی، ۷ مود بازی، مبدل‌ها و دکمه‌های راهنمای (i)", "Sectioned: Rules, Scoring, 7 Modes, Converters & Corner (i) Info Guides"),
+                        text = tr("بخش‌بندی‌شده: آموزش، امتیازدهی، ۷ مود بازی، مبدل‌ها، دکمه‌های (i) و موتور چندزبانه", "Sectioned: Rules, Scoring, 7 Modes, Converters, (i) Guides & Polyglot Core"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -183,8 +183,8 @@ fun GuideScreen(
                 SectionInfoBadgeButton(
                     infoTitle = tr("راهنمای استفاده از تب آموزش", "How to Use This Guide"),
                     infoBody = tr(
-                        "این تب به ۴ بخش آموزش شروع، امتیازدهی و داوری، ۷ حالت بازی و مبدل کلمات تقسیم شده است. همچنین در تمام برنامه با لمس آیکون آبی (i) در گوشه هر کادر توضیح سریع آن بخش را می‌بینید.",
-                        "Explore How to Play, Scoring & Referee, all 7 Game Variants, and interactive Word Converters—plus tap any blue corner (i) button across the app for quick help.",
+                        "این تب به ۴ بخش آموزش شروع، امتیازدهی و داوری، ۷ حالت بازی و مبدل کلمات تقسیم شده است. همچنین در تمام برنامه با لمس آیکون آبی (i) در گوشه هر کادر توضیح سریع آن بخش را می‌بینید و در تنظیمات می‌توانید بنچمارک ۵ موتور کاتلین، جاوا، جاوا اسکریپت، پایتون و C/C++ را اجرا کنید.",
+                        "Explore How to Play, Scoring & Referee, all 7 Game Variants, and interactive Word Converters—plus tap any blue corner (i) button for quick help and run the 5-language Polyglot benchmark in Settings.",
                     ),
                     testTagName = "guide_header_info_btn",
                 )
@@ -340,6 +340,15 @@ private fun HowToPlaySection(lang: com.example.model.AppLanguage) {
             "Every section and card across Home, Settings, Profile, Word Library, Guide, Achievements, Gameplay, Results, and About features a sky-blue circular (i) button in its corner—tap it anytime for an instant explanation.",
         ),
         icon = Icons.Rounded.AutoAwesome,
+    )
+    GuideStepCard(
+        stepNumber = 8,
+        title = tr("هسته ۵ زبانه (Kotlin • Java 11 • JS • Python 3 • C/C++)", "5-Language Polyglot Engine (Kotlin, Java, JS, Python & C/C++)"),
+        description = tr(
+            "برای سرعت، دقت یونیکد و تحلیل هوشمند، پردازش‌های برنامه بین کاتلین، هسته جاوا ۱۱ (نرمال‌سازی و داوری ۱۰/۵/۰)، موتور جاوا اسکریپت ES6 با Rhino، اسکریپت پایتون ۳ (شاخص تسلط و تایمر) و هسته C11/C++17 JNI تقسیم شده‌اند. در تنظیمات ← اشتراک و بازنشانی می‌توانید تست زنده هر ۵ موتور را ببینید.",
+            "Core logic spans Kotlin, Java 11 (Unicode normalization & 10/5/0 matrix), offline Rhino ES6 JavaScript, on-device Python 3 analytics scripts, and C11/C++17 JNI bindings. Open Settings → Share & Reset to run the live 5-engine benchmark.",
+        ),
+        icon = Icons.Rounded.Bolt,
     )
 }
 

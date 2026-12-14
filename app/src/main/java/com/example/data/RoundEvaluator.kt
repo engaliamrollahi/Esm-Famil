@@ -22,12 +22,13 @@ object RoundEvaluator {
         opponentValid: Boolean,
         isShared: Boolean,
     ): Pair<Int, Int> {
-        return when {
-            localValid && opponentValid -> if (isShared) 5 to 5 else 10 to 10
-            localValid && !opponentValid -> 10 to 0
-            !localValid && opponentValid -> 0 to 10
-            else -> 0 to 0
-        }
+        val packed = com.example.polyglot.java.RoundScoringKernel.computePackedScorePair(
+            localValid,
+            opponentValid,
+            isShared,
+        )
+        return com.example.polyglot.java.RoundScoringKernel.unpackLocalScore(packed) to
+            com.example.polyglot.java.RoundScoringKernel.unpackOpponentScore(packed)
     }
 
     fun checkLiveAnswer(

@@ -628,7 +628,7 @@ object AppShareExporter {
         )
     }
 
-    suspend fun resolveCleanGitHubApkUrl(currentVersion: String = "70.0"): String = withContext(Dispatchers.IO) {
+    suspend fun resolveCleanGitHubApkUrl(currentVersion: String = "71.0"): String = withContext(Dispatchers.IO) {
         val endpoints = listOf(
             "https://api.github.com/repos/engaliamrollahi/Esm-Famil/releases/latest",
             "https://api.github.com/repos/engaliamrollahi/Esm-Famil/releases?per_page=1",

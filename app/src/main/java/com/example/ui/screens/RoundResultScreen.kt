@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.NavigateNext
+import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Gavel
@@ -43,7 +44,6 @@ import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.TrendingDown
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -1437,7 +1437,7 @@ private fun AnimatedMatchSummaryCard(
                             imageVector = when {
                                 playerWon -> Icons.Rounded.EmojiEvents
                                 isTie -> Icons.Rounded.Handshake
-                                else -> Icons.Rounded.TrendingDown
+                                else -> Icons.AutoMirrored.Rounded.TrendingDown
                             },
                             contentDescription = null,
                             tint = when {

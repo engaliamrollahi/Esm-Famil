@@ -686,15 +686,15 @@ fun AboutScreen(
                 onOpenFaq = { showFaqDialog = true },
             )
 
-            // Accordion 1: App Highlights & Features (Collapsible Dropdown Menu - 17 Highlights)
+            // Accordion 1: App Highlights & Features (Collapsible Dropdown Menu - 18 Highlights)
             ExpandableSectionCard(
                 title = tr("ویژگی‌ها و امکانات برنامه", "App Features & Highlights"),
                 subtitle = if (featuresExpanded) {
                     tr("برای بستن لمس کنید", "Tap to collapse")
                 } else {
-                    tr("برای مشاهده قابلیت‌ها لمس کنید • ۱۷ ویژگی شاخص", "Tap to expand • 17 key highlights")
+                    tr("برای مشاهده قابلیت‌ها لمس کنید • ۱۸ ویژگی شاخص", "Tap to expand • 18 key highlights")
                 },
-                badgeText = formatNum(17),
+                badgeText = formatNum(18),
                 icon = Icons.Rounded.AutoAwesome,
                 accentColor = PersianTeal,
                 expanded = featuresExpanded,
@@ -703,8 +703,8 @@ fun AboutScreen(
                 cardTestTag = "about_features_card",
                 infoTitle = tr("فهرست کامل قابلیت‌های برنامه", "Complete App Capabilities"),
                 infoBody = tr(
-                    "در این بخش ۱۷ قابلیت اصلی بازی از جمله ۲۰ دسته‌بندی، هوش مصنوعی Gemini و ChatGPT، موسیقی و افکت، داوری، اقتصاد بازی و سیستم اشتراک‌گذاری ایمن مرور شده‌اند. می‌توانید با دکمه AI خلاصه هوشمند بگیرید.",
-                    "Browse 17 core capabilities across gameplay, AI judging/coaching, music & SFX controls, achievements, and safe sharing, or tap AI for a smart summary.",
+                    "در این بخش ۱۸ قابلیت اصلی بازی از جمله ۲۰ دسته‌بندی، هوش مصنوعی Gemini و ChatGPT، موسیقی و افکت، داوری، اقتصاد بازی، اشتراک‌گذاری ایمن و معماری چندزبانه مرور شده‌اند. می‌توانید با دکمه AI خلاصه هوشمند بگیرید.",
+                    "Browse 18 core capabilities across gameplay, AI judging/coaching, music & SFX controls, achievements, safe sharing, and polyglot multi-language architecture, or tap AI for a smart summary.",
                 ),
                 infoTestTag = "about_features_info_btn",
                 headerAction = {
@@ -904,6 +904,15 @@ fun AboutScreen(
                         subtitle = tr(
                             "دکمه‌های آبی دایره‌ای (i) در گوشه تمام کارت‌ها و بخش‌های کل برنامه برای توضیح فوری کاربرد هر قسمت، همراه با هماهنگی کامل رنگ کادرهای قوانین، کد جایزه و سوالات متداول با تم اصلی.",
                             "Circular sky-blue (i) guide buttons in every corner explaining each section, paired with unified dark-blue card styling across Rules, Gift Code & FAQ.",
+                        ),
+                    )
+                    AboutFeatureRow(
+                        icon = Icons.Rounded.Code,
+                        accent = PersianTeal,
+                        title = tr("۱۸. معماری چندزبانه ۵‌گانه (Kotlin • Java • JS • Python • C/C++)", "18. 5-Language Polyglot Core (Kotlin, Java, JS, Python, C/C++)"),
+                        subtitle = tr(
+                            "اجرای همزمان و آفلاین کاتلین، هسته جاوا ۱۱، موتور جاوا اسکریپت Rhino ES6، مفسر پایتون ۳ و بایندینگ C11/C++17 JNI (با تست و بنچمارک زنده در تنظیمات) کاملاً منطبق با قوانین گوگل‌پلی.",
+                            "Offline Play-compliant execution combining Kotlin, Java 11 kernels, Rhino ES6 JavaScript, on-device Python 3 telemetry scripts & C11/C++17 JNI bindings with live benchmarks in Settings.",
                         ),
                     )
                 }

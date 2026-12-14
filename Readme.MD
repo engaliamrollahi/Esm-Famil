@@ -5,11 +5,11 @@
 **بازی کلاسیک و محبوب «اسم فامیل» با طراحی مدرن Material 3، کاشی‌های سه‌بعدی چوبی، رقابت هوشمند با Gemini و ChatGPT، بازی آنلاین ابری و شبکه محلی تا ۱۲ نفر، کارنامه تحلیلی حرفه‌ای و شخصی‌سازی کامل.**
 
 ![Platform](https://img.shields.io/badge/Platform-Android%20(API%2024%2B)-1A9E5B?style=flat-square&logo=android)
-![Kotlin](https://img.shields.io/badge/Language-Kotlin-7F52FF?style=flat-square&logo=kotlin)
+![Kotlin](https://img.shields.io/badge/Languages-Kotlin%20%7C%20Java%20%7C%20JS%20%7C%20Python%20%7C%20C%2FC%2B%2B-7F52FF?style=flat-square&logo=kotlin)
 ![UI](https://img.shields.io/badge/UI-Jetpack%20Compose%20%2B%20Material%203-4285F4?style=flat-square&logo=jetpackcompose)
 ![AI](https://img.shields.io/badge/AI-Firebase%20Gemini%20%2B%20OpenAI%20ChatGPT-0E7490?style=flat-square)
 ![ABI](https://img.shields.io/badge/ABI-ARMv7%20%7C%20ARM64%20%7C%20x86%20%7C%20x86__64-0284C7?style=flat-square)
-![Version](https://img.shields.io/badge/Version-70.0-D97706?style=flat-square)
+![Version](https://img.shields.io/badge/Version-71.0-D97706?style=flat-square)
 
 ---
 
@@ -86,9 +86,13 @@
 
 ---
 
-## 🛠️ معماری و فناوری‌ها (Tech Stack)
+## 🛠️ معماری چندزبانه و فناوری‌ها (Polyglot Tech Stack)
 
-- **زبان و رابط کاربری:** Kotlin + Jetpack Compose + Material 3 + Navigation Compose (Type-Safe Routes)
+- **زبان اصلی و رابط کاربری:** **Kotlin 2.4** + Jetpack Compose + Material 3 + Navigation Compose (Type-Safe Routes)
+- **هسته پردازشی جاوا (Java 11 Kernel):** کلاس‌های `PersianTextKernel.java` و `RoundScoringKernel.java` جهت نرمال‌سازی سریع یونیکد فارسی/عربی، حذف اعراب، تشخیص حروف چلنجر، فاصله لونشتاین و محاسبه ماتریس امتیاز ۱۰/۵/۰.
+- **موتور جاوا اسکریپت آفلاین (JavaScript ES6 via Mozilla Rhino):** اجرای اسکریپت بسته‌بندی‌شده `assets/polyglot/esm_famil_rules.js` در حالت تفسیری بدون تولید بایت‌کد زمان اجرا (کاملاً منطبق با سیاست DCL گوگل‌پلی) جهت ساخت سرنخ هوشمند، امتیازدهی خوانایی فینگلیش و گریدبندی عملکرد دور.
+- **موتور تحلیل پایتون (Python 3 On-Device Script):** اجرای آفلاین اسکریپت `assets/polyglot/esm_famil_analytics.py` برای محاسبه شاخص تسلط بازیکن، تایمر پیشنهادی هوشمند و XP حالت چلنجر.
+- **خانواده C / C++ بومی (C11 & C++17 JNI):** پیاده‌سازی بومی `esm_famil_core.hpp`، `esm_famil_core.cpp`، `esm_famil_native.c` و `CMakeLists.txt` برای ساخت کتابخانه `libesmfamil_native.so` (هنگام حضور NDK) با همتراز زنده هسته جاوا ۱۱ و تست بنچمارک زنده ۵‌موتوره در بخش تنظیمات.
 - **معماری:** MVVM + Clean Data Layer با `ViewModel`، `StateFlow` و `Coroutines`
 - **بک‌اند، انتشار و هوش مصنوعی:** Firebase AI Logic + App Check، Firebase Auth، Cloud Firestore، Google Play Games Services v2، **Google Play In-App Updates + Unified All-CPU Bundle** و OpenAI REST/SSE Client
 - **ذخیره‌سازی محلی:** Jetpack DataStore Preferences (رویکرد Offline-First)

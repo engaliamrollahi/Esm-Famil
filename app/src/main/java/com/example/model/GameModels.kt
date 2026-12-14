@@ -1461,41 +1461,22 @@ data class MatchSummary(
 )
 
 object PersianTextHelper {
-    private val diacriticsRegex = Regex("[\\u064B-\\u065F\\u0670\\u0640\\u200C\\u200D\\s\\p{Punct}]+")
-    private val repeatedCharRegex = Regex("^(.)\\1+$")
-
-    fun normalize(input: String): String {
-        return input.trim()
-            .replace('آ', 'ا')
-            .replace('أ', 'ا')
-            .replace('إ', 'ا')
-            .replace('ٱ', 'ا')
-            .replace('ك', 'ک')
-            .replace('ي', 'ی')
-            .replace('ى', 'ی')
-            .replace('ئ', 'ی')
-            .replace('ة', 'ه')
-            .replace('ۀ', 'ه')
-            .replace(diacriticsRegex, "")
-            .lowercase()
-    }
+    fun normalize(input: String): String =
+        com.example.polyglot.java.PersianTextKernel.normalizePersian(input)
 
     fun firstNormalizedLetter(input: String): String? {
         val cleaned = normalize(input)
         return cleaned.firstOrNull()?.toString()
     }
 
-    fun startsWithTargetLetter(input: String, targetLetter: String): Boolean {
-        val first = firstNormalizedLetter(input) ?: return false
-        val targetNorm = normalize(targetLetter)
-        return first == targetNorm
-    }
+    fun startsWithTargetLetter(input: String, targetLetter: String): Boolean =
+        com.example.polyglot.java.PersianTextKernel.startsWithTargetLetter(input, targetLetter)
 
     fun isPlausibleWord(input: String, targetLetter: String): Boolean {
         val norm = normalize(input)
         if (norm.length < 2) return false
         if (!startsWithTargetLetter(input, targetLetter)) return false
-        if (repeatedCharRegex.matches(norm)) return false
+        if (com.example.polyglot.java.PersianTextKernel.isRepeatedGibberish(norm)) return false
         return true
     }
 
@@ -1503,21 +1484,12 @@ object PersianTextHelper {
         input: String,
         primaryLetter: String,
         secondaryLetter: String?,
-    ): Boolean {
-        val normInput = normalize(input)
-        if (normInput.isEmpty()) return false
-        val normPrimary = normalize(primaryLetter).firstOrNull() ?: return false
-        if (!normInput.contains(normPrimary)) return false
-        val normSecondary = secondaryLetter
-            ?.takeIf { it.isNotBlank() }
-            ?.let { normalize(it).firstOrNull() }
-            ?: return true
-        return if (normSecondary == normPrimary) {
-            normInput.count { it == normPrimary } >= 2
-        } else {
-            normInput.contains(normSecondary)
-        }
-    }
+    ): Boolean =
+        com.example.polyglot.java.PersianTextKernel.containsAllTargetLetters(
+            input,
+            primaryLetter,
+            secondaryLetter,
+        )
 
     fun isPlausibleChallengerWord(
         input: String,
@@ -1527,24 +1499,14 @@ object PersianTextHelper {
         val norm = normalize(input)
         if (norm.length < 2) return false
         if (!containsAllTargetLetters(input, primaryLetter, secondaryLetter)) return false
-        if (repeatedCharRegex.matches(norm)) return false
+        if (com.example.polyglot.java.PersianTextKernel.isRepeatedGibberish(norm)) return false
         return true
     }
 
     fun toPersianDigits(value: Int): String = toPersianDigits(value.toString())
 
-    fun toPersianDigits(text: String): String {
-        val persianDigits = charArrayOf('۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹')
-        val sb = StringBuilder(text.length)
-        for (ch in text) {
-            if (ch in '0'..'9') {
-                sb.append(persianDigits[ch - '0'])
-            } else {
-                sb.append(ch)
-            }
-        }
-        return sb.toString()
-    }
+    fun toPersianDigits(text: String): String =
+        com.example.polyglot.java.PersianTextKernel.toPersianDigits(text)
 
     fun formatDurationLabel(seconds: Int): String {
         if (seconds <= 0) return "بدون زمان"
