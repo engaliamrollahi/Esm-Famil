@@ -123,6 +123,13 @@ data class AppExportResult(
     val splitWarningAttached: Boolean = false,
 )
 
+data class GitHubReleaseApkAsset(
+    val downloadUrl: String,
+    val fileName: String,
+    val tagName: String,
+    val releaseHtmlUrl: String,
+)
+
 class NeedsDocumentCreateException(
     val format: AppExportFormat,
     val suggestedFileName: String,
@@ -628,34 +635,40 @@ object AppShareExporter {
         )
     }
 
-    suspend fun resolveCleanGitHubApkUrl(currentVersion: String = "72.0"): String = withContext(Dispatchers.IO) {
-        val endpoints = listOf(
-            "https://api.github.com/repos/engaliamrollahi/Esm-Famil/releases/latest",
-            "https://api.github.com/repos/engaliamrollahi/Esm-Famil/releases?per_page=1",
-        )
-        for (endpoint in endpoints) {
-            val resolved = runCatching {
-                val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 4_000
-                    readTimeout = 4_000
-                    setRequestProperty("Accept", "application/vnd.github+json")
-                    setRequestProperty("User-Agent", "EsmFamil-Android/$currentVersion")
-                }
-                try {
-                    if (conn.responseCode !in 200..299) return@runCatching null
-                    val body = conn.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
-                    extractCleanApkUrlFromReleaseJson(body)
-                } finally {
-                    conn.disconnect()
-                }
-            }.getOrNull()
-            if (!resolved.isNullOrBlank()) return@withContext resolved
-        }
-        GITHUB_RELEASES_URL
+    suspend fun resolveCleanGitHubApkUrl(currentVersion: String = "73.0"): String = withContext(Dispatchers.IO) {
+        resolveCleanGitHubApkAsset(currentVersion)?.downloadUrl ?: GITHUB_RELEASES_URL
     }
 
+    suspend fun resolveCleanGitHubApkAsset(currentVersion: String = "73.0"): GitHubReleaseApkAsset? =
+        withContext(Dispatchers.IO) {
+            val endpoints = listOf(
+                "https://api.github.com/repos/engaliamrollahi/Esm-Famil/releases/latest",
+                "https://api.github.com/repos/engaliamrollahi/Esm-Famil/releases?per_page=1",
+            )
+            for (endpoint in endpoints) {
+                val resolved = runCatching {
+                    val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 5_000
+                        readTimeout = 5_000
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                        setRequestProperty("User-Agent", "EsmFamil-Android/$currentVersion")
+                    }
+                    try {
+                        if (conn.responseCode !in 200..299) return@runCatching null
+                        val body = conn.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+                        extractCleanApkAssetFromReleaseJson(body)
+                    } finally {
+                        conn.disconnect()
+                    }
+                }.getOrNull()
+                if (resolved != null) return@withContext resolved
+            }
+            null
+        }
+
     internal fun extractCleanApkUrlFromReleaseJson(jsonBody: String): String? {
+        extractCleanApkAssetFromReleaseJson(jsonBody)?.let { return it.downloadUrl }
         val trimmed = jsonBody.trim()
         if (trimmed.isEmpty()) return null
         val releaseObj = if (trimmed.startsWith("[")) {
@@ -665,18 +678,231 @@ object AppShareExporter {
         } else {
             JSONObject(trimmed)
         }
-        val assets = releaseObj.optJSONArray("assets")
-        if (assets != null) {
-            for (i in 0 until assets.length()) {
-                val asset = assets.optJSONObject(i) ?: continue
-                val name = asset.optString("name").lowercase()
-                val downloadUrl = asset.optString("browser_download_url").trim()
-                if (downloadUrl.isNotBlank() && name.endsWith(".apk")) {
-                    return downloadUrl
-                }
+        return releaseObj.optString("html_url").trim().takeIf { it.isNotBlank() }
+    }
+
+    internal fun extractCleanApkAssetFromReleaseJson(jsonBody: String): GitHubReleaseApkAsset? {
+        val trimmed = jsonBody.trim()
+        if (trimmed.isEmpty()) return null
+        val releaseObj = if (trimmed.startsWith("[")) {
+            val arr = JSONArray(trimmed)
+            if (arr.length() == 0) return null
+            arr.optJSONObject(0) ?: return null
+        } else {
+            JSONObject(trimmed)
+        }
+        val tagName = releaseObj.optString("tag_name").trim()
+        val htmlUrl = releaseObj.optString("html_url").trim().ifBlank { GITHUB_RELEASES_URL }
+        val assets = releaseObj.optJSONArray("assets") ?: return null
+        val apkCandidates = mutableListOf<Pair<String, String>>()
+        for (i in 0 until assets.length()) {
+            val asset = assets.optJSONObject(i) ?: continue
+            val name = asset.optString("name").trim()
+            val downloadUrl = asset.optString("browser_download_url").trim()
+            if (downloadUrl.isNotBlank() && name.lowercase().endsWith(".apk")) {
+                apkCandidates.add(name to downloadUrl)
             }
         }
-        return releaseObj.optString("html_url").trim().takeIf { it.isNotBlank() }
+        val preferred = apkCandidates.firstOrNull { (name, _) ->
+            val lower = name.lowercase()
+            lower.contains("universal") || lower.contains("passive") || lower.contains("github")
+        } ?: apkCandidates.firstOrNull() ?: return null
+
+        return GitHubReleaseApkAsset(
+            downloadUrl = preferred.second,
+            fileName = preferred.first,
+            tagName = tagName,
+            releaseHtmlUrl = htmlUrl,
+        )
+    }
+
+    suspend fun downloadCleanGitHubApkToDownloads(
+        context: Context,
+        language: AppLanguage,
+        currentVersion: String = "73.0",
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
+    ): Result<AppExportResult> = withContext(Dispatchers.IO) {
+        runCatching {
+            val asset = resolveCleanGitHubApkAsset(currentVersion)
+                ?: error(
+                    tr(
+                        language,
+                        "هنوز فایل APK آماده‌ای در بخش Releases گیت‌هاب پیدا نشد. می‌توانید لینک صفحه Releases را باز کنید یا بفرستید.",
+                        "No standalone .apk release asset was found on GitHub Releases yet. Open or share the GitHub Releases link instead.",
+                    ),
+                )
+
+            val tempApk = File(context.cacheDir, "gh_passive_${System.nanoTime()}.apk")
+            try {
+                downloadUrlWithRedirects(
+                    initialUrl = asset.downloadUrl,
+                    destination = tempApk,
+                    userAgent = "EsmFamil-Android/$currentVersion",
+                    onProgress = onProgress,
+                )
+                val report = inspectApkArchiveCompatibility(tempApk)
+                require(report.isValidArchive) {
+                    tr(
+                        language,
+                        "فایل دانلودشده از گیت‌هاب یک APK معتبر نبود.",
+                        "Downloaded GitHub file is not a valid APK package.",
+                    )
+                }
+                require(!report.hasPlayIntegrityLock) {
+                    tr(
+                        language,
+                        "نسخه گیت‌هاب هنوز دارای محافظت گوگل‌پلی است؛ نسخه بدون قفل را در GitHub Releases قرار دهید.",
+                        "This GitHub release APK still contains Google Play Pairip protection.",
+                    )
+                }
+
+                val safeFileName = asset.fileName
+                    .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    .ifBlank { "EsmFamil-GitHub-Passive-universal.apk" }
+                saveLocalApkFileToDownloads(
+                    context = context,
+                    sourceApk = tempApk,
+                    fileName = safeFileName,
+                    language = language,
+                )
+            } finally {
+                tempApk.delete()
+            }
+        }
+    }
+
+    private fun downloadUrlWithRedirects(
+        initialUrl: String,
+        destination: File,
+        userAgent: String,
+        onProgress: (Long, Long) -> Unit,
+    ) {
+        var currentUrl = initialUrl
+        var redirects = 0
+        while (redirects < 6) {
+            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
+                requestMethod = "GET"
+                connectTimeout = 10_000
+                readTimeout = 30_000
+                setRequestProperty("User-Agent", userAgent)
+                setRequestProperty("Accept", "application/octet-stream, application/vnd.android.package-archive, */*")
+            }
+            try {
+                val code = conn.responseCode
+                if (code in listOf(
+                        HttpURLConnection.HTTP_MOVED_PERM,
+                        HttpURLConnection.HTTP_MOVED_TEMP,
+                        HttpURLConnection.HTTP_SEE_OTHER,
+                        307,
+                        308,
+                    )
+                ) {
+                    val nextLocation = conn.getHeaderField("Location")?.trim()
+                    require(!nextLocation.isNullOrBlank()) { "GitHub download redirect missing Location header" }
+                    currentUrl = URL(URL(currentUrl), nextLocation).toString()
+                    redirects++
+                    continue
+                }
+                require(code in 200..299) { "HTTP $code while downloading APK from GitHub" }
+                val totalBytes = conn.contentLengthLong
+                val buffer = ByteArray(BUFFER_SIZE)
+                var downloaded = 0L
+                BufferedInputStream(conn.inputStream, BUFFER_SIZE).use { input ->
+                    FileOutputStream(destination).use { out ->
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            out.write(buffer, 0, read)
+                            downloaded += read
+                            onProgress(downloaded, totalBytes)
+                        }
+                    }
+                }
+                return
+            } finally {
+                conn.disconnect()
+            }
+        }
+        error("Too many redirects while downloading APK from GitHub")
+    }
+
+    private fun saveLocalApkFileToDownloads(
+        context: Context,
+        sourceApk: File,
+        fileName: String,
+        language: AppLanguage,
+    ): AppExportResult {
+        val mime = AppExportFormat.APK.mimeType
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = context.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.MIME_TYPE, mime)
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val itemUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: error("Could not create APK file in Downloads")
+            val bytesWritten = try {
+                resolver.openOutputStream(itemUri, "w")?.use { output ->
+                    sourceApk.inputStream().use { input -> copyStream(input, output) }
+                } ?: error("Could not open Downloads output stream")
+            } catch (t: Throwable) {
+                runCatching { resolver.delete(itemUri, null, null) }
+                throw t
+            }
+            resolver.update(
+                itemUri,
+                ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) },
+                null,
+                null,
+            )
+            return AppExportResult(
+                format = AppExportFormat.APK,
+                fileName = fileName,
+                savedLocationLabel = tr(
+                    language,
+                    "پوشه دانلود حافظه داخلی (Download/$fileName)",
+                    "Internal Storage Downloads (Download/$fileName)",
+                ),
+                bytesWritten = bytesWritten,
+                contentUri = itemUri,
+                splitWarningAttached = false,
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            val publicDownloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            val fallbackDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+            val targetDir = if (runCatching {
+                    if (!publicDownloads.exists()) publicDownloads.mkdirs()
+                    publicDownloads.canWrite()
+                }.getOrDefault(false)
+            ) {
+                publicDownloads
+            } else {
+                fallbackDir.apply { mkdirs() }
+            }
+            val targetFile = uniqueFileInDirectory(targetDir, fileName)
+            val bytesWritten = FileOutputStream(targetFile).use { output ->
+                sourceApk.inputStream().use { input -> copyStream(input, output) }
+            }
+            val shareableUri = runCatching {
+                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", targetFile)
+            }.getOrElse { Uri.fromFile(targetFile) }
+            return AppExportResult(
+                format = AppExportFormat.APK,
+                fileName = targetFile.name,
+                savedLocationLabel = tr(
+                    language,
+                    "پوشه دانلود (${targetFile.absolutePath})",
+                    "Downloads (${targetFile.absolutePath})",
+                ),
+                bytesWritten = bytesWritten,
+                contentUri = shareableUri,
+                splitWarningAttached = false,
+            )
+        }
     }
 
     fun buildOpenExportedFileIntent(

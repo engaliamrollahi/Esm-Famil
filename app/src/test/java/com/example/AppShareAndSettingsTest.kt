@@ -14,6 +14,7 @@ import com.example.model.GameSettings
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.EsmFamilTheme
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -36,7 +37,7 @@ class AppShareAndSettingsTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun `settingsScreen share toggle reveals direct send and save file with APK XAPK AAB options`() {
+    fun `settingsScreen share toggle reveals Google Play and GitHub save sections and removes flagged cards`() {
         composeRule.setContent {
             EsmFamilTheme(language = AppLanguage.PERSIAN) {
                 SettingsScreen(
@@ -52,6 +53,9 @@ class AppShareAndSettingsTest {
         }
         composeRule.waitForIdle()
 
+        // Removed Polyglot Settings card must not appear
+        composeRule.onNodeWithTag("settings_polyglot_card").assertDoesNotExist()
+
         // Initially collapsed
         composeRule.onNodeWithTag("settings_share_direct_button").assertDoesNotExist()
         composeRule.onNodeWithTag("settings_share_save_button").assertDoesNotExist()
@@ -60,24 +64,71 @@ class AppShareAndSettingsTest {
         composeRule.onNodeWithTag("settings_share_toggle").performScrollTo().performClick()
         composeRule.waitForIdle()
 
+        // Flagged red-outlined cards/buttons must not exist
+        composeRule.onNodeWithTag("settings_play_passive_card").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_share_compatibility_badge").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_share_safe_zip_button").assertDoesNotExist()
+
         composeRule.onNodeWithTag("settings_share_direct_button").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("ارسال مستقیم", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("settings_share_save_button").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("ذخیره فایل", useUnmergedTree = true).assertIsDisplayed()
 
-        // Formats stay collapsed until Save File is clicked
+        // Save sections stay collapsed until Save File is clicked
+        composeRule.onNodeWithTag("settings_save_google_play_section").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_save_github_section").assertDoesNotExist()
         composeRule.onNodeWithTag("settings_export_apk").assertDoesNotExist()
 
-        // Click Save File to reveal APK, XAPK, AAB
+        // Click Save File to reveal branded Google Play (Original) & GitHub (Play-Passive) sections
         composeRule.onNodeWithTag("settings_share_save_button").performScrollTo().performClick()
         composeRule.waitForIdle()
 
+        composeRule.onNodeWithTag("settings_save_google_play_section").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_export_apk").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_export_xapk").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_export_aab").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("گوگل‌پلی", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("APK", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("XAPK", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("AAB", useUnmergedTree = true).assertIsDisplayed()
+
+        composeRule.onNodeWithTag("settings_save_github_section").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_export_github_apk").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_share_github_link_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_open_github_releases_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("گیت‌هاب", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `appShareExporter extracts preferred universal APK asset from GitHub release JSON`() {
+        val sampleJson = """
+            {
+              "tag_name": "v72.0",
+              "html_url": "https://github.com/engaliamrollahi/Esm-Famil/releases/tag/v72.0",
+              "assets": [
+                {
+                  "name": "EsmFamil-notes.txt",
+                  "browser_download_url": "https://example.com/notes.txt"
+                },
+                {
+                  "name": "EsmFamil-arm64.apk",
+                  "browser_download_url": "https://github.com/engaliamrollahi/Esm-Famil/releases/download/v72.0/EsmFamil-arm64.apk"
+                },
+                {
+                  "name": "EsmFamil-v72.0-universal.apk",
+                  "browser_download_url": "https://github.com/engaliamrollahi/Esm-Famil/releases/download/v72.0/EsmFamil-v72.0-universal.apk"
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsed = AppShareExporter.extractCleanApkAssetFromReleaseJson(sampleJson)
+        assertTrue(parsed != null)
+        assertEquals("EsmFamil-v72.0-universal.apk", parsed!!.fileName)
+        assertEquals(
+            "https://github.com/engaliamrollahi/Esm-Famil/releases/download/v72.0/EsmFamil-v72.0-universal.apk",
+            parsed.downloadUrl,
+        )
+        assertEquals("v72.0", parsed.tagName)
     }
 
     @Test

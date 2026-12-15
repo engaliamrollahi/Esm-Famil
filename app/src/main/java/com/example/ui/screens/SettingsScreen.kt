@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.GppBad
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VpnKey
@@ -87,7 +86,6 @@ import com.example.ui.components.GeminiTextAssistCard
 import com.example.ui.components.LanguageAndBehaviorCard
 import com.example.ui.components.PerformanceBatteryAndMotionCard
 import com.example.ui.components.SectionInfoBadgeButton
-import com.example.ui.components.SettingsPolyglotEngineCard
 import com.example.ui.components.SettingsResetCard
 import com.example.ui.components.TypographyCustomizationCard
 import com.example.ui.components.cardFilterChipColors
@@ -209,7 +207,6 @@ fun SettingsScreen(
     var performanceExpanded by rememberSaveable { mutableStateOf(false) }
     var behaviorExpanded by rememberSaveable { mutableStateOf(false) }
     var rulesExpanded by rememberSaveable { mutableStateOf(false) }
-    var polyglotExpanded by rememberSaveable { mutableStateOf(false) }
     var resetExpanded by rememberSaveable { mutableStateOf(false) }
 
     fun selectFilter(filter: SettingsCategoryFilter) {
@@ -234,7 +231,6 @@ fun SettingsScreen(
                 behaviorExpanded = true
             }
             SettingsCategoryFilter.DATA -> {
-                polyglotExpanded = true
                 resetExpanded = true
             }
         }
@@ -280,8 +276,8 @@ fun SettingsScreen(
                     Text(
                         text = tr(
                             lang,
-                            "پیش‌فرض لاجوردی شاهانه، نور ماه و توربو • هوش مصنوعی، فونت، صدا، قوانین، حالت منفعل و هسته ۵‌زبانه",
-                            "Royal Lapis, Moonlight & Turbo defaults • AI studio, 3D cards, fonts, music/SFX, rules, Play-passive & polyglot engine",
+                            "پیش‌فرض لاجوردی شاهانه، نور ماه و توربو • هوش مصنوعی، فونت، صدا، قوانین و اشتراک گوگل‌پلی/گیت‌هاب",
+                            "Royal Lapis, Moonlight & Turbo defaults • AI studio, 3D cards, fonts, music/SFX, rules & Play/GitHub share",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -291,8 +287,8 @@ fun SettingsScreen(
                     infoTitle = tr(lang, "استودیو تنظیمات برنامه", "Settings & Customization Studio"),
                     infoBody = tr(
                         lang,
-                        "پیکربندی پیش‌فرض نسخه جدید شامل تم «لاجوردی شاهانه»، کادرهای «هم‌رنگ تم»، گوشه‌های «نرم و گرد»، پس‌زمینه «نور ماه»، سرعت «توربو» و قوانین «بدون زمان / ۱ دور / تایید استاپ» است. در این بخش می‌توانید تمام گزینه‌های AI (Gemini/ChatGPT)، فونت، موزیک و افکت‌ها، اشتراک‌گذاری ایمن APK/XAPK/ZIP و بنچمارک ۵‌زبانه را شخصی‌سازی کنید.",
-                        "New defaults start with Royal Lapis Sapphire, Theme-Matched Pill-Soft cards, Night Moonlight scenery, Turbo speed, and Unlimited / 1-Round / Stop-Confirmation rules. Customize AI, fonts, audio, Play-passive safe sharing, and the 5-language Polyglot engine below.",
+                        "پیکربندی پیش‌فرض نسخه جدید شامل تم «لاجوردی شاهانه»، کادرهای «هم‌رنگ تم»، گوشه‌های «نرم و گرد»، پس‌زمینه «نور ماه»، سرعت «توربو» و قوانین «بدون زمان / ۱ دور / تایید استاپ» است. در این بخش می‌توانید تمام گزینه‌های AI (Gemini/ChatGPT)، فونت، موزیک و افکت‌ها و ذخیره فایل در دو بخش مجزای گوگل‌پلی (اورجینال) و گیت‌هاب (منفعل) را مدیریت کنید.",
+                        "New defaults start with Royal Lapis Sapphire, Theme-Matched Pill-Soft cards, Night Moonlight scenery, Turbo speed, and Unlimited / 1-Round / Stop-Confirmation rules. Customize AI, fonts, audio, and two-tier Play/GitHub package export below.",
                     ),
                     testTagName = "settings_header_info_btn",
                 )
@@ -316,8 +312,8 @@ fun SettingsScreen(
                     infoTitle = tr(lang, "نوار وضعیت سریع تنظیمات", "Quick Settings Status Strip"),
                     infoBody = tr(
                         lang,
-                        "این قرص‌های وضعیت خلاصه وضعیت فعلی AI، تم، فونت، ولوم موزیک و افکت، سرعت/باتری، قوانین و حالت منفعل گوگل‌پلی را نشان می‌دهند. با لمس هر قرص مستقیماً به همان بخش می‌روید.",
-                        "These live pills summarize AI, theme, font, music/SFX volumes, speed/battery, rules, and Play-Passive status. Tap any pill to jump straight to that section.",
+                        "این قرص‌های وضعیت خلاصه وضعیت فعلی AI، تم، فونت، ولوم موزیک و افکت، سرعت/باتری و قوانین بازی را نشان می‌دهند. با لمس هر قرص مستقیماً به همان بخش می‌روید.",
+                        "These live pills summarize AI, theme, font, music/SFX volumes, speed/battery, and gameplay rules. Tap any pill to jump straight to that section.",
                     ),
                     testTagName = "settings_overview_info_btn",
                     badgeSize = 23.dp,
@@ -506,19 +502,10 @@ fun SettingsScreen(
                 )
             }
 
-            // Category 4: App Share, Polyglot Architecture & Settings/Stats Reset
+            // Category 4: App Share & Settings/Stats Reset
             if (selectedFilter == SettingsCategoryFilter.ALL || selectedFilter == SettingsCategoryFilter.DATA) {
                 AppShareSettingsCard(
                     language = lang,
-                    playPassiveMode = settings.playPassiveMode,
-                    onSetPlayPassiveMode = onSetPlayPassiveMode,
-                    onShowMessage = onShowMessage,
-                )
-
-                SettingsPolyglotEngineCard(
-                    language = lang,
-                    expanded = polyglotExpanded,
-                    onToggle = { polyglotExpanded = !polyglotExpanded },
                     onShowMessage = onShowMessage,
                 )
 
@@ -626,16 +613,6 @@ private fun SettingsOverviewStrip(
             label = "${formatDuration(settings.timerSeconds, language)} • ${settings.botDifficulty.title(language)}",
             accent = com.example.ui.components.cardSurfaceAccent(EmeraldPlay),
             onClick = { onJumpToFilter(SettingsCategoryFilter.GAMEPLAY) },
-        )
-        OverviewPill(
-            icon = Icons.Rounded.Security,
-            label = if (settings.playPassiveMode) {
-                tr(language, "مستقل از گوگل‌پلی", "Play-Passive")
-            } else {
-                tr(language, "همگام‌سازی خودکار Play", "Auto Play Sync")
-            },
-            accent = com.example.ui.components.cardSurfaceAccent(if (settings.playPassiveMode) EmeraldPlay else LapisBlue),
-            onClick = { onJumpToFilter(SettingsCategoryFilter.DATA) },
         )
     }
 }

@@ -3181,3 +3181,77 @@ fun HeartsShopDialog(
         },
     )
 }
+
+@Composable
+fun GooglePlayLogoBadge(
+    size: Dp = 44.dp,
+    modifier: Modifier = Modifier,
+) {
+    val lang = currentAppLanguage()
+    val cornerRadius = (size.value * 0.32f).dp
+    val pad = (size.value * 0.11f).dp
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(size)
+            .shadow(4.dp, RoundedCornerShape(cornerRadius))
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(Color.White)
+            .border(1.4.dp, RoyalGold.copy(alpha = 0.45f), RoundedCornerShape(cornerRadius))
+            .padding(pad),
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_logo_google_play),
+            contentDescription = tr(lang, "لوگوی گوگل پلی", "Google Play Logo"),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+@Composable
+fun GitHubLogoBadge(
+    size: Dp = 44.dp,
+    modifier: Modifier = Modifier,
+) {
+    val pad = (size.value * 0.145f).dp
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(size)
+            .shadow(4.dp, CircleShape)
+            .clip(CircleShape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(Color(0xFF2B3137), Color(0xFF161B22)),
+                ),
+            )
+            .border(1.4.dp, Color.White.copy(alpha = 0.28f), CircleShape),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(pad)) {
+            val w = this.size.width
+            val h = this.size.height
+
+            val octocat = Path().apply {
+                moveTo(w * 0.36f, h * 0.96f)
+                lineTo(w * 0.36f, h * 0.80f)
+                cubicTo(w * 0.20f, h * 0.84f, w * 0.15f, h * 0.72f, w * 0.08f, h * 0.69f)
+                cubicTo(w * 0.14f, h * 0.66f, w * 0.20f, h * 0.71f, w * 0.23f, h * 0.74f)
+                cubicTo(w * 0.27f, h * 0.77f, w * 0.31f, h * 0.76f, w * 0.36f, h * 0.74f)
+                cubicTo(w * 0.36f, h * 0.70f, w * 0.38f, h * 0.68f, w * 0.39f, h * 0.66f)
+                cubicTo(w * 0.21f, h * 0.64f, w * 0.14f, h * 0.49f, w * 0.20f, h * 0.32f)
+                cubicTo(w * 0.18f, h * 0.26f, w * 0.19f, h * 0.18f, w * 0.22f, h * 0.13f)
+                cubicTo(w * 0.28f, h * 0.14f, w * 0.35f, h * 0.19f, w * 0.38f, h * 0.22f)
+                cubicTo(w * 0.46f, h * 0.20f, w * 0.54f, h * 0.20f, w * 0.62f, h * 0.22f)
+                cubicTo(w * 0.65f, h * 0.19f, w * 0.72f, h * 0.14f, w * 0.78f, h * 0.13f)
+                cubicTo(w * 0.81f, h * 0.18f, w * 0.82f, h * 0.26f, w * 0.80f, h * 0.32f)
+                cubicTo(w * 0.86f, h * 0.49f, w * 0.79f, h * 0.64f, w * 0.61f, h * 0.66f)
+                cubicTo(w * 0.64f, h * 0.69f, w * 0.64f, h * 0.73f, w * 0.64f, h * 0.80f)
+                lineTo(w * 0.64f, h * 0.96f)
+                close()
+            }
+            drawPath(path = octocat, color = Color.White)
+        }
+    }
+}
+

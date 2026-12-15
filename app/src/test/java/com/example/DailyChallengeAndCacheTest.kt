@@ -160,6 +160,7 @@ class DailyChallengeAndCacheTest {
         )
         var completionCount = 0
 
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             EsmFamilTheme(language = AppLanguage.PERSIAN) {
                 GamePlayScreen(
@@ -173,6 +174,7 @@ class DailyChallengeAndCacheTest {
                 )
             }
         }
+        composeRule.mainClock.advanceTimeBy(200L)
 
         composeRule.onNodeWithTag("input_${spec.categories.first().id}").assertExists()
         val omitted = Category.entries.first { it !in spec.categories }

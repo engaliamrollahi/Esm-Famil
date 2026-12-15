@@ -325,10 +325,10 @@ private fun HowToPlaySection(lang: com.example.model.AppLanguage) {
     )
     GuideStepCard(
         stepNumber = 6,
-        title = tr("اشتراک‌گذاری بدون خطای گوگل‌پلی و بازار + حالت کاملاً منفعل", "Zero-Restriction Play & Bazaar Sharing + Play-Passive Mode"),
+        title = tr("اشتراک‌گذاری و ذخیره دوقسمتی (گوگل‌پلی و گیت‌هاب)", "Two-Tier Share & Save File (Google Play & GitHub)"),
         description = tr(
-            "در تنظیمات ← اشتراک‌گذاری، نسخه کامل همه پردازنده‌ها (اندروید ۷ تا ۱۶) به‌صورت پیش‌فرض در «حالت کاملاً منفعل از گوگل‌پلی» اجرا می‌شود تا هیچ محدودیت یا اتصال اجباری به سرویس گوگل نداشته باشد. هنگام ارسال مستقیم یا ذخیره APK / XAPK روی نسخه‌های کافه‌بازار و گیت‌هاب فایل کامل مستقیماً آماده می‌شود؛ اما اگر روی فایل نصبی گوگل‌پلی قفل Pairip شناسایی شود، پنجره محافظ گوشی دوم فعال شده و با ۱ لمس لینک مستقیم APK آزاد گیت‌هاب، لینک کافه‌بازار یا لینک گوگل‌پلی را می‌فرستد تا گوشی مقابل هرگز خطای «دریافت این برنامه از Play» را نبیند.",
-            "In Settings → Share App, Google Play Passive Mode is enabled by default so no automatic Play background checks or restrictions run on Bazaar, sideloaded, or Play-free phones. Clean GitHub and Cafe Bazaar universal APKs export directly, while Play-locked (Pairip) or split binaries automatically trigger the Second-Phone Protection Guard with 1-tap Clean GitHub APK, Cafe Bazaar, or Google Play link sharing so the receiver never hits 'Get this app from Play'.",
+            "در تنظیمات ← اشتراک‌گذاری و خروجی نصبی می‌توانید فایل همه پردازنده‌ها (اندروید ۷ تا ۱۶) را مستقیماً بفرستید یا در «ذخیره فایل» بین دو بخش مجزا با لوگوی اختصاصی انتخاب کنید: ۱) «گوگل‌پلی (نسخه اورجینال)» برای ذخیره APK / XAPK / AAB و ۲) «گیت‌هاب (نسخه کاملاً منفعل از گوگل‌پلی)» برای دانلود مستقیم APK آزاد در پوشه دانلود یا اشتراک لینک؛ تا روی گوشی دوم بدون خطای «دریافت این برنامه از Play» نصب و اجرا شود.",
+            "In Settings → Share App, send the universal All-CPU package directly or expand Save File to choose between two logo-badged sections: 1) Google Play (Original APK/XAPK/AAB) and 2) GitHub (Fully Play-Passive clean APK download & link share) so a second phone installs and runs without any 'Get this app from Play' block.",
         ),
         icon = Icons.Rounded.AutoAwesome,
     )
@@ -345,8 +345,8 @@ private fun HowToPlaySection(lang: com.example.model.AppLanguage) {
         stepNumber = 8,
         title = tr("هسته ۵ زبانه (Kotlin • Java 11 • JS • Python 3 • C/C++)", "5-Language Polyglot Engine (Kotlin, Java, JS, Python & C/C++)"),
         description = tr(
-            "برای سرعت، دقت یونیکد و تحلیل هوشمند، پردازش‌های برنامه بین کاتلین، هسته جاوا ۱۱ (نرمال‌سازی و داوری ۱۰/۵/۰)، موتور جاوا اسکریپت ES6 با Rhino، اسکریپت پایتون ۳ (شاخص تسلط و تایمر) و هسته C11/C++17 JNI تقسیم شده‌اند. در تنظیمات ← اشتراک و بازنشانی می‌توانید تست زنده هر ۵ موتور را ببینید.",
-            "Core logic spans Kotlin, Java 11 (Unicode normalization & 10/5/0 matrix), offline Rhino ES6 JavaScript, on-device Python 3 analytics scripts, and C11/C++17 JNI bindings. Open Settings → Share & Reset to run the live 5-engine benchmark.",
+            "برای سرعت، دقت یونیکد و تحلیل هوشمند، پردازش‌های برنامه بین کاتلین، هسته جاوا ۱۱ (نرمال‌سازی و داوری ۱۰/۵/۰)، موتور جاوا اسکریپت ES6 با Rhino، اسکریپت پایتون ۳ (شاخص تسلط و تایمر) و هسته C11/C++17 JNI به‌صورت خودکار در پس‌زمینه همکاری می‌کنند.",
+            "Core logic spans Kotlin, Java 11 (Unicode normalization & 10/5/0 matrix), offline Rhino ES6 JavaScript, on-device Python 3 analytics scripts, and C11/C++17 JNI bindings working seamlessly under the hood.",
         ),
         icon = Icons.Rounded.Bolt,
     )

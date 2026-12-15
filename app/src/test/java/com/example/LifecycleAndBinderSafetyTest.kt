@@ -90,23 +90,19 @@ class LifecycleAndBinderSafetyTest {
         // Expand Features dropdown
         composeRule.onNodeWithTag("about_features_toggle").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("پوشش کامل ۲۰ دسته‌بندی و ۳۲ حرف", useUnmergedTree = true)
+        composeRule.onNodeWithText("پوشش کامل ۲۰ دسته‌بندی و ۳۲ حرف الفبا", substring = true, useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
 
-        // Expand Changelog dropdown
+        // Expand Changelog dropdown and latest 10-build batch details
         composeRule.onNodeWithTag("about_changelog_toggle").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("changelog_v29").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("changelog_v28").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("changelog_v27").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("changelog_v26").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("changelog_v25").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("changelog_v24").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("changelog_v23").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("changelog_v22").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("changelog_v21").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("changelog_v20").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("changelog_batch_71_73").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("changelog_batch_details_71_73").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("changelog_v73").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("changelog_v72").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("changelog_v71").performScrollTo().assertIsDisplayed()
 
         // Expand Permissions dropdown
         composeRule.onNodeWithTag("about_permissions_toggle").performScrollTo().performClick()
@@ -115,9 +111,9 @@ class LifecycleAndBinderSafetyTest {
             .performScrollTo()
             .assertIsDisplayed()
 
-        // Google Play Rate & Review Card + Bottom Official Links
-        composeRule.onNodeWithTag("about_rate_review_button").performScrollTo().assertIsDisplayed()
+        // Official Store & Release Links (Google Play, Cafe Bazaar & GitHub)
         composeRule.onNodeWithTag("about_google_play_link").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("about_bazaar_link").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("about_github_link").performScrollTo().assertIsDisplayed()
     }
 }

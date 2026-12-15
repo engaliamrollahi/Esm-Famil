@@ -167,6 +167,7 @@ object ReleaseHistoryCatalog {
 
         // Day 20: 2026-12-15 (۱۴۰۵/۰۹/۲۴ - ۲۴ آذر)
         VersionChangeEntry(72, "2026-12-15", "تنظیمات پیش‌فرض جدید (لاجوردی شاهانه و نور ماه) + خوانایی یکدست بخش تقلب", "Updated Royal Lapis & Moonlight Defaults + Unified Readable Cheat Library", "به‌روزرسانی تنظیمات پیش‌فرض کل برنامه مطابق چیدمان استودیویی جدید: تم «لاجوردی شاهانه» با کادرهای «هم‌رنگ تم اصلی برنامه» و گوشه‌های «نرم و گرد»، پس‌زمینه شب «نور ماه»، سرعت «توربو»، قانون «بدون زمان» و «۱ دور»، سطح ربات «متوسط» با هوش ۷/۱۰ و سرعت ۶/۱۰، و فعال‌سازی «تایید قبل از استاپ»؛ به‌همراه یکپارچه‌سازی فیلترها و سرصفحه بخش تقلب داخل کادر هم‌رنگ سایر کارت‌ها و اصلاح کنتراست دکمه‌های دستیار جمنای/چت‌جی‌پی‌تی برای خوانایی کامل متن.", "Updated app-wide default configuration to Royal Lapis Sapphire palette with Theme-Matched cards and Pill-Soft corners, Night Moonlight atmosphere, Turbo speed preset, Unlimited round timer with 1 round, Medium AI bot (7/10 intelligence, 6/10 speed), and Confirm Before Stop enabled; plus enclosed the Word Library / Cheat header & filters inside a theme-matched 3D card and fixed button text contrast in the AI Word Finder card."),
+        VersionChangeEntry(73, "2026-12-15", "ذخیره دوقسمتی گوگل‌پلی و گیت‌هاب + خلوت‌سازی تنظیمات", "Two-Tier Play/GitHub Save File & Cleaner Settings", "حذف کارت‌های اضافه از تنظیمات اشتراک‌گذاری و معماری چندزبانه، و تقسیم‌بندی بخش «ذخیره فایل» به دو بخش دارای لوگو: «گوگل‌پلی (نسخه اورجینال)» و «گیت‌هاب (نسخه کاملاً منفعل از گوگل‌پلی)» با دانلود مستقیم APK آزاد و اشتراک لینک گیت‌هاب.", "Removed extra Share warning/Safe-ZIP/Passive-toggle and Polyglot cards from Settings, and split Save File into two branded sections: Google Play (Original) and GitHub (Play-Passive) with direct clean APK download & GitHub link sharing."),
     )
 
     fun groupedBatches(batchSize: Int = 10, newestFirst: Boolean = true): List<ChangelogBatch> {
@@ -221,8 +222,8 @@ object ReleaseHistoryCatalog {
             "3D beveled cards, Daily Coin Packs, single-row 4-item HUD, Quiz-Blue frames, 0–100% Music/SFX sliders, Universal All-CPU APK Share, Play Passive Mode, corner (i) info guides everywhere & theme-matched Rules/Gift Code/FAQ cards.",
         )
         71 -> Pair(
-            "معماری چندزبانه ۵‌گانه (Kotlin، Java 11، JavaScript ES6، Python 3 و C11/C++17 JNI)، پیش‌فرض استودیویی لاجوردی شاهانه + نور ماه + توربو و بهبود خوانایی کادرهای بخش تقلب.",
-            "5-language Polyglot architecture (Kotlin, Java 11, JS ES6, Python 3 & C11/C++17 JNI), new Royal Lapis + Moonlight + Turbo defaults, and unified readable Cheat Word Library cards.",
+            "معماری چندزبانه ۵‌گانه، پیش‌فرض لاجوردی شاهانه + نور ماه + توربو، بهبود بخش تقلب، خلوت‌سازی تنظیمات و ذخیره دوقسمتی گوگل‌پلی (اورجینال) و گیت‌هاب (منفعل).",
+            "5-language Polyglot architecture, Royal Lapis + Moonlight + Turbo defaults, readable Cheat Word Library, cleaner Settings, and two-tier Google Play (Original) / GitHub (Play-Passive) Save File export.",
         )
         else -> {
             val faTitles = chunk.map { it.titleFa }.distinct().take(3).joinToString(" • ")

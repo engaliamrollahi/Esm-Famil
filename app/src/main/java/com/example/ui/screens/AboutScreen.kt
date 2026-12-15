@@ -150,6 +150,8 @@ import com.example.ui.components.AboutQuizQuickActionsGrid
 import com.example.ui.components.AiReadAloudButton
 import com.example.ui.components.AutoReadAloudEffect
 import com.example.ui.components.Game3DSurfaceCard
+import com.example.ui.components.GitHubLogoBadge
+import com.example.ui.components.GooglePlayLogoBadge
 import com.example.ui.components.QuizStyleFaqDialog
 import com.example.ui.components.QuizStylePromoGiftDialog
 import com.example.ui.components.QuizStyleRulesDialog
@@ -891,10 +893,10 @@ fun AboutScreen(
                     AboutFeatureRow(
                         icon = Icons.Rounded.Folder,
                         accent = RoyalGold,
-                        title = tr("۱۶. اشتراک‌گذاری ایمن کافه‌بازار و گوگل‌پلی + حالت کاملاً منفعل", "16. Safe Bazaar & Play Sharing + Google Play Passive Mode"),
+                        title = tr("۱۶. ذخیره و اشتراک دوقسمتی گوگل‌پلی و گیت‌هاب", "16. Dual Google Play & GitHub Package Export & Share"),
                         subtitle = tr(
-                            "خروجی کامل همه CPUها (اندروید ۷ تا ۱۶) با ذخیره APK / XAPK / AAB و ZIP امن، تشخیص خودکار قفل Pairip گوگل‌پلی و نسخه کافه‌بازار، ارسال لینک مستقیم گیت‌هاب/بازار/پلی با سپر محافظ گوشی دوم، و حالت پیش‌فرض منفعل از بررسی‌های پس‌زمینه گوگل‌پلی.",
-                            "Full All-CPU (Android 7–16) APK/XAPK/AAB & Safe ZIP export, automatic Pairip Play-lock & Cafe Bazaar detection, Share Protection Guard with 1-tap GitHub APK / Bazaar / Play links, and default Google Play Passive isolation mode.",
+                            "ارسال مستقیم نسخه همه CPUها (اندروید ۷ تا ۱۶) و بخش ذخیره فایل تفکیک‌شده با لوگوی اختصاصی: «گوگل‌پلی (نسخه اورجینال APK/XAPK/AAB)» و «گیت‌هاب (نسخه کاملاً منفعل از گوگل‌پلی)» با دانلود مستقیم و اشتراک لینک جهت نصب بدون خطا روی گوشی دوم.",
+                            "Direct All-CPU (Android 7–16) APK share plus branded two-part Save File: Google Play (Original APK/XAPK/AAB) and GitHub (Play-Passive clean APK download & link share) for restriction-free second-phone installs.",
                         ),
                     )
                     AboutFeatureRow(
@@ -911,8 +913,8 @@ fun AboutScreen(
                         accent = PersianTeal,
                         title = tr("۱۸. معماری چندزبانه ۵‌گانه (Kotlin • Java • JS • Python • C/C++)", "18. 5-Language Polyglot Core (Kotlin, Java, JS, Python, C/C++)"),
                         subtitle = tr(
-                            "اجرای همزمان و آفلاین کاتلین، هسته جاوا ۱۱، موتور جاوا اسکریپت Rhino ES6، مفسر پایتون ۳ و بایندینگ C11/C++17 JNI (با تست و بنچمارک زنده در تنظیمات) کاملاً منطبق با قوانین گوگل‌پلی.",
-                            "Offline Play-compliant execution combining Kotlin, Java 11 kernels, Rhino ES6 JavaScript, on-device Python 3 telemetry scripts & C11/C++17 JNI bindings with live benchmarks in Settings.",
+                            "اجرای همزمان و آفلاین کاتلین، هسته جاوا ۱۱، موتور جاوا اسکریپت Rhino ES6، مفسر پایتون ۳ و بایندینگ C11/C++17 JNI در پس‌زمینه بازی و تحلیل کارنامه، کاملاً منطبق با قوانین گوگل‌پلی.",
+                            "Offline Play-compliant execution combining Kotlin, Java 11 kernels, Rhino ES6 JavaScript, on-device Python 3 telemetry scripts & C11/C++17 JNI bindings under the hood.",
                         ),
                     )
                 }
@@ -1378,8 +1380,8 @@ fun AboutScreen(
                         accent = RoyalGold,
                         title = tr("حافظه داخلی (پوشه دانلود)", "Internal Storage (Downloads)"),
                         subtitle = tr(
-                            "برای ذخیره فایل بک‌آپ و خروجی نصبی برنامه (APK جامع، ZIP امن، XAPK و AAB) در پوشه دانلود، اشتراک‌گذاری مستقیم و نگهداری آفلاین پیشرفت بازی (بدون دسترسی نصب پنهان).",
-                            "Used to save universal APK, Safe ZIP, XAPK, and AAB exports in Downloads, share directly, and keep offline progress (with zero hidden package-install permissions).",
+                            "برای ذخیره فایل نصبی گوگل‌پلی (APK، XAPK، AAB) و دانلود APK آزاد گیت‌هاب در پوشه دانلود، اشتراک‌گذاری مستقیم و نگهداری آفلاین پیشرفت بازی (بدون دسترسی نصب پنهان).",
+                            "Used to save Google Play original packages (APK, XAPK, AAB) or download the clean Play-passive GitHub APK to Downloads, share directly, and keep offline progress (with zero hidden install permissions).",
                         ),
                     )
                     AboutFeatureRow(
@@ -2955,77 +2957,6 @@ private fun TelegramLogoBadge(size: Dp = 44.dp) {
         )
     }
 }
-
-@Composable
-private fun GooglePlayLogoBadge(size: Dp = 44.dp) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(size)
-            .shadow(4.dp, RoundedCornerShape(14.dp))
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White)
-            .border(1.4.dp, RoyalGold.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-            .padding(5.dp),
-    ) {
-        Image(
-            painter = painterResource(id = R.drawable.ic_logo_google_play),
-            contentDescription = tr("لوگوی گوگل پلی", "Google Play Logo"),
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
-}
-
-@Composable
-private fun GitHubLogoBadge(size: Dp = 44.dp) {
-    // Sleek GitHub Invertocat circle mark
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(size)
-            .shadow(4.dp, CircleShape)
-            .clip(CircleShape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFF2B3137), Color(0xFF161B22)),
-                )
-            )
-            .border(1.4.dp, Color.White.copy(alpha = 0.28f), CircleShape),
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(6.5.dp)) {
-            val w = this.size.width
-            val h = this.size.height
-
-            val octocat = Path().apply {
-                // Bottom-left shoulder
-                moveTo(w * 0.36f, h * 0.96f)
-                lineTo(w * 0.36f, h * 0.80f)
-                // Signature S-curve Octocat tail
-                cubicTo(w * 0.20f, h * 0.84f, w * 0.15f, h * 0.72f, w * 0.08f, h * 0.69f)
-                cubicTo(w * 0.14f, h * 0.66f, w * 0.20f, h * 0.71f, w * 0.23f, h * 0.74f)
-                cubicTo(w * 0.27f, h * 0.77f, w * 0.31f, h * 0.76f, w * 0.36f, h * 0.74f)
-                cubicTo(w * 0.36f, h * 0.70f, w * 0.38f, h * 0.68f, w * 0.39f, h * 0.66f)
-                // Left cheek silhouette up to left ear
-                cubicTo(w * 0.21f, h * 0.64f, w * 0.14f, h * 0.49f, w * 0.20f, h * 0.32f)
-                cubicTo(w * 0.18f, h * 0.26f, w * 0.19f, h * 0.18f, w * 0.22f, h * 0.13f)
-                cubicTo(w * 0.28f, h * 0.14f, w * 0.35f, h * 0.19f, w * 0.38f, h * 0.22f)
-                // Forehead arch between cat ears
-                cubicTo(w * 0.46f, h * 0.20f, w * 0.54f, h * 0.20f, w * 0.62f, h * 0.22f)
-                // Right ear & right cheek
-                cubicTo(w * 0.65f, h * 0.19f, w * 0.72f, h * 0.14f, w * 0.78f, h * 0.13f)
-                cubicTo(w * 0.81f, h * 0.18f, w * 0.82f, h * 0.26f, w * 0.80f, h * 0.32f)
-                cubicTo(w * 0.86f, h * 0.49f, w * 0.79f, h * 0.64f, w * 0.61f, h * 0.66f)
-                // Right shoulder down to bottom rim
-                cubicTo(w * 0.64f, h * 0.69f, w * 0.64f, h * 0.73f, w * 0.64f, h * 0.80f)
-                lineTo(w * 0.64f, h * 0.96f)
-                close()
-            }
-            drawPath(path = octocat, color = Color.White)
-        }
-    }
-}
-
 
 @Composable
 private fun CoffeeTeSupportCard(
