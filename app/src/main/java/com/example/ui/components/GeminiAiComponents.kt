@@ -232,7 +232,6 @@ fun GeminiWordFinderCard(
 
     Game3DSurfaceCard(
         cornerRadius = 18.dp,
-        borderColor = RoyalGold.copy(alpha = 0.72f),
         contentPadding = 14.dp,
         infoTitle = tr("دستیار کلمه‌ساز هوشمند ($aiBrand)", "$aiBrand Word Finder AI Guide"),
         infoBody = tr(
@@ -307,6 +306,7 @@ fun GeminiWordFinderCard(
                 }
             }
 
+            val tipsAccent = cardSurfaceAccent(LapisBlue)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -315,7 +315,10 @@ fun GeminiWordFinderCard(
                     onClick = onSuggestWords,
                     enabled = state !is GeminiWordFinderUiState.Loading,
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PersianTeal),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PersianTeal,
+                        contentColor = Color.White,
+                    ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1.2f)
@@ -325,6 +328,7 @@ fun GeminiWordFinderCard(
                     Icon(
                         imageVector = Icons.Rounded.AutoAwesome,
                         contentDescription = null,
+                        tint = Color.White,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -332,6 +336,7 @@ fun GeminiWordFinderCard(
                         text = tr("کلمات ۱۰ امتیازی", "10-pt Words"),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
+                        color = Color.White,
                     )
                 }
 
@@ -339,7 +344,11 @@ fun GeminiWordFinderCard(
                     onClick = onStreamTips,
                     enabled = state !is GeminiWordFinderUiState.Loading,
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, LapisBlue.copy(alpha = 0.6f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = cardInnerSurfaceColor(LapisBlue, 0.14f),
+                        contentColor = tipsAccent,
+                    ),
+                    border = BorderStroke(1.dp, tipsAccent.copy(alpha = 0.65f)),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -349,7 +358,7 @@ fun GeminiWordFinderCard(
                     Icon(
                         imageVector = Icons.Rounded.TipsAndUpdates,
                         contentDescription = null,
-                        tint = LapisBlue,
+                        tint = tipsAccent,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -357,7 +366,7 @@ fun GeminiWordFinderCard(
                         text = tr("ترفند حرف", "Letter Tips"),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = LapisBlue,
+                        color = tipsAccent,
                     )
                 }
             }
@@ -473,7 +482,7 @@ fun GeminiWordFinderCard(
                                             Icon(
                                                 imageVector = Icons.Rounded.ContentCopy,
                                                 contentDescription = tr("کپی کلمه", "Copy word"),
-                                                tint = EmeraldPlay,
+                                                tint = cardSurfaceAccent(EmeraldPlay),
                                                 modifier = Modifier.size(14.dp),
                                             )
                                         }
@@ -503,10 +512,11 @@ fun GeminiWordFinderCard(
                     }
 
                     is GeminiWordFinderUiState.Error -> {
+                        val safeErrorTint = cardSurfaceAccent(ScoreZeroRed)
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = ScoreZeroRed.copy(alpha = 0.1f),
-                            border = BorderStroke(1.dp, ScoreZeroRed.copy(alpha = 0.4f)),
+                            color = ScoreZeroRed.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, safeErrorTint.copy(alpha = 0.55f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("gemini_word_finder_error"),
@@ -522,20 +532,20 @@ fun GeminiWordFinderCard(
                                     Icon(
                                         imageVector = Icons.Rounded.ErrorOutline,
                                         contentDescription = null,
-                                        tint = ScoreZeroRed,
+                                        tint = safeErrorTint,
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Text(
                                         text = state.message,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = ScoreZeroRed,
+                                        color = safeErrorTint,
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
                                 OutlinedButton(
                                     onClick = onSuggestWords,
                                     shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(1.dp, ScoreZeroRed.copy(alpha = 0.55f)),
+                                    border = BorderStroke(1.dp, safeErrorTint.copy(alpha = 0.65f)),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                     modifier = Modifier
                                         .align(Alignment.End)
@@ -545,7 +555,7 @@ fun GeminiWordFinderCard(
                                     Icon(
                                         imageVector = Icons.Rounded.Refresh,
                                         contentDescription = null,
-                                        tint = ScoreZeroRed,
+                                        tint = safeErrorTint,
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -553,7 +563,7 @@ fun GeminiWordFinderCard(
                                         text = tr("تلاش مجدد", "Retry"),
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = ScoreZeroRed,
+                                        color = safeErrorTint,
                                     )
                                 }
                             }

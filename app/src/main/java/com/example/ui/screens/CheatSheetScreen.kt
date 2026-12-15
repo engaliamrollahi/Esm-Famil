@@ -63,7 +63,10 @@ import com.example.model.PersianTextHelper
 import com.example.ui.components.Game3DSurfaceCard
 import com.example.ui.components.GeminiWordFinderCard
 import com.example.ui.components.LetterTileBadge
-import com.example.ui.components.SectionInfoBadgeButton
+import com.example.ui.components.cardFilterChipColors
+import com.example.ui.components.cardInnerSurfaceColor
+import com.example.ui.components.cardOutlinedTextFieldColors
+import com.example.ui.components.cardSurfaceAccent
 import com.example.ui.components.categoryIcon
 import com.example.ui.localization.currentAppLanguage
 import com.example.ui.localization.formatNum
@@ -177,192 +180,190 @@ fun CheatSheetScreen(
                 .padding(top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                LetterTileBadge(letter = selectedLetter, size = 50.dp)
-                if (scriptMode == LibraryScriptMode.ENGLISH) {
-                    LetterTileBadge(letter = mappedEnglishLetter, size = 50.dp)
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoStories,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            text = tr("کتابخانه کلمات اسم فامیل", "Esm Famil Word Library"),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    val subtitleText = when (scriptMode) {
-                        LibraryScriptMode.PERSIAN -> tr(
-                            "پیشنهادهای فارسی برای تمام ۲۰ بخش حرف «$selectedLetter»",
-                            "Persian examples across all 20 categories for «$selectedLetter»",
-                        )
-                        LibraryScriptMode.FINGLISH -> tr(
-                            "مثال‌های فینگلیش + معادل فارسی برای حرف «$selectedLetter»",
-                            "Finglish + Persian examples for «$selectedLetter»",
-                        )
-                        LibraryScriptMode.ENGLISH -> tr(
-                            "کلمات انگلیسی حرف «$selectedLetter» ← معادل «$mappedEnglishLetter»",
-                            "English examples for «$selectedLetter» → «$mappedEnglishLetter»",
-                        )
-                    }
-                    Text(
-                        text = subtitleText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                SectionInfoBadgeButton(
-                    infoTitle = tr("راهنمای کتابخانه کلمات و تقلب", "Word Library & Study Guide"),
-                    infoBody = tr(
-                        "حالت فارسی، فینگلیش یا انگلیسی را انتخاب کنید، حرف الفبا را برگزینید یا در کادر جستجو تایپ کنید. با لمس هر کلمه یا دکمه کپی، کلمه مستقیماً در حافظه کپی می‌شود و در بالای لیست می‌توانید از کلمه‌ساز هوش مصنوعی هم کمک بگیرید.",
-                        "Pick Persian, Finglish, or English mode, choose a letter or search bar, and tap any word pill to copy it—plus use the AI Word Finder at the top of the list.",
-                    ),
-                    testTagName = "cheat_header_info_btn",
-                )
-            }
-
-            // Library Mode Selector: Persian / Finglish / English
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                LibraryScriptMode.entries.forEach { mode ->
-                    val selected = scriptMode == mode
-                    val modeIcon = when (mode) {
-                        LibraryScriptMode.PERSIAN -> Icons.Rounded.Spellcheck
-                        LibraryScriptMode.FINGLISH -> Icons.Rounded.Translate
-                        LibraryScriptMode.ENGLISH -> Icons.Rounded.Language
-                    }
-                    val accent = when (mode) {
-                        LibraryScriptMode.PERSIAN -> EmeraldPlay
-                        LibraryScriptMode.FINGLISH -> PersianTeal
-                        LibraryScriptMode.ENGLISH -> RoyalGold
-                    }
-                    FilterChip(
-                        selected = selected,
-                        onClick = {
-                            onPlayTapSound()
-                            scriptMode = mode
-                        },
-                        leadingIcon = {
-                            Icon(modeIcon, contentDescription = null, modifier = Modifier.size(16.dp))
-                        },
-                        label = {
-                            Text(
-                                text = tr(mode.titleFa, mode.titleEn),
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = accent.copy(alpha = 0.2f),
-                            selectedLabelColor = MaterialTheme.colorScheme.onSurface,
-                            selectedLeadingIconColor = accent,
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("cheat_mode_${mode.name.lowercase()}"),
-                    )
-                }
-            }
-
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text(tr("جستجو در کلمات فارسی، فینگلیش، انگلیسی یا بخش...", "Search Persian, Finglish, English words or categories...")) },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Rounded.Clear, contentDescription = tr("پاک کردن جستجو", "Clear search"))
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+            Game3DSurfaceCard(
+                cornerRadius = 18.dp,
+                contentPadding = 12.dp,
+                infoTitle = tr("راهنمای کتابخانه کلمات و تقلب", "Word Library & Study Guide"),
+                infoBody = tr(
+                    "حالت فارسی، فینگلیش یا انگلیسی را انتخاب کنید، حرف الفبا را برگزینید یا در کادر جستجو تایپ کنید. با لمس هر کلمه یا دکمه کپی، کلمه مستقیماً در حافظه کپی می‌شود و در بالای لیست می‌توانید از کلمه‌ساز هوش مصنوعی هم کمک بگیرید.",
+                    "Pick Persian, Finglish, or English mode, choose a letter or search bar, and tap any word pill to copy it—plus use the AI Word Finder at the top of the list.",
+                ),
+                infoTestTag = "cheat_header_info_btn",
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
-                    .testTag("cheat_search_field"),
-            )
-
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.testTag("cheat_letter_row"),
+                    .testTag("cheat_controls_card"),
             ) {
-                items(PERSIAN_ALPHABET) { letter ->
-                    val isSelected = letter == selectedLetter
-                    Surface(
-                        onClick = {
-                            onPlayTapSound()
-                            selectedLetter = letter
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) CarvedWoodTop else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            if (isSelected) 2.dp else 1.dp,
-                            if (isSelected) CarvedWoodLip else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-                        ),
-                        shadowElevation = if (isSelected) 3.dp else 0.dp,
-                        modifier = Modifier
-                            .size(width = 46.dp, height = 46.dp)
-                            .testTag("cheat_letter_$letter"),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = letter,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (isSelected) CarvedWoodInk else MaterialTheme.colorScheme.onSurface,
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 26.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    LetterTileBadge(letter = selectedLetter, size = 48.dp)
+                    if (scriptMode == LibraryScriptMode.ENGLISH) {
+                        LetterTileBadge(letter = mappedEnglishLetter, size = 48.dp)
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoStories,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp),
                             )
+                            Text(
+                                text = tr("کتابخانه کلمات اسم فامیل", "Esm Famil Word Library"),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        val subtitleText = when (scriptMode) {
+                            LibraryScriptMode.PERSIAN -> tr(
+                                "پیشنهادهای فارسی برای تمام ۲۰ بخش حرف «$selectedLetter»",
+                                "Persian examples across all 20 categories for «$selectedLetter»",
+                            )
+                            LibraryScriptMode.FINGLISH -> tr(
+                                "مثال‌های فینگلیش + معادل فارسی برای حرف «$selectedLetter»",
+                                "Finglish + Persian examples for «$selectedLetter»",
+                            )
+                            LibraryScriptMode.ENGLISH -> tr(
+                                "کلمات انگلیسی حرف «$selectedLetter» ← معادل «$mappedEnglishLetter»",
+                                "English examples for «$selectedLetter» → «$mappedEnglishLetter»",
+                            )
+                        }
+                        Text(
+                            text = subtitleText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                // Library Mode Selector: Persian / Finglish / English
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LibraryScriptMode.entries.forEach { mode ->
+                        val selected = scriptMode == mode
+                        val modeIcon = when (mode) {
+                            LibraryScriptMode.PERSIAN -> Icons.Rounded.Spellcheck
+                            LibraryScriptMode.FINGLISH -> Icons.Rounded.Translate
+                            LibraryScriptMode.ENGLISH -> Icons.Rounded.Language
+                        }
+                        val accent = when (mode) {
+                            LibraryScriptMode.PERSIAN -> EmeraldPlay
+                            LibraryScriptMode.FINGLISH -> PersianTeal
+                            LibraryScriptMode.ENGLISH -> RoyalGold
+                        }
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                onPlayTapSound()
+                                scriptMode = mode
+                            },
+                            leadingIcon = {
+                                Icon(modeIcon, contentDescription = null, modifier = Modifier.size(16.dp))
+                            },
+                            label = {
+                                Text(
+                                    text = tr(mode.titleFa, mode.titleEn),
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            },
+                            colors = cardFilterChipColors(selectedAccent = cardSurfaceAccent(accent)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("cheat_mode_${mode.name.lowercase()}"),
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text(tr("جستجو در کلمات فارسی، فینگلیش، انگلیسی یا بخش...", "Search Persian, Finglish, English words or categories...")) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Rounded.Clear, contentDescription = tr("پاک کردن جستجو", "Clear search"))
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    colors = cardOutlinedTextFieldColors(),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("cheat_search_field"),
+                )
+
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.testTag("cheat_letter_row"),
+                ) {
+                    items(PERSIAN_ALPHABET) { letter ->
+                        val isSelected = letter == selectedLetter
+                        Surface(
+                            onClick = {
+                                onPlayTapSound()
+                                selectedLetter = letter
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) CarvedWoodTop else cardInnerSurfaceColor(),
+                            border = BorderStroke(
+                                if (isSelected) 2.dp else 1.dp,
+                                if (isSelected) CarvedWoodLip else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                            ),
+                            shadowElevation = if (isSelected) 3.dp else 0.dp,
+                            modifier = Modifier
+                                .size(width = 44.dp, height = 44.dp)
+                                .testTag("cheat_letter_$letter"),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = letter,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isSelected) CarvedWoodInk else MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                item {
-                    FilterChip(
-                        selected = selectedCategoryFilter == null,
-                        onClick = {
-                            onPlayTapSound()
-                            selectedCategoryFilter = null
-                        },
-                        label = { Text(tr("همه ۲۰ بخش", "All 20 Categories")) },
-                    )
-                }
-                items(Category.entries) { category ->
-                    FilterChip(
-                        selected = selectedCategoryFilter == category,
-                        onClick = {
-                            onPlayTapSound()
-                            selectedCategoryFilter = if (selectedCategoryFilter == category) null else category
-                        },
-                        label = { Text(category.title(lang)) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        ),
-                    )
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    item {
+                        FilterChip(
+                            selected = selectedCategoryFilter == null,
+                            onClick = {
+                                onPlayTapSound()
+                                selectedCategoryFilter = null
+                            },
+                            colors = cardFilterChipColors(),
+                            label = { Text(tr("همه ۲۰ بخش", "All 20 Categories")) },
+                        )
+                    }
+                    items(Category.entries) { category ->
+                        FilterChip(
+                            selected = selectedCategoryFilter == category,
+                            onClick = {
+                                onPlayTapSound()
+                                selectedCategoryFilter = if (selectedCategoryFilter == category) null else category
+                            },
+                            colors = cardFilterChipColors(),
+                            label = { Text(category.title(lang)) },
+                        )
+                    }
                 }
             }
 

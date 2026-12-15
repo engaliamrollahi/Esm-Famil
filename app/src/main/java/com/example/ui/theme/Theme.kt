@@ -46,11 +46,11 @@ val LocalAiSpeechTone = staticCompositionLocalOf { AiSpeechTone.FORMAL }
 val LocalPersonaProfile = staticCompositionLocalOf { PersonaProfile() }
 val LocalAnimationLevel = staticCompositionLocalOf { AnimationLevel.FULL }
 val LocalGraphicsQuality = staticCompositionLocalOf { GraphicsQuality.HIGH }
-val LocalAppSpeedPreset = staticCompositionLocalOf { AppSpeedPreset.NORMAL }
+val LocalAppSpeedPreset = staticCompositionLocalOf { AppSpeedPreset.TURBO }
 val LocalBatterySaverEnabled = staticCompositionLocalOf { false }
 val LocalEnable3dSurfaces = staticCompositionLocalOf { true }
-val LocalBackgroundAtmosphere = staticCompositionLocalOf { BackgroundAtmosphere.LEAF_FALL }
-val LocalAppCardStyle = staticCompositionLocalOf { AppCardStyle.QUIZ_BLUE }
+val LocalBackgroundAtmosphere = staticCompositionLocalOf { BackgroundAtmosphere.MOONLIGHT }
+val LocalAppCardStyle = staticCompositionLocalOf { AppCardStyle.THEME_MATCHED }
 
 private val DarkColorScheme = darkColorScheme(
     primary = Color(0xFF63C4FF),
@@ -496,7 +496,7 @@ fun shapesFor(cornerStyle: AppCornerStyle): Shapes {
     }
 }
 
-val AppShapes = shapesFor(AppCornerStyle.CLASSIC)
+val AppShapes = shapesFor(AppCornerStyle.PILL_SOFT)
 
 @Composable
 fun EsmFamilTheme(
@@ -505,18 +505,18 @@ fun EsmFamilTheme(
     fontPreset: AppFontPreset = AppFontPreset.VAZIRMATN,
     customFontPath: String = "",
     fontScalePreset: FontScalePreset = FontScalePreset.NORMAL,
-    colorPalette: AppColorPalette = AppColorPalette.ROYAL_PERSIAN,
+    colorPalette: AppColorPalette = AppColorPalette.LAPIS_SAPPHIRE,
     customPrimaryColorHex: Long = 0xFF0E7490L,
     customSecondaryColorHex: Long = 0xFFD97706L,
-    cornerStyle: AppCornerStyle = AppCornerStyle.CLASSIC,
+    cornerStyle: AppCornerStyle = AppCornerStyle.PILL_SOFT,
     reduceAnimations: Boolean = false,
     animationLevel: AnimationLevel = AnimationLevel.FULL,
     graphicsQuality: GraphicsQuality = GraphicsQuality.HIGH,
-    appSpeedPreset: AppSpeedPreset = AppSpeedPreset.NORMAL,
+    appSpeedPreset: AppSpeedPreset = AppSpeedPreset.TURBO,
     batterySaverEnabled: Boolean = false,
     enable3dSurfaces: Boolean = true,
-    backgroundAtmosphere: BackgroundAtmosphere = BackgroundAtmosphere.LEAF_FALL,
-    cardStyle: AppCardStyle = AppCardStyle.QUIZ_BLUE,
+    backgroundAtmosphere: BackgroundAtmosphere = BackgroundAtmosphere.MOONLIGHT,
+    cardStyle: AppCardStyle = AppCardStyle.THEME_MATCHED,
     hapticsEnabled: Boolean = true,
     aiAutoReadAloud: Boolean = false,
     aiProvider: AiProvider = AiProvider.GEMINI,

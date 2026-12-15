@@ -327,7 +327,7 @@ enum class BackgroundAtmosphere(
             val clean = raw?.trim().orEmpty()
             return entries.find {
                 it.id.equals(clean, ignoreCase = true) || it.name.equals(clean, ignoreCase = true)
-            } ?: LEAF_FALL
+            } ?: MOONLIGHT
         }
     }
 }
@@ -366,7 +366,7 @@ enum class AppSpeedPreset(
     companion object {
         fun fromId(raw: String?): AppSpeedPreset {
             val clean = raw?.trim().orEmpty()
-            return entries.find { it.id == clean || it.name == clean } ?: NORMAL
+            return entries.find { it.id == clean || it.name == clean } ?: TURBO
         }
     }
 }
@@ -391,9 +391,9 @@ enum class AppCardStyle(
 ) {
     QUIZ_BLUE(
         id = "quiz_blue",
-        titleFa = "آبی سه‌بعدی کوییز (پیش‌فرض)",
-        titleSlangFa = "کادر آبی کوییزی (پیش‌فرض) 💙",
-        titleEn = "Quiz Blue 3D (Default)",
+        titleFa = "آبی سه‌بعدی کوییز",
+        titleSlangFa = "کادر آبی کوییزی 💙",
+        titleEn = "Quiz Blue 3D",
         subtitleFa = "کادرهای براق آبی اقیانوسی با لبه سه‌بعدی و متن سفید خوانا",
         subtitleEn = "Glossy ocean-blue 3D frames with crisp white typography",
     ),
@@ -423,9 +423,9 @@ enum class AppCardStyle(
     ),
     THEME_MATCHED(
         id = "theme_matched",
-        titleFa = "هم‌رنگ تم اصلی برنامه",
-        titleSlangFa = "هماهنگ با تم 🎨",
-        titleEn = "Match App Theme",
+        titleFa = "هم‌رنگ تم اصلی برنامه (پیش‌فرض)",
+        titleSlangFa = "هماهنگ با تم (پیش‌فرض) 🎨",
+        titleEn = "Match App Theme (Default)",
         subtitleFa = "تبعیت خودکار رنگ کادرها از پالت رنگی و حالت روز/شب برنامه",
         subtitleEn = "Automatically matches your active color palette & dark mode",
     );
@@ -435,7 +435,7 @@ enum class AppCardStyle(
             val clean = raw?.trim().orEmpty()
             return entries.find {
                 it.id.equals(clean, ignoreCase = true) || it.name.equals(clean, ignoreCase = true)
-            } ?: QUIZ_BLUE
+            } ?: THEME_MATCHED
         }
     }
 }
@@ -875,11 +875,11 @@ const val MAX_MULTIPLAYER_PLAYERS = 12
 
 data class GameSettings(
     val selectedLetters: Set<String> = PERSIAN_ALPHABET.toSet(),
-    val timerSeconds: Int = 120,
-    val roundsCount: Int = 3,
+    val timerSeconds: Int = 0,
+    val roundsCount: Int = 1,
     val botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
-    val aiBotSmartnessLevel: Int = 8,
-    val aiBotSpeedLevel: Int = 7,
+    val aiBotSmartnessLevel: Int = 7,
+    val aiBotSpeedLevel: Int = 6,
     val letterPickMode: LetterPickMode = LetterPickMode.RANDOM_FROM_SELECTED,
     val manualLetter: String = "م",
     val manualSecondaryLetter: String = "ب",
@@ -895,10 +895,10 @@ data class GameSettings(
     val customFontPath: String = "",
     val customFontName: String = "",
     val fontScalePreset: FontScalePreset = FontScalePreset.NORMAL,
-    val colorPalette: AppColorPalette = AppColorPalette.ROYAL_PERSIAN,
+    val colorPalette: AppColorPalette = AppColorPalette.LAPIS_SAPPHIRE,
     val customPrimaryColorHex: Long = 0xFF0E7490L,
     val customSecondaryColorHex: Long = 0xFFD4AF37L,
-    val cornerStyle: AppCornerStyle = AppCornerStyle.CLASSIC,
+    val cornerStyle: AppCornerStyle = AppCornerStyle.PILL_SOFT,
     val musicVolume: Float = 0.35f,
     val sfxVolume: Float = 0.85f,
     val hapticsEnabled: Boolean = true,
@@ -906,12 +906,12 @@ data class GameSettings(
     val reduceAnimations: Boolean = false,
     val animationLevel: AnimationLevel = AnimationLevel.FULL,
     val graphicsQuality: GraphicsQuality = GraphicsQuality.HIGH,
-    val appSpeedPreset: AppSpeedPreset = AppSpeedPreset.NORMAL,
+    val appSpeedPreset: AppSpeedPreset = AppSpeedPreset.TURBO,
     val batterySaverEnabled: Boolean = false,
     val enable3dSurfaces: Boolean = true,
-    val backgroundAtmosphere: BackgroundAtmosphere = BackgroundAtmosphere.LEAF_FALL,
-    val cardStyle: AppCardStyle = AppCardStyle.QUIZ_BLUE,
-    val confirmBeforeStop: Boolean = false,
+    val backgroundAtmosphere: BackgroundAtmosphere = BackgroundAtmosphere.MOONLIGHT,
+    val cardStyle: AppCardStyle = AppCardStyle.THEME_MATCHED,
+    val confirmBeforeStop: Boolean = true,
     val aiEnabled: Boolean = true,
     val aiProvider: AiProvider = AiProvider.GEMINI,
     val aiModelPreset: AiModelPreset = AiModelPreset.HYDROGEN_4,

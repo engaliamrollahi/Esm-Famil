@@ -280,8 +280,8 @@ fun SettingsScreen(
                     Text(
                         text = tr(
                             lang,
-                            "هوش مصنوعی، تم و کادرها، فونت دلخواه، صدا و افکت، سرعت/باتری، قوانین، حالت منفعل گوگل‌پلی، هسته چندزبانه (Java/JS/Python/C++) و اشتراک بازار/پلی",
-                            "AI studio, 3D cards, fonts, music/SFX, speed/battery, rules, Play-passive isolation, polyglot engine (Java/JS/Python/C++) & safe share",
+                            "پیش‌فرض لاجوردی شاهانه، نور ماه و توربو • هوش مصنوعی، فونت، صدا، قوانین، حالت منفعل و هسته ۵‌زبانه",
+                            "Royal Lapis, Moonlight & Turbo defaults • AI studio, 3D cards, fonts, music/SFX, rules, Play-passive & polyglot engine",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -291,8 +291,8 @@ fun SettingsScreen(
                     infoTitle = tr(lang, "استودیو تنظیمات برنامه", "Settings & Customization Studio"),
                     infoBody = tr(
                         lang,
-                        "در این تب تمام تنظیمات هوش مصنوعی (Gemini/ChatGPT)، ظاهر و کادرها، فونت فارسی و انگلیسی، موزیک و افکت‌ها، عملکرد و باتری، قوانین دورها، اشتراک‌گذاری ایمن APK/XAPK/ZIP با حالت منفعل گوگل‌پلی و عیب‌یابی موتورهای ۵‌زبانه (کاتلین، جاوا، جاوا اسکریپت، پایتون و C/C++) قابل کنترل است. هر کارت یک دکمه آبی (i) در گوشه برای توضیح دقیق دارد.",
-                        "Configure AI providers, colors & 3D cards, custom fonts, audio sliders, speed/battery, match rules, Play-passive safe sharing, and live diagnostics for the 5-language Polyglot engine (Kotlin, Java, JS, Python & C/C++). Every card includes a corner (i) help button.",
+                        "پیکربندی پیش‌فرض نسخه جدید شامل تم «لاجوردی شاهانه»، کادرهای «هم‌رنگ تم»، گوشه‌های «نرم و گرد»، پس‌زمینه «نور ماه»، سرعت «توربو» و قوانین «بدون زمان / ۱ دور / تایید استاپ» است. در این بخش می‌توانید تمام گزینه‌های AI (Gemini/ChatGPT)، فونت، موزیک و افکت‌ها، اشتراک‌گذاری ایمن APK/XAPK/ZIP و بنچمارک ۵‌زبانه را شخصی‌سازی کنید.",
+                        "New defaults start with Royal Lapis Sapphire, Theme-Matched Pill-Soft cards, Night Moonlight scenery, Turbo speed, and Unlimited / 1-Round / Stop-Confirmation rules. Customize AI, fonts, audio, Play-passive safe sharing, and the 5-language Polyglot engine below.",
                     ),
                     testTagName = "settings_header_info_btn",
                 )

@@ -1,14 +1,24 @@
 package com.example
 
 import com.example.data.CustomFontManager
+import com.example.model.AnimationLevel
+import com.example.model.AppCardStyle
 import com.example.model.AppColorPalette
 import com.example.model.AppCornerStyle
 import com.example.model.AppFontPreset
+import com.example.model.AppLanguage
+import com.example.model.AppSpeedPreset
+import com.example.model.BackgroundAtmosphere
+import com.example.model.BotDifficulty
 import com.example.model.FontScalePreset
 import com.example.model.GameSettings
+import com.example.model.GraphicsQuality
+import com.example.model.LetterPickMode
 import com.example.model.MusicGenre
 import com.example.model.MusicTrack
+import com.example.model.PERSIAN_ALPHABET
 import com.example.model.SoundEffectPack
+import com.example.model.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -44,16 +54,32 @@ class PersonalizationSettingsTest {
     @Test
     fun `gameSettings personalization defaults and option sets match expected counts`() {
         val defaults = GameSettings()
+        assertEquals(0, defaults.timerSeconds)
+        assertEquals(1, defaults.roundsCount)
+        assertEquals(BotDifficulty.MEDIUM, defaults.botDifficulty)
+        assertEquals(7, defaults.aiBotSmartnessLevel)
+        assertEquals(6, defaults.aiBotSpeedLevel)
+        assertEquals(LetterPickMode.RANDOM_FROM_SELECTED, defaults.letterPickMode)
+        assertEquals(PERSIAN_ALPHABET.size, defaults.selectedLetters.size)
+        assertEquals(ThemeMode.SYSTEM, defaults.themeMode)
+        assertEquals(AppLanguage.PERSIAN, defaults.language)
         assertEquals(AppFontPreset.VAZIRMATN, defaults.fontPreset)
         assertEquals(FontScalePreset.NORMAL, defaults.fontScalePreset)
-        assertEquals(AppColorPalette.ROYAL_PERSIAN, defaults.colorPalette)
-        assertEquals(AppCornerStyle.CLASSIC, defaults.cornerStyle)
+        assertEquals(AppColorPalette.LAPIS_SAPPHIRE, defaults.colorPalette)
+        assertEquals(AppCornerStyle.PILL_SOFT, defaults.cornerStyle)
+        assertEquals(AppCardStyle.THEME_MATCHED, defaults.cardStyle)
+        assertEquals(BackgroundAtmosphere.MOONLIGHT, defaults.backgroundAtmosphere)
+        assertEquals(AppSpeedPreset.TURBO, defaults.appSpeedPreset)
+        assertEquals(AnimationLevel.FULL, defaults.animationLevel)
+        assertEquals(GraphicsQuality.HIGH, defaults.graphicsQuality)
+        assertTrue(defaults.enable3dSurfaces)
+        assertFalse(defaults.batterySaverEnabled)
         assertEquals(0.35f, defaults.musicVolume, 0.001f)
         assertEquals(0.85f, defaults.sfxVolume, 0.001f)
         assertTrue(defaults.hapticsEnabled)
         assertTrue(defaults.keepScreenOn)
         assertFalse(defaults.reduceAnimations)
-        assertFalse(defaults.confirmBeforeStop)
+        assertTrue(defaults.confirmBeforeStop)
 
         assertEquals(8, AppFontPreset.entries.size)
         assertEquals(11, AppColorPalette.entries.size)

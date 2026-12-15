@@ -201,25 +201,25 @@ class V42FeaturesAndPoliciesTest {
     }
 
     @Test
-    fun `release history starts on Azar 1 and ends on Azar 23 at version 71`() {
+    fun `release history starts on Azar 1 and ends on Azar 24 at version 72`() {
         val entries = ReleaseHistoryCatalog.entries
-        assertEquals(71, entries.size)
+        assertEquals(72, entries.size)
         assertEquals("۱۴۰۵/۰۹/۰۱", entries.first().localizedDate(AppLanguage.PERSIAN))
-        assertEquals("۱۴۰۵/۰۹/۲۳", entries.last().localizedDate(AppLanguage.PERSIAN))
+        assertEquals("۱۴۰۵/۰۹/۲۴", entries.last().localizedDate(AppLanguage.PERSIAN))
         assertTrue(entries.zipWithNext().all { (a, b) -> b.releaseGregorianDate >= a.releaseGregorianDate })
 
         val defaults = GameSettings()
         assertTrue(defaults.playPassiveMode)
-        assertEquals(BackgroundAtmosphere.LEAF_FALL, defaults.backgroundAtmosphere)
-        assertEquals(com.example.model.AppCardStyle.QUIZ_BLUE, defaults.cardStyle)
+        assertEquals(BackgroundAtmosphere.MOONLIGHT, defaults.backgroundAtmosphere)
+        assertEquals(com.example.model.AppCardStyle.THEME_MATCHED, defaults.cardStyle)
         assertEquals(5, com.example.model.AppCardStyle.entries.size)
         assertEquals(com.example.model.AppCardStyle.ROYAL_GOLD_BLUE, com.example.model.AppCardStyle.fromId("royal_gold_blue"))
-        assertEquals(com.example.model.AppCardStyle.QUIZ_BLUE, com.example.model.AppCardStyle.fromId("unknown_style"))
+        assertEquals(com.example.model.AppCardStyle.THEME_MATCHED, com.example.model.AppCardStyle.fromId("unknown_style"))
         assertEquals(6, BackgroundAtmosphere.entries.size)
         assertEquals(BackgroundAtmosphere.RAIN, BackgroundAtmosphere.fromId("rain"))
         assertEquals(BackgroundAtmosphere.SNOW, BackgroundAtmosphere.fromId("SNOW"))
         assertEquals(BackgroundAtmosphere.MOONLIGHT, BackgroundAtmosphere.fromId("moonlight"))
-        assertEquals(BackgroundAtmosphere.LEAF_FALL, BackgroundAtmosphere.fromId("invalid_mode"))
+        assertEquals(BackgroundAtmosphere.MOONLIGHT, BackgroundAtmosphere.fromId("invalid_mode"))
     }
 
     @Test

@@ -873,10 +873,10 @@ fun AboutScreen(
                     AboutFeatureRow(
                         icon = Icons.Rounded.Tune,
                         accent = SaffronGold,
-                        title = tr("۱۴. ۱۱ پالت رنگی + رنگ دلخواه، سرعت، گرافیک و باتری", "14. 11 Palettes + Custom Colors, Speed & Battery Saver"),
+                        title = tr("۱۴. ۱۱ پالت رنگی (پیش‌فرض لاجوردی شاهانه و نور ماه)، سرعت و باتری", "14. 11 Palettes (Royal Lapis & Moonlight Default), Turbo Speed & Battery Saver"),
                         subtitle = tr(
-                            "۱۱ تم رنگی، انتخاب‌گر زنده رنگ اصلی و ثانویه، تنظیم سطح انیمیشن، سرعت، کیفیت گرافیک و ذخیره انرژی باتری.",
-                            "11 palettes + live custom color picker, speed presets, animation & graphics quality tiers and Smart Battery Saver.",
+                            "پیکربندی پیش‌فرض استودیویی شامل پالت «لاجوردی شاهانه»، کارت‌های هم‌رنگ تم با گوشه نرم، فضای شب «نور ماه»، سرعت «توربو» و قوانین «بدون زمان / ۱ دور / تایید استاپ»؛ همراه با انتخاب‌گر رنگ دلخواه و ذخیره باتری.",
+                            "Default studio preset featuring Royal Lapis Sapphire, Theme-Matched Pill-Soft cards, Night Moonlight atmosphere, Turbo speed, Unlimited/1-Round rules & Stop Confirmation—plus live custom color picker and Battery Saver.",
                         ),
                     )
                     AboutFeatureRow(
@@ -900,10 +900,10 @@ fun AboutScreen(
                     AboutFeatureRow(
                         icon = Icons.Rounded.Info,
                         accent = LapisBlue,
-                        title = tr("۱۷. راهنمای دایره‌ای (i) در تمام بخش‌ها و یکپارچگی تم آبی", "17. Corner (i) Info Guides Everywhere & Unified Blue Theme"),
+                        title = tr("۱۷. راهنمای دایره‌ای (i) و یکدست‌سازی کادرهای تقلب، قوانین و سوالات متداول", "17. Corner (i) Info Guides & Unified Card Readability"),
                         subtitle = tr(
-                            "دکمه‌های آبی دایره‌ای (i) در گوشه تمام کارت‌ها و بخش‌های کل برنامه برای توضیح فوری کاربرد هر قسمت، همراه با هماهنگی کامل رنگ کادرهای قوانین، کد جایزه و سوالات متداول با تم اصلی.",
-                            "Circular sky-blue (i) guide buttons in every corner explaining each section, paired with unified dark-blue card styling across Rules, Gift Code & FAQ.",
+                            "دکمه‌های آبی دایره‌ای (i) در گوشه تمام کارت‌ها و بخش‌های کل برنامه، یکپارچگی رنگ کادر قوانین، کد جایزه و سوالات متداول و بازطراحی کادر فیلتر و دکمه‌های بخش تقلب با کنتراست واضح در تم نور ماه.",
+                            "Circular sky-blue (i) guide buttons in every corner, unified dark-theme styling across Rules, Gift Code & FAQ, and upgraded Cheat Word Library card & button contrast on the Moonlight backdrop.",
                         ),
                     )
                     AboutFeatureRow(

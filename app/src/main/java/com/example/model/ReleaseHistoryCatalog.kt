@@ -164,6 +164,9 @@ object ReleaseHistoryCatalog {
 
         // Day 19: 2026-12-14 (۱۴۰۵/۰۹/۲۳ - ۲۳ آذر)
         VersionChangeEntry(71, "2026-12-14", "معماری چندزبانه اندروید (Java • JS • Python • C/C++) و بنچمارک زنده در تنظیمات", "Polyglot Android Architecture (Java 11, JS ES6, Python 3, C11/C++17) & Live Diagnostics", "ارتقای هسته پردازشی برنامه به معماری ۵ زبانه کاملاً آفلاین و منطبق با قوانین گوگل‌پلی: افزودن هسته جاوا ۱۱ برای نرمال‌سازی یونیکد فارسی/عربی، فاصله لونشتاین و ماتریس امتیاز ۱۰/۵/۰؛ موتور جاوا اسکریپت ES6 با کتابخانه Rhino برای ساخت سرنخ هوشمند و گریدبندی دور؛ مفسر داخلی اسکریپت پایتون ۳ (esm_famil_analytics.py) برای شاخص تسلط و تایمر پیشنهادی؛ سورس بومی C11 و C++17 JNI (با همتراز زنده هسته جاوا) و کارت عیب‌یابی و بنچمارک زنده در تنظیمات به همراه رفع هشدارهای آیکون‌های RTL.", "Upgraded the app core to a 100% offline, Play-compliant 5-language architecture: Java 11 kernels for Persian/Arabic Unicode normalization, Levenshtein distance & 10/5/0 scoring matrix; Mozilla Rhino ES6 JavaScript engine for smart clue masking & round grading; on-device Python 3 script evaluator (esm_famil_analytics.py) for mastery index & timer sizing; bundled C11/C++17 JNI native module with Java 11 parity fallback; live polyglot benchmark card in Settings; and RTL AutoMirrored icon warning cleanups."),
+
+        // Day 20: 2026-12-15 (۱۴۰۵/۰۹/۲۴ - ۲۴ آذر)
+        VersionChangeEntry(72, "2026-12-15", "تنظیمات پیش‌فرض جدید (لاجوردی شاهانه و نور ماه) + خوانایی یکدست بخش تقلب", "Updated Royal Lapis & Moonlight Defaults + Unified Readable Cheat Library", "به‌روزرسانی تنظیمات پیش‌فرض کل برنامه مطابق چیدمان استودیویی جدید: تم «لاجوردی شاهانه» با کادرهای «هم‌رنگ تم اصلی برنامه» و گوشه‌های «نرم و گرد»، پس‌زمینه شب «نور ماه»، سرعت «توربو»، قانون «بدون زمان» و «۱ دور»، سطح ربات «متوسط» با هوش ۷/۱۰ و سرعت ۶/۱۰، و فعال‌سازی «تایید قبل از استاپ»؛ به‌همراه یکپارچه‌سازی فیلترها و سرصفحه بخش تقلب داخل کادر هم‌رنگ سایر کارت‌ها و اصلاح کنتراست دکمه‌های دستیار جمنای/چت‌جی‌پی‌تی برای خوانایی کامل متن.", "Updated app-wide default configuration to Royal Lapis Sapphire palette with Theme-Matched cards and Pill-Soft corners, Night Moonlight atmosphere, Turbo speed preset, Unlimited round timer with 1 round, Medium AI bot (7/10 intelligence, 6/10 speed), and Confirm Before Stop enabled; plus enclosed the Word Library / Cheat header & filters inside a theme-matched 3D card and fixed button text contrast in the AI Word Finder card."),
     )
 
     fun groupedBatches(batchSize: Int = 10, newestFirst: Boolean = true): List<ChangelogBatch> {
@@ -218,8 +221,8 @@ object ReleaseHistoryCatalog {
             "3D beveled cards, Daily Coin Packs, single-row 4-item HUD, Quiz-Blue frames, 0–100% Music/SFX sliders, Universal All-CPU APK Share, Play Passive Mode, corner (i) info guides everywhere & theme-matched Rules/Gift Code/FAQ cards.",
         )
         71 -> Pair(
-            "معماری چندزبانه ۵‌گانه (Kotlin، Java 11، JavaScript ES6، Python 3 و C11/C++17 JNI) با اجرای آفلاین ایمن و کارت تست زنده موتورها در تنظیمات.",
-            "5-language Polyglot architecture (Kotlin, Java 11, JS ES6, Python 3 & C11/C++17 JNI) with offline Play-safe execution and live diagnostics in Settings.",
+            "معماری چندزبانه ۵‌گانه (Kotlin، Java 11، JavaScript ES6، Python 3 و C11/C++17 JNI)، پیش‌فرض استودیویی لاجوردی شاهانه + نور ماه + توربو و بهبود خوانایی کادرهای بخش تقلب.",
+            "5-language Polyglot architecture (Kotlin, Java 11, JS ES6, Python 3 & C11/C++17 JNI), new Royal Lapis + Moonlight + Turbo defaults, and unified readable Cheat Word Library cards.",
         )
         else -> {
             val faTitles = chunk.map { it.titleFa }.distinct().take(3).joinToString(" • ")

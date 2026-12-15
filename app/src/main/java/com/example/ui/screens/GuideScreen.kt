@@ -175,7 +175,7 @@ fun GuideScreen(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = tr("بخش‌بندی‌شده: آموزش، امتیازدهی، ۷ مود بازی، مبدل‌ها، دکمه‌های (i) و موتور چندزبانه", "Sectioned: Rules, Scoring, 7 Modes, Converters, (i) Guides & Polyglot Core"),
+                        text = tr("بخش‌بندی‌شده: آموزش، امتیازدهی، ۷ مود بازی، مبدل‌ها، دکمه‌های (i) و پیش‌فرض‌های جدید", "Sectioned: Rules, Scoring, 7 Modes, Converters, (i) Guides & Studio Defaults"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -183,8 +183,8 @@ fun GuideScreen(
                 SectionInfoBadgeButton(
                     infoTitle = tr("راهنمای استفاده از تب آموزش", "How to Use This Guide"),
                     infoBody = tr(
-                        "این تب به ۴ بخش آموزش شروع، امتیازدهی و داوری، ۷ حالت بازی و مبدل کلمات تقسیم شده است. همچنین در تمام برنامه با لمس آیکون آبی (i) در گوشه هر کادر توضیح سریع آن بخش را می‌بینید و در تنظیمات می‌توانید بنچمارک ۵ موتور کاتلین، جاوا، جاوا اسکریپت، پایتون و C/C++ را اجرا کنید.",
-                        "Explore How to Play, Scoring & Referee, all 7 Game Variants, and interactive Word Converters—plus tap any blue corner (i) button for quick help and run the 5-language Polyglot benchmark in Settings.",
+                        "این تب به ۴ بخش آموزش شروع، امتیازدهی و داوری، ۷ حالت بازی و مبدل کلمات تقسیم شده است. نسخه جدید به‌طور پیش‌فرض با تم «لاجوردی شاهانه»، پس‌زمینه شب «نور ماه»، سرعت «توربو» و قوانین «بدون زمان / ۱ دور / تایید استاپ» اجرا می‌شود و در تمام بخش‌ها (از جمله کتابخانه کلمات تقلب) دکمه آبی (i) توضیح فوری ارائه می‌دهد.",
+                        "Explore How to Play, Scoring & Referee, all 7 Game Variants, and interactive Word Converters. The app launches with Royal Lapis, Night Moonlight, Turbo speed & Unlimited/1-Round/Stop-Confirm defaults—and corner (i) buttons offer instant help everywhere.",
                     ),
                     testTagName = "guide_header_info_btn",
                 )
@@ -316,10 +316,10 @@ private fun HowToPlaySection(lang: com.example.model.AppLanguage) {
     )
     GuideStepCard(
         stepNumber = 5,
-        title = tr("تنظیم موسیقی، افکت صوتی و شخصی‌سازی ظاهر", "Customize Music, SFX Volume & Visuals"),
+        title = tr("شخصی‌سازی صدا، ظاهر لاجوردی، نور ماه و بخش تقلب", "Customize Audio, Royal Lapis, Moonlight & Cheat Library"),
         description = tr(
-            "در بخش تنظیمات می‌توانید بلندی صدای آهنگ پس‌زمینه و افکت‌های صوتی را از ۰ تا ۱۰۰٪ تنظیم یا بی‌صدا کنید، سبک کادرهای سه‌بعدی و پس‌زمینه آب‌وهوایی را عوض کنید و سرعت و ذخیره باتری را کنترل نمایید.",
-            "In Settings, adjust 0–100% Background Music & SFX volume sliders or quick-mute toggles, pick 20+ music tracks & 8 SFX packs, and customize 3D cards, scenery & battery saver.",
+            "در تنظیمات به‌صورت پیش‌فرض تم «لاجوردی شاهانه»، کادرهای «هم‌رنگ تم» با گوشه‌های نرم، پس‌زمینه «نور ماه»، سرعت «توربو» و قانون «بدون زمان / ۱ دور» فعال است و می‌توانید ولوم موزیک و افکت‌ها را از ۰ تا ۱۰۰٪ یا بی‌صدا تنظیم کنید. همچنین در تب «تقلب» با کادر یکدست و کنتراست بالا به‌راحتی کلمات و راهنمای جمنای/چت‌جی‌پی‌تی را مرور کنید.",
+            "Settings starts in Royal Lapis Sapphire, Theme-Matched Pill-Soft cards, Night Moonlight scenery, Turbo speed & Unlimited/1-Round defaults, with 0–100% Music/SFX sliders. The Cheat Word Library also renders in matching high-contrast cards for comfortable reading.",
         ),
         icon = Icons.Rounded.Lightbulb,
     )

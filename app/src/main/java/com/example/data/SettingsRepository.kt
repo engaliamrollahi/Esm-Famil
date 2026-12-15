@@ -215,8 +215,8 @@ class SettingsRepository(private val context: Context) {
 
         GameSettings(
             selectedLetters = validLetters,
-            timerSeconds = prefs[Keys.TIMER_SECONDS] ?: 120,
-            roundsCount = (prefs[Keys.ROUNDS_COUNT] ?: 3).coerceIn(1, 5),
+            timerSeconds = prefs[Keys.TIMER_SECONDS] ?: 0,
+            roundsCount = (prefs[Keys.ROUNDS_COUNT] ?: 1).coerceIn(1, 5),
             botDifficulty = prefs[Keys.BOT_DIFFICULTY]?.let { name ->
                 BotDifficulty.entries.find { it.name == name }
             } ?: BotDifficulty.MEDIUM,
@@ -253,16 +253,16 @@ class SettingsRepository(private val context: Context) {
             } ?: FontScalePreset.NORMAL,
             colorPalette = prefs[Keys.COLOR_PALETTE]?.let { id ->
                 AppColorPalette.entries.find { it.id == id || it.name == id }
-            } ?: AppColorPalette.ROYAL_PERSIAN,
+            } ?: AppColorPalette.LAPIS_SAPPHIRE,
             cornerStyle = prefs[Keys.CORNER_STYLE]?.let { id ->
                 AppCornerStyle.entries.find { it.id == id || it.name == id }
-            } ?: AppCornerStyle.CLASSIC,
+            } ?: AppCornerStyle.PILL_SOFT,
             musicVolume = (prefs[Keys.MUSIC_VOLUME] ?: 0.35f).coerceIn(0f, 1f),
             sfxVolume = (prefs[Keys.SFX_VOLUME] ?: 0.85f).coerceIn(0f, 1f),
             hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
             keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: true,
             reduceAnimations = prefs[Keys.REDUCE_ANIMATIONS] ?: false,
-            confirmBeforeStop = prefs[Keys.CONFIRM_BEFORE_STOP] ?: false,
+            confirmBeforeStop = prefs[Keys.CONFIRM_BEFORE_STOP] ?: true,
             aiEnabled = prefs[Keys.AI_ENABLED] ?: true,
             aiProvider = AiProvider.fromId(prefs[Keys.AI_PROVIDER]),
             aiModelPreset = AiModelPreset.fromId(prefs[Keys.AI_MODEL_PRESET]),
@@ -431,8 +431,8 @@ class SettingsRepository(private val context: Context) {
 
             val current = GameSettings(
                 selectedLetters = currentLetters,
-                timerSeconds = prefs[Keys.TIMER_SECONDS] ?: 120,
-                roundsCount = (prefs[Keys.ROUNDS_COUNT] ?: 3).coerceIn(1, 5),
+                timerSeconds = prefs[Keys.TIMER_SECONDS] ?: 0,
+                roundsCount = (prefs[Keys.ROUNDS_COUNT] ?: 1).coerceIn(1, 5),
                 botDifficulty = prefs[Keys.BOT_DIFFICULTY]?.let { name ->
                     BotDifficulty.entries.find { it.name == name }
                 } ?: BotDifficulty.MEDIUM,
@@ -469,16 +469,16 @@ class SettingsRepository(private val context: Context) {
                 } ?: FontScalePreset.NORMAL,
                 colorPalette = prefs[Keys.COLOR_PALETTE]?.let { id ->
                     AppColorPalette.entries.find { it.id == id || it.name == id }
-                } ?: AppColorPalette.ROYAL_PERSIAN,
+                } ?: AppColorPalette.LAPIS_SAPPHIRE,
                 cornerStyle = prefs[Keys.CORNER_STYLE]?.let { id ->
                     AppCornerStyle.entries.find { it.id == id || it.name == id }
-                } ?: AppCornerStyle.CLASSIC,
+                } ?: AppCornerStyle.PILL_SOFT,
                 musicVolume = (prefs[Keys.MUSIC_VOLUME] ?: 0.35f).coerceIn(0f, 1f),
                 sfxVolume = (prefs[Keys.SFX_VOLUME] ?: 0.85f).coerceIn(0f, 1f),
                 hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
                 keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: true,
                 reduceAnimations = prefs[Keys.REDUCE_ANIMATIONS] ?: false,
-                confirmBeforeStop = prefs[Keys.CONFIRM_BEFORE_STOP] ?: false,
+                confirmBeforeStop = prefs[Keys.CONFIRM_BEFORE_STOP] ?: true,
                 aiEnabled = prefs[Keys.AI_ENABLED] ?: true,
                 aiProvider = AiProvider.fromId(prefs[Keys.AI_PROVIDER]),
                 aiModelPreset = AiModelPreset.fromId(prefs[Keys.AI_MODEL_PRESET]),
