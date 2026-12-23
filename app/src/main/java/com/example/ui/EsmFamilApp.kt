@@ -3,12 +3,10 @@ package com.example.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,17 +17,16 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -49,12 +46,6 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -68,32 +59,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -129,10 +105,13 @@ import com.example.model.OnlineLobbyState
 import com.example.model.PersonaProfile
 import com.example.model.PlayerAnalyticsState
 import com.example.model.PromoCodeRedeemResult
+import com.example.model.ThemeMode
 import com.example.ui.components.DailyLeaderboardDialog
 import com.example.ui.components.DailyPromoRewardsDialog
 import com.example.ui.components.HeartsShopDialog
+import com.example.ui.components.HubMenuOverlay
 import com.example.ui.components.PersianTileBackdrop
+import com.example.ui.components.SecondaryScreenHeader
 import com.example.ui.components.TiredEnergyDialog
 import com.example.ui.localization.tr
 import com.example.ui.localization.trTone
@@ -593,6 +572,19 @@ private fun MainHubScaffold(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: MainTab.HOME.route
+    var isHubMenuOpen by rememberSaveable { mutableStateOf(false) }
+
+    val systemDark = isSystemInDarkTheme()
+    val isDarkTheme = when (settings.themeMode) {
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+
+    fun toggleTheme() {
+        viewModel.soundManager.playTap()
+        viewModel.setThemeMode(if (isDarkTheme) ThemeMode.LIGHT else ThemeMode.DARK)
+    }
 
     var previousRoute by remember { mutableStateOf(currentRoute) }
     LaunchedEffect(currentRoute) {
@@ -620,6 +612,7 @@ private fun MainHubScaffold(
 
     fun navigateToTab(tab: MainTab) {
         viewModel.soundManager.playTap()
+        isHubMenuOpen = false
         navController.navigate(tab.route) {
             popUpTo(navController.graph.findStartDestination().id) {
                 saveState = true
@@ -629,130 +622,52 @@ private fun MainHubScaffold(
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useNavigationRail = maxWidth >= 600.dp
+    fun openAchievementsScreen() {
+        viewModel.soundManager.playTap()
+        isHubMenuOpen = false
+        navController.navigate(ROUTE_ACHIEVEMENTS) {
+            launchSingleTop = true
+        }
+    }
 
+    // Secondary tabs return cleanly to Home on system back press (matching Zaban-Eshareh)
+    BackHandler(enabled = !isHubMenuOpen && currentRoute != MainTab.HOME.route && currentRoute != ROUTE_ACHIEVEMENTS) {
+        navigateToTab(MainTab.HOME)
+    }
+    // Closing the full-screen Hub Menu overlay takes highest priority
+    BackHandler(enabled = isHubMenuOpen) {
+        viewModel.soundManager.playTap()
+        isHubMenuOpen = false
+    }
+
+    val currentMainTab = MainTab.entries.firstOrNull { it.route == currentRoute }
+    val showSecondaryHeader = currentRoute != MainTab.HOME.route && currentRoute != ROUTE_ACHIEVEMENTS
+
+    Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            bottomBar = {
-                if (!useNavigationRail) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(2.5.dp)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        colors = listOf(
-                                            Color(0xFF7AD0FF).copy(alpha = 0.35f),
-                                            RoyalGold.copy(alpha = 0.90f),
-                                            Color(0xFF7AD0FF).copy(alpha = 0.35f),
-                                        )
-                                    )
-                                ),
-                        )
-                        NavigationBar(
-                            containerColor = Color(0xFF0B4B86),
-                            contentColor = Color.White,
-                            tonalElevation = 8.dp,
-                        ) {
-                            MainTab.entries.forEach { tab ->
-                                val selected = currentRoute == tab.route
-                                val tabTitle = tab.localizedTitle(settings.language)
-                                val iconScale by animateFloatAsState(
-                                    targetValue = if (selected) 1.18f else 1f,
-                                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                                    label = "nav_icon_${tab.route}",
-                                )
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { navigateToTab(tab) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = Color.White,
-                                        selectedTextColor = RoyalGoldTop,
-                                        unselectedIconColor = Color(0xFFBAE6FD),
-                                        unselectedTextColor = Color(0xFFD6EEFF),
-                                        indicatorColor = Color(0xFF1D84D8).copy(alpha = 0.72f),
-                                    ),
-                                    icon = {
-                                        Colorful3DTabIcon(
-                                            tab = tab,
-                                            selected = selected,
-                                            use3d = settings.enable3dSurfaces,
-                                            contentDescription = tabTitle,
-                                            modifier = Modifier.graphicsLayer {
-                                                scaleX = iconScale
-                                                scaleY = iconScale
-                                            },
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = tabTitle,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    },
-                                    modifier = Modifier.testTag("nav_tab_${tab.route}"),
-                                )
-                            }
-                        }
-                    }
-                }
-            },
         ) { innerPadding ->
             PersianTileBackdrop {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .statusBarsPadding(),
+                        .navigationBarsPadding(),
                 ) {
-                    if (useNavigationRail) {
-                        NavigationRail(
-                            containerColor = Color(0xFF0B4B86),
-                            contentColor = Color.White,
-                        ) {
-                            MainTab.entries.forEach { tab ->
-                                val selected = currentRoute == tab.route
-                                val tabTitle = tab.localizedTitle(settings.language)
-                                val railScale by animateFloatAsState(
-                                    targetValue = if (selected) 1.15f else 1f,
-                                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                                    label = "rail_icon_${tab.route}",
-                                )
-                                NavigationRailItem(
-                                    selected = selected,
-                                    onClick = { navigateToTab(tab) },
-                                    colors = NavigationRailItemDefaults.colors(
-                                        selectedIconColor = Color.White,
-                                        selectedTextColor = RoyalGoldTop,
-                                        unselectedIconColor = Color(0xFFBAE6FD),
-                                        unselectedTextColor = Color(0xFFD6EEFF),
-                                        indicatorColor = Color(0xFF1D84D8).copy(alpha = 0.72f),
-                                    ),
-                                    icon = {
-                                        Colorful3DTabIcon(
-                                            tab = tab,
-                                            selected = selected,
-                                            use3d = settings.enable3dSurfaces,
-                                            contentDescription = tabTitle,
-                                            modifier = Modifier.graphicsLayer {
-                                                scaleX = railScale
-                                                scaleY = railScale
-                                            },
-                                        )
-                                    },
-                                    label = { Text(tabTitle, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
-                                    modifier = Modifier.testTag("nav_rail_${tab.route}"),
-                                )
-                            }
-                        }
+                    if (showSecondaryHeader) {
+                        SecondaryScreenHeader(
+                            title = currentMainTab?.localizedTitle(settings.language).orEmpty(),
+                            isDarkTheme = isDarkTheme,
+                            language = settings.language,
+                            onBack = { navigateToTab(MainTab.HOME) },
+                            onToggleTheme = ::toggleTheme,
+                            onOpenHubMenu = {
+                                viewModel.soundManager.playTap()
+                                isHubMenuOpen = true
+                            },
+                        )
                     }
 
                     Box(modifier = Modifier.weight(1f).fillMaxSize()) {
@@ -828,12 +743,7 @@ private fun MainHubScaffold(
                                     achievementsUnlockedCount = unlockedAchievementsCount,
                                     achievementsTotalCount = totalAchievementsCount,
                                     isPlayGamesConnected = playGamesState.isSignedIn,
-                                    onOpenAchievements = {
-                                        viewModel.soundManager.playTap()
-                                        navController.navigate(ROUTE_ACHIEVEMENTS) {
-                                            launchSingleTop = true
-                                        }
-                                    },
+                                    onOpenAchievements = ::openAchievementsScreen,
                                     dailyChallengeState = dailyChallengeState,
                                     localCacheStatus = localCacheStatus,
                                     onStartDailyChallenge = viewModel::startDailyChallenge,
@@ -843,6 +753,16 @@ private fun MainHubScaffold(
                                     onOpenTiredDialog = viewModel::openTiredEnergyDialog,
                                     onOpenCoinShop = onOpenDailyPromo,
                                     onOpenHeartShop = viewModel::openHeartShopDialog,
+                                    isDarkTheme = isDarkTheme,
+                                    onToggleTheme = ::toggleTheme,
+                                    onOpenHubMenu = {
+                                        viewModel.soundManager.playTap()
+                                        isHubMenuOpen = true
+                                    },
+                                    onOpenCheatSheet = { navigateToTab(MainTab.CHEAT_SHEET) },
+                                    onOpenGuide = { navigateToTab(MainTab.GUIDE) },
+                                    onOpenAbout = { navigateToTab(MainTab.ABOUT) },
+                                    modifier = Modifier.statusBarsPadding(),
                                 )
                             }
                             composable(MainTab.CHEAT_SHEET.route) {
@@ -893,12 +813,7 @@ private fun MainHubScaffold(
                                     achievementsUnlockedCount = unlockedAchievementsCount,
                                     achievementsTotalCount = totalAchievementsCount,
                                     isPlayGamesConnected = playGamesState.isSignedIn,
-                                    onOpenAchievements = {
-                                        viewModel.soundManager.playTap()
-                                        navController.navigate(ROUTE_ACHIEVEMENTS) {
-                                            launchSingleTop = true
-                                        }
-                                    },
+                                    onOpenAchievements = ::openAchievementsScreen,
                                     analytics = analytics,
                                     geminiReportCoachState = geminiReportCoachState,
                                     onAnalyzeReportWithGemini = viewModel::analyzeReportCardWithGemini,
@@ -1074,6 +989,7 @@ private fun MainHubScaffold(
                                         viewModel.soundManager.playTap()
                                         navController.popBackStack()
                                     },
+                                    modifier = Modifier.statusBarsPadding(),
                                 )
                             }
                         }
@@ -1081,248 +997,26 @@ private fun MainHubScaffold(
                 }
             }
         }
-    }
-}
 
-/**
- * Glossy Food-Hunt-inspired colorful 3D illustrated Canvas tab icons.
- */
-@Composable
-private fun Colorful3DTabIcon(
-    tab: MainTab,
-    selected: Boolean,
-    use3d: Boolean,
-    contentDescription: String,
-    modifier: Modifier = Modifier,
-) {
-    val alphaFactor = if (selected) 1f else 0.84f
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .size(28.dp)
-            .semantics { this.contentDescription = contentDescription }
-            .graphicsLayer { alpha = alphaFactor },
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(1.dp)) {
-            val w = size.width
-            val h = size.height
-
-            // Soft 3D drop pedestal shadow underneath active icon
-            if (use3d) {
-                drawOval(
-                    color = Color.Black.copy(alpha = if (selected) 0.22f else 0.12f),
-                    topLeft = Offset(w * 0.14f, h * 0.84f),
-                    size = Size(w * 0.72f, h * 0.14f),
-                )
-            }
-
-            when (tab) {
-                MainTab.HOME -> {
-                    // Colorful 3D Play House (violet-blue walls, crimson-amber roof, gold door)
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(Color(0xFF8E24AA), Color(0xFF5E35B1))),
-                        topLeft = Offset(w * 0.20f, h * 0.46f),
-                        size = Size(w * 0.60f, h * 0.42f),
-                        cornerRadius = CornerRadius(w * 0.10f, w * 0.10f),
-                    )
-                    // 3D Golden-Orange Pitched Roof
-                    val roof = Path().apply {
-                        moveTo(w * 0.50f, h * 0.10f)
-                        lineTo(w * 0.92f, h * 0.49f)
-                        lineTo(w * 0.08f, h * 0.49f)
-                        close()
-                    }
-                    drawPath(
-                        path = roof,
-                        brush = Brush.verticalGradient(listOf(Color(0xFFFFCA28), Color(0xFFE65100))),
-                    )
-                    // White-cream arch door
-                    drawRoundRect(
-                        color = Color(0xFFFFF8E1),
-                        topLeft = Offset(w * 0.40f, h * 0.58f),
-                        size = Size(w * 0.20f, h * 0.30f),
-                        cornerRadius = CornerRadius(w * 0.10f, w * 0.10f),
-                    )
-                    // Roof shine highlight
-                    drawLine(
-                        color = Color.White.copy(alpha = 0.55f),
-                        start = Offset(w * 0.48f, h * 0.16f),
-                        end = Offset(w * 0.20f, h * 0.43f),
-                        strokeWidth = w * 0.06f,
-                        cap = StrokeCap.Round,
-                    )
-                }
-
-                MainTab.CHEAT_SHEET -> {
-                    // Colorful 3D Cheat-Book / Bazaar Notebook (emerald cover, striped top edge, gold clasp)
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(Color(0xFF26A69A), Color(0xFF00695C))),
-                        topLeft = Offset(w * 0.16f, h * 0.16f),
-                        size = Size(w * 0.68f, h * 0.74f),
-                        cornerRadius = CornerRadius(w * 0.12f, w * 0.12f),
-                    )
-                    // Cream inner pages edge
-                    drawRoundRect(
-                        color = Color(0xFFFFFDE7),
-                        topLeft = Offset(w * 0.24f, h * 0.24f),
-                        size = Size(w * 0.54f, h * 0.54f),
-                        cornerRadius = CornerRadius(w * 0.07f, w * 0.07f),
-                    )
-                    // Coral bookmark ribbon + golden star badge
-                    drawRoundRect(
-                        color = Color(0xFFEF5350),
-                        topLeft = Offset(w * 0.60f, h * 0.14f),
-                        size = Size(w * 0.12f, h * 0.32f),
-                        cornerRadius = CornerRadius(w * 0.03f, w * 0.03f),
-                    )
-                    drawCircle(
-                        brush = Brush.radialGradient(listOf(Color(0xFFFFEE58), Color(0xFFFF8F00))),
-                        radius = w * 0.14f,
-                        center = Offset(w * 0.44f, h * 0.51f),
-                    )
-                }
-
-                MainTab.PROFILE -> {
-                    // Colorful 3D Avatar Badge (sky-blue gradient medallion + warm coral shirt + peach head)
-                    drawCircle(
-                        brush = Brush.verticalGradient(listOf(Color(0xFF29B6F6), Color(0xFF0277BD))),
-                        radius = w * 0.42f,
-                        center = Offset(w * 0.50f, h * 0.50f),
-                    )
-                    // Shoulders
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(Color(0xFFFFB74D), Color(0xFFF57C00))),
-                        topLeft = Offset(w * 0.26f, h * 0.58f),
-                        size = Size(w * 0.48f, h * 0.24f),
-                        cornerRadius = CornerRadius(w * 0.18f, w * 0.18f),
-                    )
-                    // Head
-                    drawCircle(
-                        color = Color(0xFFFFE0B2),
-                        radius = w * 0.16f,
-                        center = Offset(w * 0.50f, h * 0.38f),
-                    )
-                    // Tiny golden crown dot above head
-                    drawCircle(
-                        color = Color(0xFFFFD54F),
-                        radius = w * 0.07f,
-                        center = Offset(w * 0.50f, h * 0.17f),
-                    )
-                }
-
-                MainTab.GUIDE -> {
-                    // Colorful 3D Royal Scroll & Guide (warm parchment + sky-blue ribbon + gold ends)
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(Color(0xFFFFF3E0), Color(0xFFFFCC80))),
-                        topLeft = Offset(w * 0.18f, h * 0.18f),
-                        size = Size(w * 0.64f, h * 0.68f),
-                        cornerRadius = CornerRadius(w * 0.12f, w * 0.12f),
-                    )
-                    // Wooden/Gold roller top & bottom
-                    drawRoundRect(
-                        brush = Brush.horizontalGradient(listOf(Color(0xFF8D6E63), Color(0xFFD7CCC8), Color(0xFF6D4C41))),
-                        topLeft = Offset(w * 0.12f, h * 0.13f),
-                        size = Size(w * 0.76f, h * 0.12f),
-                        cornerRadius = CornerRadius(w * 0.06f, w * 0.06f),
-                    )
-                    drawRoundRect(
-                        brush = Brush.horizontalGradient(listOf(Color(0xFF8D6E63), Color(0xFFD7CCC8), Color(0xFF6D4C41))),
-                        topLeft = Offset(w * 0.12f, h * 0.77f),
-                        size = Size(w * 0.76f, h * 0.12f),
-                        cornerRadius = CornerRadius(w * 0.06f, w * 0.06f),
-                    )
-                    // Blue ink lines & emerald seal
-                    drawLine(
-                        color = Color(0xFF0288D1),
-                        start = Offset(w * 0.30f, h * 0.38f),
-                        end = Offset(w * 0.70f, h * 0.38f),
-                        strokeWidth = w * 0.07f,
-                        cap = StrokeCap.Round,
-                    )
-                    drawLine(
-                        color = Color(0xFF0288D1).copy(alpha = 0.7f),
-                        start = Offset(w * 0.30f, h * 0.52f),
-                        end = Offset(w * 0.60f, h * 0.52f),
-                        strokeWidth = w * 0.07f,
-                        cap = StrokeCap.Round,
-                    )
-                    drawCircle(
-                        color = Color(0xFF43A047),
-                        radius = w * 0.10f,
-                        center = Offset(w * 0.64f, h * 0.64f),
-                    )
-                }
-
-                MainTab.SETTINGS -> {
-                    // Colorful 3D Glossy Gear (emerald-cyan rim + amber inner core)
-                    val cx = w * 0.50f
-                    val cy = h * 0.50f
-                    val teeth = 8
-                    for (i in 0 until teeth) {
-                        val angle = (i * 360f / teeth) * (PI / 180.0)
-                        val tx = cx + (w * 0.33f) * cos(angle).toFloat()
-                        val ty = cy + (w * 0.33f) * sin(angle).toFloat()
-                        drawCircle(
-                            color = Color(0xFF1E88E5),
-                            radius = w * 0.10f,
-                            center = Offset(tx, ty),
-                        )
-                    }
-                    drawCircle(
-                        brush = Brush.radialGradient(listOf(Color(0xFF64B5F6), Color(0xFF1565C0))),
-                        radius = w * 0.32f,
-                        center = Offset(cx, cy),
-                    )
-                    drawCircle(
-                        brush = Brush.radialGradient(listOf(Color(0xFFFFEE58), Color(0xFFFB8C00))),
-                        radius = w * 0.15f,
-                        center = Offset(cx, cy),
-                    )
-                }
-
-                MainTab.ABOUT -> {
-                    // Colorful 3D Golden Star Trophy Emblem (gold cup + crimson ribbon base)
-                    drawArc(
-                        color = Color(0xFFFFB300),
-                        startAngle = 150f,
-                        sweepAngle = 240f,
-                        useCenter = false,
-                        topLeft = Offset(w * 0.15f, h * 0.24f),
-                        size = Size(w * 0.70f, h * 0.38f),
-                        style = Stroke(width = w * 0.08f, cap = StrokeCap.Round),
-                    )
-                    val cup = Path().apply {
-                        moveTo(w * 0.24f, h * 0.16f)
-                        lineTo(w * 0.76f, h * 0.16f)
-                        cubicTo(w * 0.74f, h * 0.52f, w * 0.62f, h * 0.64f, w * 0.50f, h * 0.64f)
-                        cubicTo(w * 0.38f, h * 0.64f, w * 0.26f, h * 0.52f, w * 0.24f, h * 0.16f)
-                        close()
-                    }
-                    drawPath(
-                        path = cup,
-                        brush = Brush.verticalGradient(listOf(Color(0xFFFFEE58), Color(0xFFF57F17))),
-                    )
-                    // Stem + red/gold base
-                    drawRect(
-                        color = Color(0xFFFFB300),
-                        topLeft = Offset(w * 0.44f, h * 0.62f),
-                        size = Size(w * 0.12f, h * 0.14f),
-                    )
-                    drawRoundRect(
-                        brush = Brush.horizontalGradient(listOf(Color(0xFFD32F2F), Color(0xFFFF5252))),
-                        topLeft = Offset(w * 0.28f, h * 0.74f),
-                        size = Size(w * 0.44f, h * 0.14f),
-                        cornerRadius = CornerRadius(w * 0.06f, w * 0.06f),
-                    )
-                    // Cup highlight glint
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.65f),
-                        radius = w * 0.06f,
-                        center = Offset(w * 0.37f, h * 0.29f),
-                    )
-                }
-            }
-        }
+        // Full-screen Zaban-Eshareh-style 2×3 Hub Menu Overlay
+        HubMenuOverlay(
+            visible = isHubMenuOpen,
+            currentRoute = currentRoute,
+            isDarkTheme = isDarkTheme,
+            language = settings.language,
+            level = stats.levelInfo.level,
+            coins = stats.coins,
+            achievementsUnlocked = unlockedAchievementsCount,
+            achievementsTotal = totalAchievementsCount,
+            onClose = {
+                viewModel.soundManager.playTap()
+                isHubMenuOpen = false
+            },
+            onSelectTab = ::navigateToTab,
+            onOpenAchievements = ::openAchievementsScreen,
+            onToggleTheme = ::toggleTheme,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 

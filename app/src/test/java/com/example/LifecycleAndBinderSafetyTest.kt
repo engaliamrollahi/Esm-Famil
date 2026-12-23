@@ -97,9 +97,11 @@ class LifecycleAndBinderSafetyTest {
         // Expand Changelog dropdown and latest 10-build batch details
         composeRule.onNodeWithTag("about_changelog_toggle").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("changelog_batch_71_73").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("changelog_batch_details_71_73").performScrollTo().performClick()
+        composeRule.onNodeWithTag("changelog_batch_71_75").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("changelog_batch_details_71_75").performScrollTo().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("changelog_v75").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("changelog_v74").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("changelog_v73").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("changelog_v72").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("changelog_v71").performScrollTo().assertIsDisplayed()

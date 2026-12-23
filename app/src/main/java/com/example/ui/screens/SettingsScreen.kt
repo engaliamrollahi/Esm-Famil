@@ -276,8 +276,8 @@ fun SettingsScreen(
                     Text(
                         text = tr(
                             lang,
-                            "پیش‌فرض لاجوردی شاهانه، نور ماه و توربو • هوش مصنوعی، فونت، صدا، قوانین و اشتراک گوگل‌پلی/گیت‌هاب",
-                            "Royal Lapis, Moonlight & Turbo defaults • AI studio, 3D cards, fonts, music/SFX, rules & Play/GitHub share",
+                            "منوی اصلی مرتب • پیش‌فرض لاجوردی شاهانه، نور ماه و توربو • هوش مصنوعی، صدا و اشتراک گوگل‌پلی/گیت‌هاب",
+                            "Tidy Home drawers • Royal Lapis, Moonlight & Turbo defaults • AI studio, audio & Play/GitHub share",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -287,8 +287,8 @@ fun SettingsScreen(
                     infoTitle = tr(lang, "استودیو تنظیمات برنامه", "Settings & Customization Studio"),
                     infoBody = tr(
                         lang,
-                        "پیکربندی پیش‌فرض نسخه جدید شامل تم «لاجوردی شاهانه»، کادرهای «هم‌رنگ تم»، گوشه‌های «نرم و گرد»، پس‌زمینه «نور ماه»، سرعت «توربو» و قوانین «بدون زمان / ۱ دور / تایید استاپ» است. در این بخش می‌توانید تمام گزینه‌های AI (Gemini/ChatGPT)، فونت، موزیک و افکت‌ها و ذخیره فایل در دو بخش مجزای گوگل‌پلی (اورجینال) و گیت‌هاب (منفعل) را مدیریت کنید.",
-                        "New defaults start with Royal Lapis Sapphire, Theme-Matched Pill-Soft cards, Night Moonlight scenery, Turbo speed, and Unlimited / 1-Round / Stop-Confirmation rules. Customize AI, fonts, audio, and two-tier Play/GitHub package export below.",
+                        "تنظیمات بازی در صفحه اصلی نیز درون کارت‌های بازشونده مستقل (داور و لابی، سبک بازی، چالش روزانه و بخش‌های برنامه) مرتب شده‌اند. در این صفحه می‌توانید تم، AI، فونت، صدا و ذخیره دوقسمتی گوگل‌پلی/گیت‌هاب را مدیریت کنید.",
+                        "Quick match options on Home now live inside dedicated collapsible drawers (Referee/Lobby, Variants, Daily Challenge & App Sections). Customize themes, AI, fonts, audio, and two-tier Play/GitHub export below.",
                     ),
                     testTagName = "settings_header_info_btn",
                 )

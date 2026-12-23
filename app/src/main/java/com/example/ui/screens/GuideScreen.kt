@@ -175,16 +175,16 @@ fun GuideScreen(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = tr("بخش‌بندی‌شده: آموزش، امتیازدهی، ۷ مود بازی، مبدل‌ها، دکمه‌های (i) و پیش‌فرض‌های جدید", "Sectioned: Rules, Scoring, 7 Modes, Converters, (i) Guides & Studio Defaults"),
+                        text = tr("بخش‌بندی‌شده: آموزش، امتیازدهی، ۷ مود، مبدل‌ها و منوی مرتب‌شده (≡)", "Sectioned: Rules, Scoring, 7 Modes, Converters & Grouped (≡) Menu"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 SectionInfoBadgeButton(
-                    infoTitle = tr("راهنمای استفاده از تب آموزش", "How to Use This Guide"),
+                    infoTitle = tr("راهنمای استفاده از بخش آموزش", "How to Use This Guide"),
                     infoBody = tr(
-                        "این تب به ۴ بخش آموزش شروع، امتیازدهی و داوری، ۷ حالت بازی و مبدل کلمات تقسیم شده است. نسخه جدید به‌طور پیش‌فرض با تم «لاجوردی شاهانه»، پس‌زمینه شب «نور ماه»، سرعت «توربو» و قوانین «بدون زمان / ۱ دور / تایید استاپ» اجرا می‌شود و در تمام بخش‌ها (از جمله کتابخانه کلمات تقلب) دکمه آبی (i) توضیح فوری ارائه می‌دهد.",
-                        "Explore How to Play, Scoring & Referee, all 7 Game Variants, and interactive Word Converters. The app launches with Royal Lapis, Night Moonlight, Turbo speed & Unlimited/1-Round/Stop-Confirm defaults—and corner (i) buttons offer instant help everywhere.",
+                        "در صفحه اصلی تمام گزینه‌ها مثل «تنظیمات داور و لابی»، «تنظیمات سبک بازی»، «چالش روزانه» و «بخش‌های برنامه» داخل کارت‌های بازشونده مستقل مرتب شده‌اند و از منوی گروه‌بندی‌شده (≡) بالای صفحه نیز به هر بخش دسترسی سریع دارید.",
+                        "On Home, Referee/Lobby, Game Variants, Daily Challenge & App Sections each sit inside their own collapsible drawer with live badges, while the grouped (≡) Hub Menu provides instant access from anywhere.",
                     ),
                     testTagName = "guide_header_info_btn",
                 )
@@ -316,10 +316,10 @@ private fun HowToPlaySection(lang: com.example.model.AppLanguage) {
     )
     GuideStepCard(
         stepNumber = 5,
-        title = tr("شخصی‌سازی صدا، ظاهر لاجوردی، نور ماه و بخش تقلب", "Customize Audio, Royal Lapis, Moonlight & Cheat Library"),
+        title = tr("منوی اصلی مرتب، تم سریع، نور ماه و بخش تقلب", "Tidy Home Drawers, Quick Theme, Moonlight & Cheat Library"),
         description = tr(
-            "در تنظیمات به‌صورت پیش‌فرض تم «لاجوردی شاهانه»، کادرهای «هم‌رنگ تم» با گوشه‌های نرم، پس‌زمینه «نور ماه»، سرعت «توربو» و قانون «بدون زمان / ۱ دور» فعال است و می‌توانید ولوم موزیک و افکت‌ها را از ۰ تا ۱۰۰٪ یا بی‌صدا تنظیم کنید. همچنین در تب «تقلب» با کادر یکدست و کنتراست بالا به‌راحتی کلمات و راهنمای جمنای/چت‌جی‌پی‌تی را مرور کنید.",
-            "Settings starts in Royal Lapis Sapphire, Theme-Matched Pill-Soft cards, Night Moonlight scenery, Turbo speed & Unlimited/1-Round defaults, with 0–100% Music/SFX sliders. The Cheat Word Library also renders in matching high-contrast cards for comfortable reading.",
+            "در صفحه اصلی می‌توانید فقط از کارت شروع مسابقه سریع بازی کنید یا در صورت نیاز کارت‌های بازشونده داور و لابی، ۷ سبک بازی، چالش روزانه و بخش‌های برنامه را باز کنید. تم تاریک/روشن از نوار بالا یا منوی گروه‌بندی‌شده (≡) فوراً تغییر می‌کند.",
+            "Launch matches instantly from the clean Play Deck, or expand the dedicated Referee/Lobby, 7 Variants, Daily Challenge & App Sections drawers whenever needed. Toggle Dark/Light anytime from the top bar or grouped (≡) Hub Menu.",
         ),
         icon = Icons.Rounded.Lightbulb,
     )

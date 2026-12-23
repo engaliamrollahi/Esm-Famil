@@ -262,6 +262,8 @@ class DailyChallengeAndCacheTest {
 
         composeRule.onNodeWithTag("hud_coins_pill").assertIsDisplayed()
         composeRule.onNodeWithTag("hud_coffee_energy_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_accordion_daily_toggle").performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("daily_challenge_card").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("daily_challenge_categories").assertIsDisplayed()
         composeRule.onNodeWithTag("daily_global_rank_badge").assertIsDisplayed()
