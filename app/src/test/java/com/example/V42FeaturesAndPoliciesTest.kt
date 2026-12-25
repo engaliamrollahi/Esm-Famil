@@ -201,11 +201,11 @@ class V42FeaturesAndPoliciesTest {
     }
 
     @Test
-    fun `release history starts on Azar 1 and ends on Dey 2 at version 75`() {
+    fun `release history starts on Azar 1 and ends on Dey 4 at version 76`() {
         val entries = ReleaseHistoryCatalog.entries
-        assertEquals(75, entries.size)
+        assertEquals(76, entries.size)
         assertEquals("۱۴۰۵/۰۹/۰۱", entries.first().localizedDate(AppLanguage.PERSIAN))
-        assertEquals("۱۴۰۵/۱۰/۰۲", entries.last().localizedDate(AppLanguage.PERSIAN))
+        assertEquals("۱۴۰۵/۱۰/۰۴", entries.last().localizedDate(AppLanguage.PERSIAN))
         assertTrue(entries.zipWithNext().all { (a, b) -> b.releaseGregorianDate >= a.releaseGregorianDate })
 
         val defaults = GameSettings()

@@ -380,6 +380,7 @@ fun AboutScreen(
                         text = tr("درباره برنامه و سازنده", "About App & Creator"),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
                         text = tr("معرفی دفترچه اسم فامیل، امکانات، قوانین، پرسش و ارتباط مستقیم", "Esm Famil Notebook, highlights, FAQ, rules & official channels"),
@@ -390,8 +391,8 @@ fun AboutScreen(
                 SectionInfoBadgeButton(
                     infoTitle = tr("درباره بخش پشت‌صحنه", "About & Behind the Scenes"),
                     infoBody = tr(
-                        "در این بخش می‌توانید سازنده برنامه را بشناسید، کد جایزه وارد کنید، قوانین و سوالات متداول را بخوانید، فهرست امکانات و تاریخچه همه نسخه‌ها را ببینید و وضعیت بروزرسانی گوگل‌پلی، بازار و گیت‌هاب را بررسی کنید. از منوی گروه‌بندی‌شده (≡) یا دکمه بازگشت بالای صفحه می‌توانید به صفحه اصلی و سایر بخش‌ها بروید.",
-                        "Here you can meet the creator, redeem gift codes, read Rules & FAQ, inspect all features and version history, and check updates across Google Play, Cafe Bazaar & GitHub. Use Back or the grouped (≡) Hub Menu to navigate.",
+                        "در این بخش می‌توانید سازنده برنامه را بشناسید، کد جایزه وارد کنید، قوانین و سوالات متداول را بخوانید، فهرست امکانات و تاریخچه همه نسخه‌ها (تا نسخه ۷۶ همراه با گالری اسکرین‌شات در Readme.MD) را ببینید و وضعیت بروزرسانی گوگل‌پلی، بازار و گیت‌هاب را بررسی کنید.",
+                        "Here you can meet the creator, redeem gift codes, read Rules & FAQ, inspect all features and version history (up to v76 with real Readme.MD screenshots), and check updates across Google Play, Cafe Bazaar & GitHub.",
                     ),
                     extraHighlights = listOf(
                         tr("دکمه‌های دایره‌ای آبی (i) در گوشه تمام کارت‌ها توضیح سریع آن بخش را نمایش می‌دهند.", "Blue circular (i) icons on every section explain what each control or card does."),
@@ -705,8 +706,8 @@ fun AboutScreen(
                 cardTestTag = "about_features_card",
                 infoTitle = tr("فهرست کامل قابلیت‌های برنامه", "Complete App Capabilities"),
                 infoBody = tr(
-                    "در این بخش ۱۸ قابلیت اصلی بازی از جمله ۲۰ دسته‌بندی، صفحه اصلی مرتب‌شده با کارت‌های بازشونده مستقل و منوی گروه‌بندی‌شده ۲×۳، هوش مصنوعی Gemini و ChatGPT، موسیقی و افکت، داوری و اشتراک‌گذاری ایمن مرور شده‌اند. می‌توانید با دکمه AI خلاصه هوشمند بگیرید.",
-                    "Browse 18 core capabilities including tidy collapsible Home drawers, grouped 2×3 Hub Menu navigation, AI judging/coaching, music & SFX controls, achievements, safe sharing, and polyglot architecture, or tap AI for a smart summary.",
+                    "در این بخش ۱۸ قابلیت اصلی بازی از جمله ۲۰ دسته‌بندی، صفحه اصلی مرتب‌شده با کارت‌های بازشونده مستقل، منوی گروه‌بندی‌شده ۲×۳، هوش مصنوعی Gemini و ChatGPT، موسیقی و افکت، داوری، اشتراک‌گذاری ایمن و مستندات تصویری Readme.MD (نسخه ۷۶) مرور شده‌اند.",
+                    "Browse 18 core capabilities including tidy collapsible Home drawers, grouped 2×3 Hub Menu navigation, AI judging/coaching, music & SFX controls, achievements, safe sharing, polyglot architecture, and the v76 Readme.MD screenshot gallery.",
                 ),
                 infoTestTag = "about_features_info_btn",
                 headerAction = {

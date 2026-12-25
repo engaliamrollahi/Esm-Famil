@@ -173,9 +173,10 @@ fun GuideScreen(
                         text = tr("راهنمای جامع اسم فامیل", "Complete Esm Famil Guide"),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = tr("بخش‌بندی‌شده: آموزش، امتیازدهی، ۷ مود، مبدل‌ها و منوی مرتب‌شده (≡)", "Sectioned: Rules, Scoring, 7 Modes, Converters & Grouped (≡) Menu"),
+                        text = tr("نسخه ۷۶: آموزش، امتیازدهی، ۷ مود، مبدل‌ها و منوی مرتب‌شده (≡)", "v76: Rules, Scoring, 7 Modes, Converters & Grouped (≡) Menu"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -183,8 +184,8 @@ fun GuideScreen(
                 SectionInfoBadgeButton(
                     infoTitle = tr("راهنمای استفاده از بخش آموزش", "How to Use This Guide"),
                     infoBody = tr(
-                        "در صفحه اصلی تمام گزینه‌ها مثل «تنظیمات داور و لابی»، «تنظیمات سبک بازی»، «چالش روزانه» و «بخش‌های برنامه» داخل کارت‌های بازشونده مستقل مرتب شده‌اند و از منوی گروه‌بندی‌شده (≡) بالای صفحه نیز به هر بخش دسترسی سریع دارید.",
-                        "On Home, Referee/Lobby, Game Variants, Daily Challenge & App Sections each sit inside their own collapsible drawer with live badges, while the grouped (≡) Hub Menu provides instant access from anywhere.",
+                        "در صفحه اصلی تمام گزینه‌ها مثل «تنظیمات داور و لابی»، «تنظیمات سبک بازی»، «چالش روزانه» و «بخش‌های برنامه» داخل کارت‌های بازشونده مستقل مرتب شده‌اند و تصاویر واقعی تمام بخش‌های اصلی برنامه نیز در گالری Readme.MD قرار گرفته است.",
+                        "On Home, Referee/Lobby, Game Variants, Daily Challenge & App Sections each sit inside their own collapsible drawer with live badges. Real rendered screenshots of all main screens are also showcased in Readme.MD.",
                     ),
                     testTagName = "guide_header_info_btn",
                 )
@@ -318,8 +319,8 @@ private fun HowToPlaySection(lang: com.example.model.AppLanguage) {
         stepNumber = 5,
         title = tr("منوی اصلی مرتب، تم سریع، نور ماه و بخش تقلب", "Tidy Home Drawers, Quick Theme, Moonlight & Cheat Library"),
         description = tr(
-            "در صفحه اصلی می‌توانید فقط از کارت شروع مسابقه سریع بازی کنید یا در صورت نیاز کارت‌های بازشونده داور و لابی، ۷ سبک بازی، چالش روزانه و بخش‌های برنامه را باز کنید. تم تاریک/روشن از نوار بالا یا منوی گروه‌بندی‌شده (≡) فوراً تغییر می‌کند.",
-            "Launch matches instantly from the clean Play Deck, or expand the dedicated Referee/Lobby, 7 Variants, Daily Challenge & App Sections drawers whenever needed. Toggle Dark/Light anytime from the top bar or grouped (≡) Hub Menu.",
+            "در صفحه اصلی می‌توانید فقط از کارت شروع مسابقه سریع بازی کنید یا در صورت نیاز کارت‌های بازشونده داور و لابی، ۷ سبک بازی، چالش روزانه و بخش‌های برنامه را باز کنید. تم تاریک/روشن از نوار بالا یا منوی گروه‌بندی‌شده (≡) فوراً تغییر می‌کند و پیش‌نمایش تصویری همه بخش‌ها در Readme.MD در دسترس است.",
+            "Launch matches instantly from the clean Play Deck, or expand the dedicated Referee/Lobby, 7 Variants, Daily Challenge & App Sections drawers whenever needed. Toggle Dark/Light anytime from the top bar or grouped (≡) Hub Menu, and preview all main screens inside Readme.MD.",
         ),
         icon = Icons.Rounded.Lightbulb,
     )

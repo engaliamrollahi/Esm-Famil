@@ -172,6 +172,9 @@ object ReleaseHistoryCatalog {
         // Day 21: 2026-12-23 (۱۴۰۵/۱۰/۰۲ - ۲ دی)
         VersionChangeEntry(74, "2026-12-23", "حذف تب‌ها و منوی یکپارچه ۲×۳ صفحه اصلی (سبک زبان اشاره)", "Tabless Home & 2×3 Hub Menu Overlay (Zaban-Eshareh Style)", "حذف کامل نوار تب‌های پایین و کناری و انتقال دسترسی تمام بخش‌ها (تقلب، پروفایل، راهنما، تنظیمات، درباره و دستاوردها) به شبکه رنگی ۲×۳ در صفحه اصلی و منوی تمام‌صفحه ۲×۳ بازشونده از دکمه منو (≡) بالای صفحه؛ افزودن نوار سربرگ یکپارچه در صفحات فرعی با دکمه بازگشت، تغییر سریع تم تاریک/روشن و منوی بخش‌ها.", "Removed bottom NavigationBar and side NavigationRail completely and moved all sections (Cheat Sheet, Profile, Guide, Settings, About & Achievements) into a colorful 2×3 quick-access grid on Home plus a full-screen 2×3 HubMenuOverlay opened from the top menu (≡) button; added SecondaryScreenHeader with Back, instant Light/Dark theme toggle, and Hub Menu button."),
         VersionChangeEntry(75, "2026-12-23", "مرتب‌سازی منوی اصلی و تفکیک هر بخش داخل تنظیمات خودش", "Tidy Home Screen & Grouped Per-Section Drawers", "قرار دادن انتخاب حالت بازی، خلاصه قوانین و دکمه شروع درون کارت اصلی «شروع سریع مسابقه» و تفکیک تمام بخش‌های دیگر (تنظیمات داور و لابی، تنظیمات ۷ سبک بازی، چالش روزانه جهانی و بخش‌های برنامه) درون کارت‌های بازشونده مستقل با نشان وضعیت زنده؛ به‌همراه گروه‌بندی منوی تمام‌صفحه (≡) به دو بخش «بازی و رقابت» و «حساب، آموزش و تنظیمات».", "Grouped mode selection, active rules summary, and Start CTA into a clean primary Play Deck, moved Referee/Lobby, 7 Game Variants, Daily Global Challenge, and App Sections each into its own collapsible settings drawer with live status badges (auto-expanding for Local/Online lobbies), and grouped the full-screen Hub Menu (≡) into Play & Practice and Account, Guide & Settings."),
+
+        // Day 22: 2026-12-25 (۱۴۰۵/۱۰/۰۴ - ۴ دی)
+        VersionChangeEntry(76, "2026-12-25", "گالری اسکرین‌شات بخش‌های اصلی در Readme.MD", "Real App Screenshots Gallery in Readme.MD", "رندر مستقیم ۶ اسکرین‌شات واقعی از بخش‌های اصلی برنامه (صفحه اصلی، منوی سه‌خطی گروه‌بندی‌شده ۲×۳، کتابخانه کلمات و تقلب، تنظیمات، راهنما و درباره) در پوشه docs/screenshots/ و درج جدول تصویری منظم در Readme.MD همراه با به‌روزرسانی محتوای درباره، راهنما و تنظیمات.", "Captured 6 real rendered screenshots of main app screens (Home Play Deck, Grouped 2×3 Hub Menu, Word Bank & Cheat Sheet, Settings, Guide, and About) into docs/screenshots/ and embedded a structured 2×3 gallery table in Readme.MD alongside updated About, Guide, and Settings copy."),
     )
 
     fun groupedBatches(batchSize: Int = 10, newestFirst: Boolean = true): List<ChangelogBatch> {
@@ -226,8 +229,8 @@ object ReleaseHistoryCatalog {
             "3D beveled cards, Daily Coin Packs, single-row 4-item HUD, Quiz-Blue frames, 0–100% Music/SFX sliders, Universal All-CPU APK Share, Play Passive Mode, corner (i) info guides everywhere & theme-matched Rules/Gift Code/FAQ cards.",
         )
         71 -> Pair(
-            "معماری چندزبانه ۵‌گانه، پیش‌فرض لاجوردی شاهانه + نور ماه + توربو، ذخیره دوقسمتی گوگل‌پلی و گیت‌هاب، حذف تب‌ها، منوی گروه‌بندی‌شده ۲×۳ و مرتب‌سازی کامل صفحه اصلی در کارت‌های بازشونده.",
-            "5-language Polyglot architecture, Royal Lapis + Moonlight + Turbo defaults, two-tier Play/GitHub Save File, tabless grouped 2×3 Hub Menu & tidy per-section collapsible Home drawers.",
+            "معماری چندزبانه ۵‌گانه، پیش‌فرض لاجوردی شاهانه + نور ماه + توربو، ذخیره دوقسمتی گوگل‌پلی و گیت‌هاب، حذف تب‌ها، منوی گروه‌بندی‌شده ۲×۳، صفحه اصلی مرتب در کارت‌های بازشونده و گالری اسکرین‌شات واقعی در Readme.MD.",
+            "5-language Polyglot architecture, Royal Lapis + Moonlight + Turbo defaults, two-tier Play/GitHub Save File, tabless grouped 2×3 Hub Menu, tidy collapsible Home drawers & real app screenshot gallery in Readme.MD.",
         )
         else -> {
             val faTitles = chunk.map { it.titleFa }.distinct().take(3).joinToString(" • ")

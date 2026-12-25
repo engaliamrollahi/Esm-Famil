@@ -272,12 +272,13 @@ fun SettingsScreen(
                         text = tr(lang, "استودیو تنظیمات و شخصی‌سازی", "Settings & Personalization"),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
                         text = tr(
                             lang,
-                            "منوی اصلی مرتب • پیش‌فرض لاجوردی شاهانه، نور ماه و توربو • هوش مصنوعی، صدا و اشتراک گوگل‌پلی/گیت‌هاب",
-                            "Tidy Home drawers • Royal Lapis, Moonlight & Turbo defaults • AI studio, audio & Play/GitHub share",
+                            "نسخه ۷۶ • منوی اصلی مرتب، لاجوردی شاهانه، نور ماه و توربو • هوش مصنوعی، صدا و اشتراک گوگل‌پلی/گیت‌هاب",
+                            "v76 • Tidy Home drawers, Royal Lapis, Moonlight & Turbo • AI studio, audio & Play/GitHub share",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -287,8 +288,8 @@ fun SettingsScreen(
                     infoTitle = tr(lang, "استودیو تنظیمات برنامه", "Settings & Customization Studio"),
                     infoBody = tr(
                         lang,
-                        "تنظیمات بازی در صفحه اصلی نیز درون کارت‌های بازشونده مستقل (داور و لابی، سبک بازی، چالش روزانه و بخش‌های برنامه) مرتب شده‌اند. در این صفحه می‌توانید تم، AI، فونت، صدا و ذخیره دوقسمتی گوگل‌پلی/گیت‌هاب را مدیریت کنید.",
-                        "Quick match options on Home now live inside dedicated collapsible drawers (Referee/Lobby, Variants, Daily Challenge & App Sections). Customize themes, AI, fonts, audio, and two-tier Play/GitHub export below.",
+                        "تنظیمات بازی در صفحه اصلی نیز درون کارت‌های بازشونده مستقل (داور و لابی، سبک بازی، چالش روزانه و بخش‌های برنامه) مرتب شده‌اند. در این صفحه می‌توانید تم، AI، فونت، صدا و ذخیره دوقسمتی گوگل‌پلی/گیت‌هاب را مدیریت کنید. تصاویر بخش‌های اصلی در Readme.MD ثبت شده است.",
+                        "Quick match options on Home live inside dedicated collapsible drawers (Referee/Lobby, Variants, Daily Challenge & App Sections). Customize themes, AI, fonts, audio, and two-tier Play/GitHub export below; real screen previews are included in Readme.MD.",
                     ),
                     testTagName = "settings_header_info_btn",
                 )

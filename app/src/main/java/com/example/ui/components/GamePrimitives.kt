@@ -468,7 +468,9 @@ fun PersianTileBackdrop(
                 }
             }
         }
-        content()
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+            content()
+        }
     }
 }
 
